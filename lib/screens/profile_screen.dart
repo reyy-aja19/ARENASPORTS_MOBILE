@@ -419,6 +419,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (confirmed && mounted) _handleLogout();
   }
 
+  void _showDeleteAccountDialog() async {
+    final passwordController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Akun'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Tindakan ini permanen. Akun dan data terkait dapat dihapus dan tidak bisa dikembalikan.',
+              style: TextStyle(height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password (jika diminta)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus Akun'),
+          ),
+        ],
+      ),
+    );
+
+    final password = passwordController.text.trim();
+    passwordController.dispose();
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await AuthApi.deleteAccount(password: password.isEmpty ? null : password);
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _showSnackBar(e.message, Colors.red);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar('Gagal menghapus akun: $e', Colors.red);
+    }
+  }
+
   String _getInitials(String name) {
     if (name.trim().isEmpty) return 'U';
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -740,6 +800,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Navigator.pushNamed(context, '/chatbot');
                           },
                         ),
+                        _buildDivider(),
+                        _buildListTileItem(
+                          icon: Icons.delete_forever_outlined,
+                          title: 'Hapus Akun',
+                          subtitle: 'Hapus akun dan data Anda secara permanen',
+                          destructive: true,
+                          onTap: _showDeleteAccountDialog,
+                        ),
                       ]),
 
                       const SizedBox(height: 36),
@@ -795,7 +863,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String title,
     String? subtitle,
     required VoidCallback onTap,
+    bool destructive = false,
   }) {
+    final iconColor = destructive ? const Color(0xFFDC2626) : const Color(0xFF64748B);
+    final titleColor = destructive ? const Color(0xFFDC2626) : const Color(0xFF1E293B);
+    final trailingColor = destructive ? const Color(0xFFFCA5A5) : const Color(0xFF94A3B8);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -805,7 +878,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Icon(icon, size: 22, color: const Color(0xFF64748B)),
+              Icon(icon, size: 22, color: iconColor),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -813,29 +886,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF1E293B),
+                        color: titleColor,
                       ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF94A3B8),
+                          color: destructive ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 20,
-                color: Color(0xFF94A3B8),
+                color: trailingColor,
               ),
             ],
           ),

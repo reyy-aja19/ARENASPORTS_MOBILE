@@ -147,6 +147,26 @@ class FieldModel {
   /// True jika venue beroperasi secara normal.
   bool get isOperational => operationalStatus.toLowerCase() == 'beroperasi';
 
+  /// Harga termurah dari seluruh lapangan di venue.
+  /// Fallback ke `price` venue (min_price/price dari API).
+  int get cheapestCourtPrice {
+    var cheapest = price;
+    for (final court in courts) {
+      final candidates = <int>[
+        court.price,
+        court.minPrice,
+        ...court.priceRules.map((r) => r.price),
+      ];
+      for (final courtPrice in candidates) {
+        if (courtPrice <= 0) continue;
+        if (cheapest <= 0 || courtPrice < cheapest) {
+          cheapest = courtPrice;
+        }
+      }
+    }
+    return cheapest;
+  }
+
   /// Menampilkan pengelola jika tersedia.
   String get displayManager => managedBy?.trim().isNotEmpty == true
       ? managedBy!.trim()
@@ -252,7 +272,15 @@ class FieldModel {
       type: type,
       courtCount: _int(json['courts_count'] ?? courts.length),
       courts: courts,
-      price: _int(json['min_price'] ?? json['price']),
+      price: _pickPositiveInt([
+        json['min_price'],
+        json['minimum_price'],
+        json['lowest_price'],
+        json['starting_price'],
+        json['start_price'],
+        json['harga_mulai'],
+        json['price'],
+      ]),
       imageUrl: photo ?? (gallery.isNotEmpty ? gallery.first : null),
       galleryImages: gallery.isNotEmpty
           ? gallery
@@ -415,8 +443,8 @@ class CourtModel {
       type: _string(json['type']) ?? 'Umum',
       imageUrl: image ?? (gallery.isNotEmpty ? gallery.first : null),
       galleryImages: gallery,
-      price: _int(json['price']),
-      minPrice: _int(json['min_price'] ?? json['price']),
+      price: _pickPositiveInt([json['price'], json['min_price'], json['minimum_price'], json['lowest_price']]),
+      minPrice: _pickPositiveInt([json['min_price'], json['minimum_price'], json['lowest_price'], json['price']]),
       facilities: facilities,
       courtFacilities: courtFacilities,
       areaType: _string(json['area_type']),
@@ -464,6 +492,14 @@ class CourtModel {
 int _int(dynamic value) {
   if (value is num) return value.toInt();
   return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+int _pickPositiveInt(List<dynamic> values) {
+  for (final value in values) {
+    final parsed = _int(value);
+    if (parsed > 0) return parsed;
+  }
+  return 0;
 }
 
 double? _double(dynamic value) {

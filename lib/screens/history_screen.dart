@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../services/match_api.dart';
 import '../services/rating_api.dart';
 import '../services/session_service.dart';
+import '../utils/booking_receipt_pdf.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/guest_access_overlay.dart';
@@ -537,6 +538,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _printReceipt(booking),
+                    icon: const Icon(Icons.print_outlined, size: 18),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF334155),
+                      side: const BorderSide(color: Color(0xFF94A3B8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    label: const Text(
+                      "CETAK BUKTI PEMBAYARAN",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
 
                 if (booking.openMatchId != null)
                   Padding(
@@ -838,6 +858,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  Future<void> _printReceipt(BookingModel booking) async {
+    try {
+      final user = await SessionService.currentUser();
+      final name = (user?['name'] ?? user?['full_name'] ?? '').toString();
+      await BookingReceiptPdf.preview(booking, customerName: name);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuat bukti pembayaran: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

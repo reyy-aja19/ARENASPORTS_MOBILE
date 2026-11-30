@@ -5,6 +5,7 @@ import '../models/field_model.dart';
 import '../models/review_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'court_detail_screen.dart';
@@ -275,27 +276,38 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: 6),
 
-                    // 3. Jenis Olahraga (Futsal & Badminton) & Pengelola
-                    Row(
+                    // 3. Jenis Olahraga & Jumlah Lapangan
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Icon(
-                          _field.type.toLowerCase().contains('badminton')
-                              ? Icons.sports_tennis
-                              : Icons.sports_soccer,
-                          color: const Color(0xFF00A32A),
-                          size: 18,
+                        ...(_field.sports.isNotEmpty ? _field.sports : [_field.type])
+                            .where((s) => s.trim().isNotEmpty)
+                            .map(
+                              (sport) => _infoPill(
+                                icon: sport.toLowerCase().contains('badminton')
+                                    ? Icons.sports_tennis
+                                    : Icons.sports_soccer,
+                                label: sport,
+                                background: const Color(0xFFEAF7EE),
+                                foreground: const Color(0xFF166534),
+                              ),
+                            ),
+                        _infoPill(
+                          icon: Icons.stadium_outlined,
+                          label: '${_field.courtCount} Lapangan',
+                          background: const Color(0xFFF1F5F9),
+                          foreground: const Color(0xFF334155),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${_field.type} • ${_field.courtCount} Lapangan',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        _infoPill(
+                          icon: _field.isOperational ? Icons.check_circle_outline : Icons.pause_circle_outline,
+                          label: _field.operationalStatus,
+                          background: _field.isOperational ? const Color(0xFFEAF7EE) : const Color(0xFFFFF7ED),
+                          foreground: _field.isOperational ? const Color(0xFF166534) : const Color(0xFF9A3412),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
 
                     // Informasi Pengelola (Dikelola oleh)
                     Row(
@@ -475,26 +487,31 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                       const SizedBox(height: 8),
                       Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: _field.fasilitas
                             .map(
                               (facility) => Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 5,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEAF7EE),
-                                  borderRadius: BorderRadius.circular(8),
+                                  color: const Color(0xFFF0FAF3),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFDCEFE2)),
                                 ),
-                                child: Text(
-                                  facility,
-                                  style: const TextStyle(
-                                    color: Color(0xFF25613C),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF16A34A)),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      facility,
+                                      style: const TextStyle(
+                                        color: Color(0xFF14532D),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             )
@@ -567,9 +584,9 @@ class _DetailScreenState extends State<DetailScreen> {
                             ),
                           ),
                         ),
-                        if (_field.price > 0)
+                        if (_field.cheapestCourtPrice > 0)
                           Text(
-                            'Mulai Rp ${_field.price}/jam',
+                            'Mulai ${formatRupiah(_field.cheapestCourtPrice)}/jam',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -711,7 +728,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Rp ${court.minPrice > 0 ? court.minPrice : court.price} / jam',
+                        '${formatRupiah(court.minPrice > 0 ? court.minPrice : court.price)} / jam',
                         style: const TextStyle(color: Color(0xFF008C35), fontWeight: FontWeight.w700, fontSize: 13),
                       ),
                       if (court.floorType != null && court.floorType!.isNotEmpty) ...[
@@ -1018,6 +1035,37 @@ class _DetailScreenState extends State<DetailScreen> {
         }
         return Icon(icon, size: size, color: const Color(0xFFF59E0B));
       }),
+    );
+  }
+
+  Widget _infoPill({
+    required IconData icon,
+    required String label,
+    required Color background,
+    required Color foreground,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: foreground.withValues(alpha: 0.12)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: foreground),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

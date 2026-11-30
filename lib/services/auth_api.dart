@@ -148,6 +148,20 @@ class AuthApi {
     );
   }
 
+  static Future<void> deleteAccount({String? password}) async {
+    await ApiClient.instance.delete(
+      '/auth/account',
+      body: {
+        if (password != null && password.isNotEmpty) 'password': password,
+      },
+    );
+    try {
+      await PushNotificationService.unregisterCurrentToken();
+    } catch (_) {}
+    await PinService.instance.clearAll();
+    await SessionService.clear();
+  }
+
   static Future<void> logout() async {
     try {
       await PushNotificationService.unregisterCurrentToken();

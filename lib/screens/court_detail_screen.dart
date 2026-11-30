@@ -47,8 +47,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   bool _loadingSlots = true;
   String? _slotsError;
 
-  String? _startTime;
-  int _selectedHours = 1;
+  AvailabilityData? _todayAvailability;
+  bool _loadingToday = true;
+  String? _todayError;
+
+  final Set<String> _selectedSlots = <String>{};
 
   Timer? _clockTimer;
 
@@ -56,9 +59,40 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   void initState() {
     super.initState();
     _fetchSlots();
+    _fetchTodayAvailability();
     _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  Future<void> _fetchTodayAvailability() async {
+    if (!mounted) return;
+    setState(() {
+      _loadingToday = true;
+      _todayError = null;
+    });
+
+    try {
+      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final data = await ApiService.instance.availability(_court.id, today);
+      if (!mounted) return;
+      setState(() {
+        _todayAvailability = data;
+        _loadingToday = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingToday = false;
+        _todayError = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingToday = false;
+        _todayError = 'Gagal memuat ringkasan hari ini.';
+      });
+    }
   }
 
   @override
@@ -77,9 +111,70 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   String get _closing => _availability?.closing ?? '23:00';
 
-  int get _pricePerHour {
-    final price = _availability?.price ?? 0;
-    return price > 0 ? price : _court.price;
+  int get _pricePerHour => _priceForDateTime(
+        _selectedDate,
+        _selectedSlotObjects.isNotEmpty ? _selectedSlotObjects.first.startTime : null,
+      );
+
+  int _priceForDateTime(DateTime date, String? startTime) {
+    final rulePrice = _matchPriceRule(date, startTime ?? (_slots.isNotEmpty ? _slots.first.startTime : '00:00'));
+    if (rulePrice != null && rulePrice > 0) return rulePrice;
+
+    final isSelectedDate =
+        date.year == _selectedDate.year && date.month == _selectedDate.month && date.day == _selectedDate.day;
+    final isToday = () {
+      final now = DateTime.now();
+      return date.year == now.year && date.month == now.month && date.day == now.day;
+    }();
+
+    final availabilityPrice = isSelectedDate
+        ? (_availability?.price ?? 0)
+        : (isToday ? (_todayAvailability?.price ?? 0) : 0);
+    if (availabilityPrice > 0) return availabilityPrice;
+
+    final base = _court.minPrice > 0 ? _court.minPrice : _court.price;
+    return base;
+  }
+
+  int? _matchPriceRule(DateTime date, String startTime) {
+    final rules = _court.priceRules;
+    if (rules.isEmpty) return null;
+    final startMinutes = _toMinutes(startTime);
+    final weekday = date.weekday; // 1=Mon..7=Sun
+    final isWeekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
+    final dayNames = <int, List<String>>{
+      1: ['mon', 'monday', 'senin'],
+      2: ['tue', 'tuesday', 'selasa'],
+      3: ['wed', 'wednesday', 'rabu'],
+      4: ['thu', 'thursday', 'kamis'],
+      5: ['fri', 'friday', 'jumat', 'jum\'at'],
+      6: ['sat', 'saturday', 'sabtu'],
+      7: ['sun', 'sunday', 'minggu'],
+    };
+
+    for (final rule in rules) {
+      final type = rule.dayType.toLowerCase().trim();
+      var dayMatch = type == 'all' || type.isEmpty;
+      if (type == 'weekday') dayMatch = !isWeekend;
+      if (type == 'weekend') dayMatch = isWeekend;
+      if (type == 'custom' || (!dayMatch && rule.days.isNotEmpty)) {
+        final names = dayNames[weekday] ?? const [];
+        dayMatch = rule.days.any((d) {
+          final dl = d.toLowerCase().trim();
+          return names.any((n) => dl == n || dl.contains(n) || n.contains(dl));
+        });
+      }
+      if (!dayMatch) continue;
+
+      final ruleStart = _toMinutes(rule.startTime);
+      final ruleEnd = _toMinutes(rule.endTime);
+      final timeMatch = ruleEnd > ruleStart
+          ? startMinutes >= ruleStart && startMinutes < ruleEnd
+          : startMinutes >= ruleStart || startMinutes < ruleEnd;
+      if (!timeMatch) continue;
+      return rule.price;
+    }
+    return null;
   }
 
   int _toMinutes(String time) {
@@ -115,46 +210,52 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return !slotTime.isAfter(now);
   }
 
-  /// Durasi yang mungkin dari jam mulai terpilih: harus melewati slot-slot
-  /// yang masih kosong secara berurutan dan tidak melewati jam tutup.
-  List<int> _endHourOptionsFor(String startTime) {
-    final slots = _slots;
-    final startIndex = slots.indexWhere((slot) => slot.startTime == startTime);
-    if (startIndex < 0) return const [];
+  List<AvailabilitySlot> get _selectedSlotObjects {
+    final selected = _slots.where((s) => _selectedSlots.contains(s.startTime)).toList();
+    selected.sort((a, b) => _toMinutes(a.startTime).compareTo(_toMinutes(b.startTime)));
+    return selected;
+  }
 
-    final closing = _toMinutes(_closing);
-    final options = <int>[];
+  int get _selectedHours => _selectedSlots.length;
 
-    for (var hours = 1; hours <= _maxHours; hours++) {
-      final endIndex = startIndex + hours - 1;
-      if (endIndex >= slots.length) break;
-
-      final slot = slots[endIndex];
-      if (!slot.available || _isPastSlot(slot.startTime)) break;
-
-      final endMinutes = _toMinutes(slot.endTime);
-      if (endMinutes > closing) break;
-
-      options.add(hours);
+  int get _selectedTotalPrice {
+    final slots = _selectedSlotObjects;
+    if (slots.isEmpty) return 0;
+    var total = 0;
+    for (final slot in slots) {
+      total += _priceForDateTime(_selectedDate, slot.startTime);
     }
-
-    return options;
+    return total;
   }
 
-  int? get _effectiveHours {
-    final start = _startTime;
-    if (start == null) return null;
-    final options = _endHourOptionsFor(start);
-    if (options.isEmpty) return null;
-    if (options.contains(_selectedHours)) return _selectedHours;
-    return options.first;
+  bool get _isSelectionContiguous {
+    final selected = _selectedSlotObjects;
+    if (selected.length <= 1) return true;
+    for (var i = 1; i < selected.length; i++) {
+      if (_toMinutes(selected[i].startTime) != _toMinutes(selected[i - 1].endTime)) {
+        return false;
+      }
+    }
+    return true;
   }
 
-  String? get _endTime {
-    final start = _startTime;
-    final hours = _effectiveHours;
-    if (start == null || hours == null) return null;
-    return _formatMinutes(_toMinutes(start) + hours * 60);
+  List<List<AvailabilitySlot>> get _contiguousGroups {
+    final selected = _selectedSlotObjects;
+    if (selected.isEmpty) return const [];
+    final groups = <List<AvailabilitySlot>>[];
+    var current = <AvailabilitySlot>[selected.first];
+    for (var i = 1; i < selected.length; i++) {
+      final prev = selected[i - 1];
+      final slot = selected[i];
+      if (_toMinutes(slot.startTime) == _toMinutes(prev.endTime)) {
+        current.add(slot);
+      } else {
+        groups.add(current);
+        current = [slot];
+      }
+    }
+    groups.add(current);
+    return groups;
   }
 
   Future<void> _fetchSlots() async {
@@ -162,8 +263,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     setState(() {
       _loadingSlots = true;
       _slotsError = null;
-      _startTime = null;
-      _selectedHours = 1;
+      _selectedSlots.clear();
     });
 
     try {
@@ -195,50 +295,92 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     await _fetchSlots();
   }
 
-  void _selectStart(int index) {
+  void _toggleSlot(int index) {
     final slot = _slots[index];
     if (!slot.available || _isPastSlot(slot.startTime)) return;
-
     setState(() {
-      _startTime = slot.startTime;
-      final options = _endHourOptionsFor(slot.startTime);
-      _selectedHours = options.isEmpty
-          ? 1
-          : (options.contains(_selectedHours) ? _selectedHours : options.first);
+      if (_selectedSlots.contains(slot.startTime)) {
+        _selectedSlots.remove(slot.startTime);
+      } else {
+        _selectedSlots.add(slot.startTime);
+      }
     });
   }
 
   Future<void> _continueToCheckout() async {
-    final start = _startTime;
-    final hours = _effectiveHours;
-    final end = _endTime;
-
-    if (start == null || hours == null || end == null) {
+    final groups = _contiguousGroups;
+    if (groups.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilih jam mulai dan jam selesai terlebih dahulu.'),
-          backgroundColor: Colors.red,
-        ),
+        const SnackBar(content: Text('Pilih minimal satu jam bermain.'), backgroundColor: Colors.red),
       );
       return;
     }
 
     if (!await requireAuthenticatedUser(context) || !mounted) return;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => CheckoutScreen(
-          lapanganId: _court.id,
-          namaLapangan: '${_venue.name} • ${_court.displayName}',
-          tanggal: DateFormat('yyyy-MM-dd').format(_selectedDate),
-          jam: '$start - $end',
-          jamMulai: start,
-          durasiJam: hours,
-          harga: _formatRupiah(_pricePerHour * hours),
+    if (groups.length == 1) {
+      final group = groups.first;
+      final start = group.first.startTime;
+      final end = group.last.endTime;
+      final hours = group.length;
+      final total = group.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => CheckoutScreen(
+            lapanganId: _court.id,
+            namaLapangan: '${_venue.name} • ${_court.displayName}',
+            tanggal: DateFormat('yyyy-MM-dd').format(_selectedDate),
+            jam: '$start - $end',
+            jamMulai: start,
+            durasiJam: hours,
+            harga: _formatRupiah(total),
+          ),
         ),
+      );
+      return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Booking Jam Terpisah'),
+        content: Text(
+          'Kamu memilih ${groups.length} blok waktu yang tidak berurutan. Sistem akan membuat ${groups.length} booking terpisah. Lanjutkan?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lanjutkan')),
+        ],
       ),
     );
+    if (confirm != true || !mounted) return;
+
+    try {
+      for (final group in groups) {
+        await ApiService.instance.createBooking(
+          courtId: _court.id,
+          date: DateFormat('yyyy-MM-dd').format(_selectedDate),
+          startTime: group.first.startTime,
+          hours: group.length,
+          paymentMethod: 'Midtrans',
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${groups.length} booking berhasil dibuat. Silakan selesaikan pembayaran di riwayat booking.'),
+          backgroundColor: const Color(0xFF00A32A),
+        ),
+      );
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal membuat booking: $e'), backgroundColor: Colors.red));
+    }
   }
 
   void _openGallery(int index) {
@@ -283,6 +425,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               children: [
                 _buildInfoCard(),
                 const SizedBox(height: 16),
+                _buildTodaySummaryCard(),
+                const SizedBox(height: 16),
+                _buildPriceRulesCard(),
+                if (_court.priceRules.isNotEmpty) const SizedBox(height: 16),
                 _buildFacilitiesCard(),
                 const SizedBox(height: 16),
                 _buildBookingCard(),
@@ -540,6 +686,21 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             ),
           ],
           const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if ((_court.areaType ?? '').isNotEmpty)
+                _infoChip(Icons.wb_sunny_outlined, 'Area: ${_court.areaType}'),
+              if ((_court.floorType ?? '').isNotEmpty)
+                _infoChip(Icons.layers_outlined, 'Lantai: ${_court.floorType}'),
+              _infoChip(
+                _court.canBeBooked ? Icons.check_circle_outline : Icons.info_outline,
+                _court.canBeBooked ? 'Bisa dibooking' : _court.operationalStatus,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Text(
             _court.description,
             style: TextStyle(
@@ -551,6 +712,174 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildTodaySummaryCard() {
+    final today = DateTime.now();
+    final dateLabel = DateFormat('d MMM yyyy').format(today);
+    final data = _todayAvailability;
+    final slots = data?.slots ?? const <AvailabilitySlot>[];
+    final available = slots.where((s) => s.available).length;
+    final booked = slots.length - available;
+    final todayPrice = _priceForDateTime(today, null);
+    final selectedDatePrice = _priceForDateTime(
+      _selectedDate,
+      _selectedSlotObjects.isNotEmpty ? _selectedSlotObjects.first.startTime : null,
+    );
+    final isSelectedToday =
+        _selectedDate.year == today.year && _selectedDate.month == today.month && _selectedDate.day == today.day;
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle('Ringkasan Jadwal Hari Ini', Icons.today_rounded),
+          const SizedBox(height: 4),
+          Text(
+            dateLabel,
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 12),
+          if (_loadingToday)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: _green))),
+            )
+          else if (_todayError != null)
+            Text(_todayError!, style: TextStyle(fontSize: 12, color: Colors.red.shade700))
+          else ...[
+            Row(
+              children: [
+                Expanded(child: _summaryStat('Harga Hari Ini', _formatRupiah(todayPrice), Icons.payments_outlined, _green)),
+                const SizedBox(width: 10),
+                Expanded(child: _summaryStat('Slot Tersedia', '$available/${slots.length}', Icons.event_available_outlined, const Color(0xFF2563EB))),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: _summaryStat('Terisi', '$booked slot', Icons.event_busy_outlined, const Color(0xFFF59E0B))),
+                const SizedBox(width: 10),
+                Expanded(child: _summaryStat('Jam Operasional', '${data?.opening ?? '-'} - ${data?.closing ?? '-'}', Icons.schedule_outlined, const Color(0xFF0F766E))),
+              ],
+            ),
+            if (!isSelectedToday) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FAF3),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFCCE8D5)),
+                ),
+                child: Text(
+                  'Harga tanggal dipilih (${DateFormat('d MMM yyyy').format(_selectedDate)}): ${_formatRupiah(selectedDatePrice)} / jam. Total pembayaran mengikuti tanggal dan jam yang dipilih.',
+                  style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF14532D), fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryStat(String label, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(height: 6),
+          Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPriceRulesCard() {
+    final rules = _court.priceRules;
+    if (rules.isEmpty) return const SizedBox.shrink();
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle('Aturan Harga Lapangan', Icons.sell_outlined),
+          const SizedBox(height: 4),
+          Text(
+            'Harga dapat berbeda sesuai hari/jam. Pembayaran menyesuaikan tanggal yang dipilih.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          ...rules.map((rule) => Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7FAF8),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE3ECE6)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            rule.label,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _dark),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${_dayTypeLabel(rule)} • ${rule.startTime} - ${rule.endTime}',
+                            style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${_formatRupiah(rule.price)}/jam',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _green),
+                    ),
+                  ],
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+
+  String _dayTypeLabel(CourtPriceRuleModel rule) {
+    switch (rule.dayType.toLowerCase()) {
+      case 'weekday':
+        return 'Weekday';
+      case 'weekend':
+        return 'Weekend';
+      case 'all':
+        return 'Semua hari';
+      case 'custom':
+        if (rule.days.isNotEmpty) return rule.days.join(', ');
+        return 'Hari tertentu';
+      default:
+        if (rule.days.isNotEmpty) return rule.days.join(', ');
+        return rule.dayType;
+    }
   }
 
   Widget _buildFacilitiesCard() {
@@ -629,22 +958,49 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Jam Mulai',
+            'Pilih Jam (bisa lebih dari satu)',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Ketuk jam yang tersedia. Kamu bisa pilih jam terpisah, misalnya 08:00 dan 10:00.',
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 8),
           _buildSlotGrid(),
           const SizedBox(height: 16),
-          const Text(
-            'Jam Selesai',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Jam Dipilih',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+              ),
+              if (_selectedSlots.isNotEmpty)
+                TextButton(
+                  onPressed: () => setState(_selectedSlots.clear),
+                  child: const Text('Hapus pilihan'),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
-          _buildEndTimePicker(),
-          if (_startTime != null && _effectiveHours != null) ...[
-            const SizedBox(height: 16),
+          if (_selectedSlots.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F9F8),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE7ECE9)),
+              ),
+              child: Text(
+                'Pilih satu atau beberapa jam. Bisa pilih jam terpisah, misalnya 08:00 dan 10:00.',
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              ),
+            )
+          else
             _buildSummary(),
-          ],
         ],
       ),
     );
@@ -688,11 +1044,6 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       );
     }
 
-    final startIndex = _startTime == null
-        ? -1
-        : _slots.indexWhere((slot) => slot.startTime == _startTime);
-    final hours = _effectiveHours ?? 0;
-
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -707,9 +1058,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         final slot = _slots[index];
         final booked = !slot.available;
         final past = _isPastSlot(slot.startTime);
-        final selected = index == startIndex;
-        final inRange =
-            startIndex >= 0 && hours > 0 && index > startIndex && index < startIndex + hours;
+        final selected = _selectedSlots.contains(slot.startTime);
 
         Color border;
         Color background;
@@ -723,7 +1072,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           border = const Color(0xFFD1D5DB);
           background = const Color(0xFFF3F4F6);
           foreground = const Color(0xFF9CA3AF);
-        } else if (selected || inRange) {
+        } else if (selected) {
           border = const Color(0xFF15803D);
           background = const Color(0xFFBBF7D0);
           foreground = const Color(0xFF14532D);
@@ -737,22 +1086,15 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           color: background,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(9),
-            side: BorderSide(
-              color: border,
-              width: selected ? 2.2 : 1,
-            ),
+            side: BorderSide(color: border, width: selected ? 2.2 : 1),
           ),
           child: InkWell(
-            onTap: booked || past ? null : () => _selectStart(index),
+            onTap: booked || past ? null : () => _toggleSlot(index),
             borderRadius: BorderRadius.circular(9),
             child: Center(
               child: Text(
                 slot.startTime,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: foreground,
-                ),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: foreground),
               ),
             ),
           ),
@@ -761,105 +1103,45 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     );
   }
 
-  Widget _buildEndTimePicker() {
-    final start = _startTime;
-    if (start == null) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF7F9F8),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE7ECE9)),
-        ),
-        child: Text(
-          'Pilih jam mulai terlebih dahulu.',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-        ),
-      );
-    }
-
-    final options = _endHourOptionsFor(start);
-    if (options.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF4E5),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFF5D9AE)),
-        ),
-        child: Text(
-          'Tidak ada jam selesai yang tersedia dari jam mulai ini.',
-          style: TextStyle(fontSize: 12, color: Colors.orange.shade900),
-        ),
-      );
-    }
-
-    final value = _effectiveHours;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7F9F8),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE7ECE9)),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int>(
-          isExpanded: true,
-          value: value,
-          borderRadius: BorderRadius.circular(12),
-          icon: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: Color(0xFF14532D),
-          ),
-          items: options.map((hours) {
-            final endTime = _formatMinutes(_toMinutes(start) + hours * 60);
-            return DropdownMenuItem<int>(
-              value: hours,
-              child: Text(
-                '$endTime ($hours jam)',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-            );
-          }).toList(),
-          onChanged: (hours) {
-            if (hours == null) return;
-            setState(() => _selectedHours = hours);
-          },
-        ),
-      ),
-    );
-  }
-
   Widget _buildSummary() {
-    final hours = _effectiveHours ?? 1;
-    final total = _pricePerHour * hours;
+    final slots = _selectedSlotObjects;
+    final groups = _contiguousGroups;
+    final total = _selectedTotalPrice;
+    final hours = slots.length;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF0FAF3), Color(0xFFE4F6EA)],
-        ),
+        gradient: const LinearGradient(colors: [Color(0xFFF0FAF3), Color(0xFFE4F6EA)]),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFCCE8D5)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _summaryRow(
-            'Jam bermain',
-            '$_startTime - $_endTime ($hours jam)',
-          ),
+          _summaryRow('Tanggal', DateFormat('d MMM yyyy').format(_selectedDate)),
+          const SizedBox(height: 8),
+          _summaryRow('Jumlah jam', '$hours jam'),
           const SizedBox(height: 8),
           _summaryRow(
-            'Total',
-            _formatRupiah(total),
-            valueColor: _green,
-            bold: true,
+            'Jam dipilih',
+            slots.map((s) => s.startTime).join(', '),
           ),
+          if (groups.length > 1) ...[
+            const SizedBox(height: 8),
+            _summaryRow('Blok booking', '${groups.length} booking terpisah'),
+          ],
+          const SizedBox(height: 8),
+          _summaryRow('Total', _formatRupiah(total), valueColor: _green, bold: true),
+          if (groups.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Jam tidak berurutan akan dibuat sebagai beberapa booking terpisah.',
+                style: TextStyle(fontSize: 11, color: Colors.orange.shade800),
+              ),
+            ),
         ],
       ),
     );
@@ -1055,8 +1337,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   }
 
   Widget _buildBottomBar() {
-    final ready = _startTime != null && _effectiveHours != null;
-    final total = _pricePerHour * (_effectiveHours ?? 1);
+    final ready = _selectedSlots.isNotEmpty;
+    final total = _selectedTotalPrice;
 
     return SafeArea(
       top: false,
@@ -1080,7 +1362,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    ready ? 'Total ${_effectiveHours!} jam' : 'Belum ada jadwal',
+                    ready ? 'Total ${_selectedSlots.length} jam' : 'Belum ada jadwal',
                     style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                   ),
                   const SizedBox(height: 2),
@@ -1158,6 +1440,27 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _infoChip(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: const Color(0xFF475569)),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          ),
+        ],
+      ),
     );
   }
 

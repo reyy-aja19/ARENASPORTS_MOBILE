@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../constants/indonesia_regions.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../services/session_service.dart';
 
 /// Pengajuan pengelola venue sesuai alur web (`/venue-application`).
 class RequestAdminScreen extends StatefulWidget {
@@ -17,10 +19,28 @@ class RequestAdminScreen extends StatefulWidget {
 class _RequestAdminScreenState extends State<RequestAdminScreen> {
   static const List<String> _sportOptions = [
     'Badminton',
-    'Futsal',
-    'Basketball',
-    'Tenis',
-    'Mini Soccer',
+    'Futsal'
+  ];
+
+  static const List<String> _businessTypeOptions = [
+    'Perseorangan',
+    'CV',
+    'PT',
+    'UD',
+    'Koperasi',
+    'Firma',
+    'Yayasan',
+    'Lainnya',
+  ];
+
+  static const List<String> _operatingHoursOptions = [
+    '06:00 - 22:00',
+    '07:00 - 22:00',
+    '08:00 - 22:00',
+    '08:00 - 23:00',
+    '09:00 - 22:00',
+    '24 Jam',
+    'Lainnya',
   ];
 
   static const Map<String, String> _documentLabels = {
@@ -33,15 +53,14 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     'venue_interior_photo': 'Foto Bagian Dalam',
   };
 
+  final _applicantName = TextEditingController();
   final _applicantPhone = TextEditingController();
   final _identityNumber = TextEditingController();
   final _ownerAddress = TextEditingController();
   final _companyName = TextEditingController();
-  final _businessType = TextEditingController();
+  final _businessTypeOther = TextEditingController();
   final _nib = TextEditingController();
   final _companyAddress = TextEditingController();
-  final _city = TextEditingController();
-  final _province = TextEditingController();
   final _companyPhone = TextEditingController();
   final _companyDescription = TextEditingController();
   final _venueName = TextEditingController();
@@ -49,7 +68,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
   final _contactPhone = TextEditingController();
   final _description = TextEditingController();
   final _googleMapsUrl = TextEditingController();
-  final _operatingHours = TextEditingController(text: '08:00 - 22:00');
+  final _operatingHoursOther = TextEditingController();
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
   final _facilities = TextEditingController();
@@ -63,6 +82,10 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
 
   String _relationship = 'owner';
   String _ownershipType = 'Milik Sendiri';
+  String? _selectedProvince;
+  String? _selectedCity;
+  String _businessTypeSelection = 'Perseorangan';
+  String _operatingHoursSelection = '08:00 - 22:00';
   bool _acceptedTerms = false;
 
   bool _isLoading = true;
@@ -80,15 +103,14 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
   @override
   void dispose() {
     for (final controller in [
+      _applicantName,
       _applicantPhone,
       _identityNumber,
       _ownerAddress,
       _companyName,
-      _businessType,
+      _businessTypeOther,
       _nib,
       _companyAddress,
-      _city,
-      _province,
       _companyPhone,
       _companyDescription,
       _venueName,
@@ -96,7 +118,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
       _contactPhone,
       _description,
       _googleMapsUrl,
-      _operatingHours,
+      _operatingHoursOther,
       _latitude,
       _longitude,
       _facilities,
@@ -114,6 +136,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
 
     try {
       final data = await ApiService.instance.venueApplication();
+      final user = await SessionService.currentUser();
       if (!mounted) return;
 
       final application = data['application'] is Map
@@ -126,7 +149,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         _existingDocumentTypes
           ..clear()
           ..addAll(_documentTypesFrom(application));
-        _prefill(application);
+        _prefill(application, user: user);
         _isLoading = false;
       });
     } catch (e) {
@@ -149,22 +172,76 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         .toList();
   }
 
-  void _prefill(Map<String, dynamic>? application) {
-    if (application == null) return;
+  void _prefill(Map<String, dynamic>? application, {Map<String, dynamic>? user}) {
+    final userName = user?['name']?.toString().trim() ?? '';
+    final userPhone = user?['phone']?.toString().trim() ?? '';
 
-    String text(String key) => application[key]?.toString() ?? '';
+    if (application == null) {
+      if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) {
+        _applicantName.text = userName;
+      }
+      if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) {
+        _applicantPhone.text = userPhone;
+      }
+      return;
+    }
+
+    String text(String key) => application[key]?.toString().trim() ?? '';
+    String firstText(List<String> keys) {
+      for (final key in keys) {
+        final value = text(key);
+        if (value.isNotEmpty) return value;
+      }
+      return '';
+    }
+
+    _applicantName.text = firstText(['applicant_name', 'name', 'pemohon_name']);
+    if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) {
+      _applicantName.text = userName;
+    }
 
     _venueName.text = text('venue_name');
     _address.text = text('address');
     _contactPhone.text = text('contact_phone');
     _description.text = text('description');
     _googleMapsUrl.text = text('google_maps_url');
-    _operatingHours.text = text('operating_hours');
-    _city.text = text('city');
-    _province.text = text('province');
     _companyName.text = text('company_name');
-    _businessType.text = text('business_type');
     _applicantPhone.text = text('applicant_phone');
+    if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) {
+      _applicantPhone.text = userPhone;
+    }
+    _identityNumber.text = text('identity_number');
+    _ownerAddress.text = text('owner_address');
+    _nib.text = text('nib');
+    _companyAddress.text = text('company_address');
+    _companyPhone.text = text('company_phone');
+    _companyDescription.text = text('company_description');
+    _latitude.text = text('latitude');
+    _longitude.text = text('longitude');
+
+    _selectedProvince = _normalizeRegionValue(text('province'), indonesiaProvinces);
+    final cities = citiesForProvince(_selectedProvince);
+    _selectedCity = _normalizeRegionValue(text('city'), cities);
+
+    final businessType = text('business_type');
+    if (_businessTypeOptions.contains(businessType)) {
+      _businessTypeSelection = businessType;
+      _businessTypeOther.clear();
+    } else if (businessType.isNotEmpty) {
+      _businessTypeSelection = 'Lainnya';
+      _businessTypeOther.text = businessType;
+    }
+
+    final operatingHours = text('operating_hours');
+    if (operatingHours.isNotEmpty) {
+      if (_operatingHoursOptions.contains(operatingHours)) {
+        _operatingHoursSelection = operatingHours;
+        _operatingHoursOther.clear();
+      } else {
+        _operatingHoursSelection = 'Lainnya';
+        _operatingHoursOther.text = operatingHours;
+      }
+    }
 
     final relationship = text('applicant_relationship');
     if (['owner', 'manager', 'representative'].contains(relationship)) {
@@ -180,13 +257,25 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     if (sports is List) {
       _sports
         ..clear()
-        ..addAll(sports.map((item) => item.toString()));
+        ..addAll(sports.map((item) => item.toString()).where((e) => e.isNotEmpty));
     }
 
     final facilities = application['facilities'];
     if (facilities is List) {
-      _facilities.text = facilities.map((item) => item.toString()).join(', ');
+      _facilities.text = facilities.map((item) => item.toString()).where((e) => e.isNotEmpty).join(', ');
+    } else if (facilities is String) {
+      _facilities.text = facilities;
     }
+  }
+
+  String? _normalizeRegionValue(String value, List<String> options) {
+    if (value.isEmpty) return null;
+    if (options.contains(value)) return value;
+    final lower = value.toLowerCase();
+    for (final option in options) {
+      if (option.toLowerCase() == lower) return option;
+    }
+    return value; // keep legacy/custom value; UI will add it as fallback option
   }
 
   String _messageFor(Object error) {
@@ -267,6 +356,20 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     setState(() => _courtPhotos.add(path));
   }
 
+  String get _resolvedBusinessType {
+    if (_businessTypeSelection == 'Lainnya') {
+      return _businessTypeOther.text.trim();
+    }
+    return _businessTypeSelection.trim();
+  }
+
+  String get _resolvedOperatingHours {
+    if (_operatingHoursSelection == 'Lainnya') {
+      return _operatingHoursOther.text.trim();
+    }
+    return _operatingHoursSelection.trim();
+  }
+
   Future<void> _submit() async {
     final validation = _validate();
     if (validation != null) {
@@ -277,6 +380,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     setState(() => _isSubmitting = true);
     try {
       final fields = <String, dynamic>{
+        'applicant_name': _applicantName.text.trim(),
         'applicant_phone': _applicantPhone.text.trim(),
         'applicant_relationship': _relationship,
         if (_identityNumber.text.trim().isNotEmpty)
@@ -284,11 +388,11 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         'owner_address': _ownerAddress.text.trim(),
         'accepted_terms': _acceptedTerms,
         'company_name': _companyName.text.trim(),
-        'business_type': _businessType.text.trim(),
+        'business_type': _resolvedBusinessType,
         if (_nib.text.trim().isNotEmpty) 'nib': _nib.text.trim(),
         'company_address': _companyAddress.text.trim(),
-        'city': _city.text.trim(),
-        'province': _province.text.trim(),
+        'city': (_selectedCity ?? '').trim(),
+        'province': (_selectedProvince ?? '').trim(),
         'company_phone': _companyPhone.text.trim(),
         if (_companyDescription.text.trim().isNotEmpty)
           'company_description': _companyDescription.text.trim(),
@@ -300,7 +404,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         'ownership_type': _ownershipType,
         if (_googleMapsUrl.text.trim().isNotEmpty)
           'google_maps_url': _googleMapsUrl.text.trim(),
-        'operating_hours': _operatingHours.text.trim(),
+        'operating_hours': _resolvedOperatingHours,
         if (_latitude.text.trim().isNotEmpty) 'latitude': _latitude.text.trim(),
         if (_longitude.text.trim().isNotEmpty)
           'longitude': _longitude.text.trim(),
@@ -353,20 +457,29 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     bool empty(TextEditingController controller) =>
         controller.text.trim().isEmpty;
 
+    if (empty(_applicantName)) return 'Nama pemohon wajib diisi.';
     if (empty(_applicantPhone)) return 'Nomor HP pemohon wajib diisi.';
     if (empty(_ownerAddress)) return 'Alamat pemohon wajib diisi.';
     if (empty(_companyName)) return 'Nama badan usaha wajib diisi.';
-    if (empty(_businessType)) return 'Jenis usaha wajib diisi.';
+    if (_resolvedBusinessType.isEmpty) {
+      return _businessTypeSelection == 'Lainnya'
+          ? 'Jenis usaha lainnya wajib diisi.'
+          : 'Jenis usaha wajib dipilih.';
+    }
     if (empty(_companyAddress)) return 'Alamat usaha wajib diisi.';
-    if (empty(_city)) return 'Kota wajib diisi.';
-    if (empty(_province)) return 'Provinsi wajib diisi.';
+    if ((_selectedProvince ?? '').trim().isEmpty) return 'Provinsi wajib dipilih.';
+    if ((_selectedCity ?? '').trim().isEmpty) return 'Kota/kabupaten wajib dipilih.';
     if (empty(_companyPhone)) return 'Nomor telepon usaha wajib diisi.';
     if (empty(_venueName)) return 'Nama venue wajib diisi.';
     if (empty(_address)) return 'Alamat venue wajib diisi.';
     if (empty(_contactPhone)) return 'Nomor kontak venue wajib diisi.';
     if (empty(_description)) return 'Deskripsi venue wajib diisi.';
     if (_sports.isEmpty) return 'Pilih minimal satu cabang olahraga.';
-    if (empty(_operatingHours)) return 'Jam operasional wajib diisi.';
+    if (_resolvedOperatingHours.isEmpty) {
+      return _operatingHoursSelection == 'Lainnya'
+          ? 'Jam operasional lainnya wajib diisi.'
+          : 'Jam operasional wajib dipilih.';
+    }
     if (!_acceptedTerms) {
       return 'Kamu harus menyetujui pernyataan tanggung jawab.';
     }
@@ -417,6 +530,8 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     _companyAddress.clear();
     _companyPhone.clear();
     _companyDescription.clear();
+    _businessTypeOther.clear();
+    _operatingHoursOther.clear();
     _documents.clear();
     _courtPhotos.clear();
     _acceptedTerms = false;
@@ -621,6 +736,11 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
           title: 'Data Pemohon',
           children: [
             _textField(
+              _applicantName,
+              'Nama Pemohon',
+              required: true,
+            ),
+            _textField(
               _applicantPhone,
               'Nomor HP/WhatsApp Pemohon',
               keyboardType: TextInputType.phone,
@@ -662,7 +782,18 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
           title: 'Data Usaha',
           children: [
             _textField(_companyName, 'Nama Badan Usaha', required: true),
-            _textField(_businessType, 'Jenis Usaha', required: true),
+            _dropdownField<String>(
+              label: 'Jenis Usaha',
+              value: _businessTypeSelection,
+              items: {for (final t in _businessTypeOptions) t: t},
+              onChanged: (value) => setState(() => _businessTypeSelection = value ?? _businessTypeSelection),
+            ),
+            if (_businessTypeSelection == 'Lainnya')
+              _textField(
+                _businessTypeOther,
+                'Jenis Usaha Lainnya',
+                required: true,
+              ),
             _textField(_nib, 'NIB (opsional)'),
             _textField(
               _companyAddress,
@@ -670,8 +801,28 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
               maxLines: 2,
               required: true,
             ),
-            _textField(_city, 'Kota', required: true),
-            _textField(_province, 'Provinsi', required: true),
+            _regionDropdown(
+              label: 'Provinsi',
+              value: _selectedProvince,
+              options: indonesiaProvinces,
+              onChanged: (value) {
+                setState(() {
+                  _selectedProvince = value;
+                  final cities = citiesForProvince(_selectedProvince);
+                  if (_selectedCity != null && !cities.contains(_selectedCity)) {
+                    _selectedCity = null;
+                  }
+                });
+              },
+            ),
+            _regionDropdown(
+              label: 'Kota/Kabupaten',
+              value: _selectedCity,
+              options: citiesForProvince(_selectedProvince),
+              enabled: (_selectedProvince ?? '').isNotEmpty,
+              hint: (_selectedProvince ?? '').isEmpty ? 'Pilih provinsi terlebih dahulu' : null,
+              onChanged: (value) => setState(() => _selectedCity = value),
+            ),
             _textField(
               _companyPhone,
               'Telepon Usaha',
@@ -746,7 +897,19 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
                   : 'Unggah bukti kepemilikan venue (JPG/PNG).',
             ),
             _textField(_googleMapsUrl, 'Google Maps URL (opsional)'),
-            _textField(_operatingHours, 'Jam Operasional', required: true),
+            _dropdownField<String>(
+              label: 'Jam Operasional',
+              value: _operatingHoursSelection,
+              items: {for (final h in _operatingHoursOptions) h: h},
+              onChanged: (value) => setState(() => _operatingHoursSelection = value ?? _operatingHoursSelection),
+            ),
+            if (_operatingHoursSelection == 'Lainnya')
+              _textField(
+                _operatingHoursOther,
+                'Jam Operasional Lainnya',
+                required: true,
+                hint: 'Contoh: 07:00 - 23:00',
+              ),
             _textField(
               _latitude,
               'Latitude (opsional)',
@@ -1057,6 +1220,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     bool required = false,
     int maxLines = 1,
     TextInputType? keyboardType,
+    String? hint,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -1066,6 +1230,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         keyboardType: keyboardType,
         decoration: InputDecoration(
           labelText: required ? '$label *' : label,
+          hintText: hint,
           alignLabelWithHint: maxLines > 1,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
@@ -1093,7 +1258,44 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
             .toList(),
         onChanged: onChanged,
         decoration: InputDecoration(
-          labelText: label,
+          labelText: '$label *',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+    );
+  }
+
+  Widget _regionDropdown({
+    required String label,
+    required String? value,
+    required List<String> options,
+    required ValueChanged<String?> onChanged,
+    bool enabled = true,
+    String? hint,
+  }) {
+    final items = <String>[...options];
+    if (value != null && value.isNotEmpty && !items.contains(value)) {
+      items.insert(0, value);
+    }
+    final effectiveValue = (value != null && items.contains(value)) ? value : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: DropdownButtonFormField<String>(
+        initialValue: effectiveValue,
+        isExpanded: true,
+        items: items
+            .map(
+              (item) => DropdownMenuItem<String>(
+                value: item,
+                child: Text(item, overflow: TextOverflow.ellipsis),
+              ),
+            )
+            .toList(),
+        onChanged: enabled ? onChanged : null,
+        decoration: InputDecoration(
+          labelText: '$label *',
+          hintText: hint,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),

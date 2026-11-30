@@ -10,8 +10,10 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/session_service.dart';
+import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/points_category_card.dart';
+import '../widgets/user_avatar.dart';
 import 'nearby_venues_screen.dart';
 import 'notification_screen.dart';
 
@@ -47,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? venuesError;
   int userPoints = 0;
   String _userName = '';
+  String? _userPhotoUrl;
 
   late Future<List<NotificationModel>> futureNotifications;
 
@@ -119,7 +122,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = await SessionService.currentUser();
     if (!mounted) return;
     final name = (user?['name'] ?? '').toString().trim();
-    setState(() => _userName = name);
+    final photo = (user?['profile_photo_url'] ?? user?['avatar'] ?? '').toString().trim();
+    setState(() {
+      _userName = name;
+      _userPhotoUrl = photo.isEmpty ? null : photo;
+    });
   }
 
   Future<List<NotificationModel>> _loadNotifications() async {
@@ -504,34 +511,41 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildVenueList(BuildContext context, List<FieldModel> fields) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        children: [
-          for (final field in fields) ...[
-            _venueCard(context, field),
-            const SizedBox(height: 14),
-          ],
-        ],
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: fields.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 0.72,
+        ),
+        itemBuilder: (context, index) => _venueCard(context, fields[index]),
       ),
     );
   }
 
   Widget _venueCard(BuildContext context, FieldModel field) {
     final distance = _distanceTo(field);
+    final location = (field.address ?? field.city ?? '').trim();
+    final sportLabel = field.sports.isNotEmpty ? field.sports.first : field.type;
+
     return InkWell(
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(builder: (context) => DetailScreen(field: field)),
       ),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -541,59 +555,42 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Stack(
               children: [
-                _fieldImage(field, width: double.infinity, height: 170),
+                _fieldImage(field, width: double.infinity, height: 112),
                 Positioned(
-                  top: 12,
-                  left: 12,
+                  top: 8,
+                  left: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.white.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          field.type.toLowerCase().contains('badminton')
-                              ? Icons.sports_tennis
-                              : Icons.sports_soccer,
-                          size: 14,
-                          color: const Color(0xFF00A32A),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          field.type,
-                          style: const TextStyle(
-                            color: Color(0xFF1E2A2B),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      sportLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF1E2A2B),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
                 Positioned(
-                  top: 12,
-                  right: 12,
+                  top: 8,
+                  right: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${field.courtCount} court',
+                      '${field.courtCount} lapangan',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -601,93 +598,81 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    field.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      height: 1.2,
-                      color: Color(0xFF1E2A2B),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      field.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        height: 1.25,
+                        color: Color(0xFF1E2A2B),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  if ((field.address ?? field.city ?? '').isNotEmpty)
+                    const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          size: 14,
-                          color: Colors.grey.shade500,
-                        ),
-                        const SizedBox(width: 4),
+                        Icon(Icons.location_on_outlined, size: 12, color: Colors.grey.shade500),
+                        const SizedBox(width: 2),
                         Expanded(
                           child: Text(
-                            field.address ?? field.city ?? '',
+                            location.isNotEmpty ? location : 'Lokasi belum tersedia',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 12,
-                            ),
+                            style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
                           ),
                         ),
                       ],
                     ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Rp ${field.price} / jam',
-                          style: const TextStyle(
-                            color: Color(0xFF00A32A),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
+                    const Spacer(),
+                    Text(
+                      field.cheapestCourtPrice > 0
+                          ? 'Mulai ${formatRupiah(field.cheapestCourtPrice)}'
+                          : 'Harga lihat detail',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: field.cheapestCourtPrice > 0 ? const Color(0xFF00A32A) : Colors.grey.shade600,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
                       ),
-                      if (distance != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.near_me_outlined,
-                                size: 13,
-                                color: Color(0xFF00A32A),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                distance < 1000
-                                    ? '${distance.round()} m'
-                                    : '${(distance / 1000).toStringAsFixed(1)} km',
-                                style: const TextStyle(
-                                  color: Color(0xFF25613C),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Text(
+                          '/ jam',
+                          style: TextStyle(color: Colors.grey.shade600, fontSize: 10),
                         ),
-                    ],
-                  ),
-                ],
+                        const Spacer(),
+                        if (distance != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEAF7EE),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              distance < 1000
+                                  ? '${distance.round()} m'
+                                  : '${(distance / 1000).toStringAsFixed(1)} km',
+                              style: const TextStyle(
+                                color: Color(0xFF25613C),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -845,10 +830,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   GestureDetector(
                     onTap: widget.onProfileTap,
-                    child: const CircleAvatar(
+                    child: UserAvatar(
+                      url: _userPhotoUrl,
                       radius: 19,
+                      initials: _userName.trim().isNotEmpty ? _userName.trim()[0].toUpperCase() : 'U',
                       backgroundColor: Colors.white24,
-                      child: Icon(Icons.person, color: Colors.white, size: 20),
+                      foregroundColor: Colors.white,
+                      borderColor: Colors.white30,
+                      borderWidth: 1,
                     ),
                   ),
                 ],

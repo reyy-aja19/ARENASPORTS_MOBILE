@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../services/session_service.dart';
+import '../utils/booking_receipt_pdf.dart';
 
 /// Tiket digital booking: menampilkan kode booking yang dipindai admin venue.
 class TicketScreen extends StatefulWidget {
@@ -187,7 +189,27 @@ class _TicketScreenState extends State<TicketScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      try {
+                        final user = await SessionService.currentUser();
+                        final name = (user?['name'] ?? user?['full_name'] ?? '').toString();
+                        await BookingReceiptPdf.preview(booking, customerName: name);
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Gagal membuat bukti pembayaran: $e'), backgroundColor: Colors.red),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.print_outlined),
+                    label: const Text('Cetak Bukti Pembayaran (PDF)'),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Text(
                   'Tunjukkan tiket ini ke admin venue saat datang. '
                   'QR hanya berlaku untuk booking yang sudah lunas.',
