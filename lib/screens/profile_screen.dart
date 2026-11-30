@@ -525,7 +525,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'Profil Saya',
+                            'Profile Saya',
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
