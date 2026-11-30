@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../services/api_client.dart';
@@ -46,6 +47,7 @@ class _PaymentScreenState extends State<PaymentScreen>
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: _handleNavigationRequest,
           onPageStarted: (_) {
             if (mounted) setState(() => _isLoading = true);
           },
@@ -81,6 +83,72 @@ class _PaymentScreenState extends State<PaymentScreen>
     if (state == AppLifecycleState.resumed) {
       _checkPaymentStatus(silent: true);
     }
+  }
+
+  Future<NavigationDecision> _handleNavigationRequest(NavigationRequest request) async {
+    final rawUrl = request.url;
+    final uri = Uri.tryParse(rawUrl);
+    final scheme = (uri?.scheme ?? '').toLowerCase();
+    final lower = rawUrl.toLowerCase();
+
+    // Deep link kembali ke aplikasi dari bridge web.
+    if (scheme == 'arenasports') {
+      _checkPaymentStatus(silent: true);
+      if (mounted && !_paymentCompleted) {
+        Navigator.of(context).maybePop();
+      }
+      return NavigationDecision.prevent;
+    }
+
+    // Skema non-web (dana://, intent://, gojek://, shopeeid://, tel:, dll)
+    // harus dibuka di aplikasi eksternal/browser, bukan di WebView.
+    if (scheme.isNotEmpty && scheme != 'http' && scheme != 'https' && scheme != 'about' && scheme != 'blob' && scheme != 'data') {
+      await _launchExternal(rawUrl);
+      return NavigationDecision.prevent;
+    }
+
+    final looksPaid =
+        lower.contains('status_code=200') ||
+        lower.contains('transaction_status=settlement') ||
+        lower.contains('transaction_status=capture') ||
+        lower.contains('/finish');
+    if (looksPaid) {
+      _checkPaymentStatus(silent: true);
+    }
+
+    return NavigationDecision.navigate;
+  }
+
+  Future<void> _launchExternal(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    } catch (_) {}
+
+    // Fallback untuk intent://...#Intent;...;S.browser_fallback_url=...;end
+    if (uri.scheme.toLowerCase() == 'intent') {
+      final fallback = _extractIntentFallbackUrl(rawUrl);
+      if (fallback != null) {
+        final fallbackUri = Uri.tryParse(fallback);
+        if (fallbackUri != null) {
+          try {
+            await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
+          } catch (_) {}
+        }
+      }
+    }
+  }
+
+  String? _extractIntentFallbackUrl(String intentUrl) {
+    final match = RegExp(r'S\.browser_fallback_url=([^;]+)').firstMatch(intentUrl);
+    final encoded = match?.group(1);
+    if (encoded == null || encoded.isEmpty) return null;
+    return Uri.decodeComponent(encoded);
   }
 
   Future<void> _checkPaymentStatus({bool silent = false}) async {

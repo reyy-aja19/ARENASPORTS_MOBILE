@@ -206,7 +206,7 @@ class _TicketScreenState extends State<TicketScreen> {
                       }
                     },
                     icon: const Icon(Icons.print_outlined),
-                    label: const Text('Cetak Bukti Pembayaran (PDF)'),
+                    label: Text(booking.isPaid ? 'Cetak Struk (PDF)' : 'Cetak Tagihan (PDF)'),
                   ),
                 ),
                 const SizedBox(height: 12),

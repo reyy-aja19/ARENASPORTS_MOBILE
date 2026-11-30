@@ -551,9 +551,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    label: const Text(
-                      "CETAK BUKTI PEMBAYARAN",
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    label: Text(
+                      booking.isPaid ? "CETAK STRUK" : "CETAK TAGIHAN",
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),

@@ -7,6 +7,7 @@ import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/change_password_screen.dart';
+import 'screens/reset_password_screen.dart';
 import 'screens/change_pin_screen.dart';
 import 'screens/terms_screen.dart';
 import 'screens/privacy_screen.dart';
@@ -114,6 +115,16 @@ class SportsFieldApp extends StatelessWidget {
         '/request-admin': (context) => const RequestAdminScreen(),
         '/settings': (context) => const SettingsScreen(),
         '/change-password': (context) => const ChangePasswordScreen(),
+        '/reset-password': (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          String? email;
+          String? token;
+          if (args is Map) {
+            email = args['email']?.toString();
+            token = args['token']?.toString();
+          }
+          return ResetPasswordScreen(initialEmail: email, initialToken: token);
+        },
         '/change-pin': (context) => const ChangePinScreen(),
         '/terms': (context) => const TermsScreen(),
         '/privacy': (context) => const PrivacyScreen(),

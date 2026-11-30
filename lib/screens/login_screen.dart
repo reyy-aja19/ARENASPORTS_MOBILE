@@ -119,9 +119,15 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
     try {
       await AuthApi.forgotPassword(email);
+      if (!mounted) return;
       _showSnackBar(
         'Jika email terdaftar, tautan reset password sudah dikirim.',
         Colors.green,
+      );
+      await Navigator.pushNamed(
+        context,
+        '/reset-password',
+        arguments: {'email': email},
       );
     } on ApiException catch (e) {
       _showSnackBar(e.message, Colors.red);
@@ -345,6 +351,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: TextStyle(
                   color: Color(0xFF00A32A),
                   fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _isLoading
+                  ? null
+                  : () => Navigator.pushNamed(context, '/reset-password'),
+              child: const Text(
+                'Sudah punya token reset?',
+                style: TextStyle(
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
                 ),
               ),
             ),
