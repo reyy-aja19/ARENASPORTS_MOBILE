@@ -47,9 +47,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   bool _loadingSlots = true;
   String? _slotsError;
 
-  AvailabilityData? _todayAvailability;
-  bool _loadingToday = true;
-  String? _todayError;
+
 
   final Set<String> _selectedSlots = <String>{};
 
@@ -59,41 +57,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   void initState() {
     super.initState();
     _fetchSlots();
-    _fetchTodayAvailability();
     _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
   }
 
-  Future<void> _fetchTodayAvailability() async {
-    if (!mounted) return;
-    setState(() {
-      _loadingToday = true;
-      _todayError = null;
-    });
 
-    try {
-      final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      final data = await ApiService.instance.availability(_court.id, today);
-      if (!mounted) return;
-      setState(() {
-        _todayAvailability = data;
-        _loadingToday = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loadingToday = false;
-        _todayError = e.message;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loadingToday = false;
-        _todayError = 'Gagal memuat ringkasan hari ini.';
-      });
-    }
-  }
 
   @override
   void dispose() {
@@ -121,15 +90,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     if (rulePrice != null && rulePrice > 0) return rulePrice;
 
     final isSelectedDate =
-        date.year == _selectedDate.year && date.month == _selectedDate.month && date.day == _selectedDate.day;
-    final isToday = () {
-      final now = DateTime.now();
-      return date.year == now.year && date.month == now.month && date.day == now.day;
-    }();
+        date.year == _selectedDate.year &&
+        date.month == _selectedDate.month &&
+        date.day == _selectedDate.day;
 
-    final availabilityPrice = isSelectedDate
-        ? (_availability?.price ?? 0)
-        : (isToday ? (_todayAvailability?.price ?? 0) : 0);
+    final availabilityPrice = isSelectedDate ? (_availability?.price ?? 0) : 0;
     if (availabilityPrice > 0) return availabilityPrice;
 
     final base = _court.minPrice > 0 ? _court.minPrice : _court.price;
@@ -425,8 +390,6 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               children: [
                 _buildInfoCard(),
                 const SizedBox(height: 16),
-                _buildTodaySummaryCard(),
-                const SizedBox(height: 16),
                 _buildPriceRulesCard(),
                 if (_court.priceRules.isNotEmpty) const SizedBox(height: 16),
                 _buildFacilitiesCard(),
@@ -714,101 +677,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     );
   }
 
-  Widget _buildTodaySummaryCard() {
-    final today = DateTime.now();
-    final dateLabel = DateFormat('d MMM yyyy').format(today);
-    final data = _todayAvailability;
-    final slots = data?.slots ?? const <AvailabilitySlot>[];
-    final available = slots.where((s) => s.available).length;
-    final booked = slots.length - available;
-    final todayPrice = _priceForDateTime(today, null);
-    final selectedDatePrice = _priceForDateTime(
-      _selectedDate,
-      _selectedSlotObjects.isNotEmpty ? _selectedSlotObjects.first.startTime : null,
-    );
-    final isSelectedToday =
-        _selectedDate.year == today.year && _selectedDate.month == today.month && _selectedDate.day == today.day;
 
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _sectionTitle('Ringkasan Jadwal Hari Ini', Icons.today_rounded),
-          const SizedBox(height: 4),
-          Text(
-            dateLabel,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 12),
-          if (_loadingToday)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: _green))),
-            )
-          else if (_todayError != null)
-            Text(_todayError!, style: TextStyle(fontSize: 12, color: Colors.red.shade700))
-          else ...[
-            Row(
-              children: [
-                Expanded(child: _summaryStat('Harga Hari Ini', _formatRupiah(todayPrice), Icons.payments_outlined, _green)),
-                const SizedBox(width: 10),
-                Expanded(child: _summaryStat('Slot Tersedia', '$available/${slots.length}', Icons.event_available_outlined, const Color(0xFF2563EB))),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: _summaryStat('Terisi', '$booked slot', Icons.event_busy_outlined, const Color(0xFFF59E0B))),
-                const SizedBox(width: 10),
-                Expanded(child: _summaryStat('Jam Operasional', '${data?.opening ?? '-'} - ${data?.closing ?? '-'}', Icons.schedule_outlined, const Color(0xFF0F766E))),
-              ],
-            ),
-            if (!isSelectedToday) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FAF3),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFCCE8D5)),
-                ),
-                child: Text(
-                  'Harga tanggal dipilih (${DateFormat('d MMM yyyy').format(_selectedDate)}): ${_formatRupiah(selectedDatePrice)} / jam. Total pembayaran mengikuti tanggal dan jam yang dipilih.',
-                  style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF14532D), fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryStat(String label, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(height: 6),
-          Text(label, style: TextStyle(fontSize: 10, color: Colors.grey.shade700)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildPriceRulesCard() {
     final rules = _court.priceRules;

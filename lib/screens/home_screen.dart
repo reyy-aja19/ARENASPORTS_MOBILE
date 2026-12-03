@@ -142,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _loadCurrentLocation() async {
+  Future<void> _loadCurrentLocation({bool userInitiated = false}) async {
     setState(() {
       isLoadingLocation = true;
       locationError = null;
@@ -165,6 +165,9 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(_resolveLocationName(position));
     } on LocationException catch (e) {
       _setLocationError(e.message);
+      if (userInitiated) {
+        await _promptEnableLocation(e.message);
+      }
     }
   }
 
@@ -180,6 +183,41 @@ class _HomeScreenState extends State<HomeScreen> {
       isLoadingLocation = false;
       locationError = message;
     });
+  }
+
+  Future<void> _promptEnableLocation(String message) async {
+    if (!mounted) return;
+    final lower = message.toLowerCase();
+    final serviceOff = lower.contains('layanan lokasi') || lower.contains('gps');
+    final deniedForever = lower.contains('ditolak permanen') || lower.contains('pengaturan');
+    if (!serviceOff && !deniedForever) return;
+
+    final actionLabel = deniedForever ? 'Buka Pengaturan' : 'Nyalakan Lokasi';
+    final shouldOpen = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lokasi diperlukan'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Nanti'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldOpen == true) {
+      if (deniedForever) {
+        await Geolocator.openAppSettings();
+      } else {
+        await Geolocator.openLocationSettings();
+      }
+    }
   }
 
   double? _distanceTo(FieldModel field) {
@@ -529,7 +567,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _venueCard(BuildContext context, FieldModel field) {
     final distance = _distanceTo(field);
     final location = (field.address ?? field.city ?? '').trim();
-    final sportLabel = field.sports.isNotEmpty ? field.sports.first : field.type;
+    final hasPrice = field.cheapestCourtPrice > 0;
+    final rating = field.rating;
+    final reviewCount = field.reviewCount;
 
     return InkWell(
       onTap: () => Navigator.push(
@@ -556,46 +596,35 @@ class _HomeScreenState extends State<HomeScreen> {
             Stack(
               children: [
                 _fieldImage(field, width: double.infinity, height: 112),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.95),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      sportLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF1E2A2B),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                if (distance != null)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.near_me_rounded, size: 10, color: Colors.white),
+                          const SizedBox(width: 3),
+                          Text(
+                            distance < 1000
+                                ? '${distance.round()} m'
+                                : '${(distance / 1000).toStringAsFixed(1)} km',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '${field.courtCount} lapangan',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
             Expanded(
@@ -630,47 +659,44 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
+                        const SizedBox(width: 2),
+                        Text(
+                          rating > 0 ? rating.toStringAsFixed(1) : 'Baru',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1E2A2B),
+                          ),
+                        ),
+                        if (reviewCount > 0) ...[
+                          const SizedBox(width: 2),
+                          Text(
+                            '($reviewCount)',
+                            style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+                          ),
+                        ],
+                      ],
+                    ),
                     const Spacer(),
                     Text(
-                      field.cheapestCourtPrice > 0
-                          ? 'Mulai ${formatRupiah(field.cheapestCourtPrice)}'
-                          : 'Harga lihat detail',
+                      hasPrice ? 'Mulai ${formatRupiah(field.cheapestCourtPrice)}' : 'Lihat harga',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: field.cheapestCourtPrice > 0 ? const Color(0xFF00A32A) : Colors.grey.shade600,
+                        color: hasPrice ? const Color(0xFF00A32A) : const Color(0xFF25613C),
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          '/ jam',
-                          style: TextStyle(color: Colors.grey.shade600, fontSize: 10),
-                        ),
-                        const Spacer(),
-                        if (distance != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEAF7EE),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              distance < 1000
-                                  ? '${distance.round()} m'
-                                  : '${(distance / 1000).toStringAsFixed(1)} km',
-                              style: const TextStyle(
-                                color: Color(0xFF25613C),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                    if (hasPrice)
+                      Text(
+                        '/ jam',
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 10),
+                      ),
                   ],
                 ),
               ),
@@ -718,7 +744,9 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: InkWell(
-                  onTap: isLoadingLocation ? null : _loadCurrentLocation,
+                  onTap: isLoadingLocation
+                      ? null
+                      : () => _loadCurrentLocation(userInitiated: true),
                   borderRadius: BorderRadius.circular(8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

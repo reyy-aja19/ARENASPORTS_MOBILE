@@ -973,46 +973,113 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _requestExtension(BookingModel booking) async {
-    final controller = TextEditingController(text: '1');
+    int selectedHours = 1;
     final hours = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Perpanjang Durasi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Booking ${booking.timeLabel}. Tambah berapa jam?',
-              style: TextStyle(color: Colors.grey.shade700),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Row(
+              children: [
+                Icon(Icons.more_time_rounded, color: Color(0xFF00A32A)),
+                SizedBox(width: 8),
+                Expanded(child: Text('Perpanjang Durasi', style: TextStyle(fontWeight: FontWeight.bold))),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Jumlah jam (1-8)'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F7FA),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        booking.courtName,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B)),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${booking.bookingDate} • ${booking.timeLabel}',
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Pilih tambahan durasi',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E2A2B)),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _hourAdjustButton(
+                      icon: Icons.remove_rounded,
+                      enabled: selectedHours > 1,
+                      onTap: () => setDialogState(() => selectedHours--),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF7EE),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        '$selectedHours Jam',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF00A32A),
+                        ),
+                      ),
+                    ),
+                    _hourAdjustButton(
+                      icon: Icons.add_rounded,
+                      enabled: selectedHours < 8,
+                      onTap: () => setDialogState(() => selectedHours++),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    'Maksimal 8 jam',
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              int.tryParse(controller.text.trim()),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00A32A),
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Ajukan'),
-          ),
-        ],
+            actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, selectedHours),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00A32A),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                ),
+                child: const Text('Ajukan Perpanjangan', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          );
+        },
       ),
     );
-    controller.dispose();
     if (hours == null || hours < 1) return;
 
     try {
@@ -1044,6 +1111,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
         SnackBar(content: Text(e.message), backgroundColor: Colors.red),
       );
     }
+  }
+
+  Widget _hourAdjustButton({
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: enabled ? const Color(0xFF00A32A) : const Color(0xFFE5E7EB)),
+        ),
+        child: Icon(icon, color: enabled ? const Color(0xFF00A32A) : Colors.grey.shade400),
+      ),
+    );
   }
 
   Future<void> _submitReview(BookingModel booking) async {

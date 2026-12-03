@@ -16,7 +16,7 @@ class PointsCategoryCard extends StatelessWidget {
   final String? pointsError;
 
   static const categories = [
-    ('Semua', Icons.sports, 'Semua'),
+    ('Semua', Icons.sports, 'Semua Olahraga'),
     ('Futsal', Icons.sports_soccer, 'Futsal'),
     ('Badminton', Icons.sports_tennis, 'Badminton'),
   ];
@@ -25,7 +25,7 @@ class PointsCategoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
@@ -42,36 +42,48 @@ class PointsCategoryCard extends StatelessWidget {
         children: [
           Expanded(
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: categories.map((category) {
                 final isSelected = category.$1 == selectedCategory;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Tooltip(
-                    message: category.$3,
-                    child: Semantics(
-                      label: 'Kategori ${category.$3}',
-                      button: true,
-                      selected: isSelected,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () => onCategoryChanged(category.$1),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFF00A32A)
-                                : const Color(0xFFF5F7FA),
-                            borderRadius: BorderRadius.circular(18),
+                return Semantics(
+                  label: 'Kategori ${category.$3}',
+                  button: true,
+                  selected: isSelected,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => onCategoryChanged(category.$1),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFF00A32A)
+                                  : const Color(0xFFF5F7FA),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              category.$2,
+                              color: isSelected ? Colors.white : Colors.black87,
+                              size: 24,
+                            ),
                           ),
-                          child: Icon(
-                            category.$2,
-                            color: isSelected ? Colors.white : Colors.black87,
-                            size: 25,
+                          const SizedBox(height: 6),
+                          Text(
+                            category.$3,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                              color: isSelected ? const Color(0xFF00A32A) : Colors.grey.shade700,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -79,7 +91,7 @@ class PointsCategoryCard extends StatelessWidget {
               }).toList(),
             ),
           ),
-          Container(width: 1, height: 42, color: Colors.grey.shade200),
+          Container(width: 1, height: 52, color: Colors.grey.shade200),
           const SizedBox(width: 12),
           Tooltip(
             message: pointsError ?? 'Total poin kamu',
@@ -89,7 +101,7 @@ class PointsCategoryCard extends StatelessWidget {
                 const Icon(
                   Icons.monetization_on_rounded,
                   color: Color(0xFFFFB300),
-                  size: 30,
+                  size: 28,
                 ),
                 const SizedBox(width: 6),
                 Column(

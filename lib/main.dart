@@ -7,6 +7,7 @@ import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/change_password_screen.dart';
+import 'screens/forgot_password_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'screens/change_pin_screen.dart';
 import 'screens/terms_screen.dart';
@@ -23,6 +24,7 @@ import 'widgets/areno_chatbot_button.dart';
 import 'widgets/app_lock_gate.dart';
 import 'app_navigator.dart';
 import 'firebase_options.dart';
+import 'services/deep_link_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -34,6 +36,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await PushNotificationService.init();
+  await DeepLinkService.instance.init();
   if (await SessionService.isLoggedIn()) {
     await PushNotificationService.registerTokenIfPossible();
   }
@@ -115,6 +118,7 @@ class SportsFieldApp extends StatelessWidget {
         '/request-admin': (context) => const RequestAdminScreen(),
         '/settings': (context) => const SettingsScreen(),
         '/change-password': (context) => const ChangePasswordScreen(),
+        '/forgot-password': (context) => const ForgotPasswordScreen(),
         '/reset-password': (context) {
           final args = ModalRoute.of(context)?.settings.arguments;
           String? email;

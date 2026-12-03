@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../config/api_config.dart';
 import '../models/field_model.dart';
@@ -389,27 +391,80 @@ class _DetailScreenState extends State<DetailScreen> {
                         ],
                       ),
                     ],
+                    if (_field.latitude != null && _field.longitude != null) ...[
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(
+                          height: 180,
+                          child: FlutterMap(
+                            options: MapOptions(
+                              initialCenter: LatLng(_field.latitude!, _field.longitude!),
+                              initialZoom: 15,
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.example.penyewaan_lapangan',
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: LatLng(_field.latitude!, _field.longitude!),
+                                    width: 40,
+                                    height: 40,
+                                    child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 40),
+                                  ),
+                                ],
+                              ),
+                              const RichAttributionWidget(
+                                attributions: [TextSourceAttribution('OpenStreetMap contributors')],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
 
                     // Jam Operasional & Hari
                     if (_field.operatingHours != null && _field.operatingHours!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.access_time_outlined,
-                            size: 16,
-                            color: Colors.grey,
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(
+                              Icons.access_time_outlined,
+                              size: 16,
+                              color: Colors.grey,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
-                              'Jam Buka: ${_field.operatingHours!}'
-                              '${_field.operatingDays.isNotEmpty ? " (${_field.operatingDays.join(', ')})" : ""}',
-                              style: TextStyle(
-                                color: Colors.grey.shade700,
-                                fontSize: 12,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Jam Buka: ${_field.operatingHours!}',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade700,
+                                    fontSize: 12,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                if (_field.operatingDays.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _field.operatingDays.join(', '),
+                                    style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 11,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],

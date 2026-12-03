@@ -33,11 +33,14 @@ dependencies:
 
   shared_preferences: ^2.0.15
   webview_flutter: 4.13.1
-  http: ^0.13.5
+  http: ^1.2.0
   flutter_svg: ^2.0.9
   intl: ^0.19.0
   url_launcher: ^6.3.1
+  app_links: ^6.4.0
   font_awesome_flutter: ^11.0.0
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
 
   # --- FIREBASE & AUTHENTICATION ---
   # Menghubungkan aplikasi ke Firebase (Wajib untuk image_ec0884.png)
@@ -92,6 +95,7 @@ flutter:
   assets:
     # Gunakan dua spasi lagi di bawah assets:
     - assets/images/logo_google.png
+    - assets/images/logo_google.svg
     - assets/images/arenasports_icon.png
     - assets/images/carousel/
 

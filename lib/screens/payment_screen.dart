@@ -38,6 +38,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   bool _isLoading = true;
   bool _isFetchingStatus = false;
   bool _paymentCompleted = false;
+  Timer? _statusPollTimer;
 
   @override
   void initState() {
@@ -74,6 +75,7 @@ class _PaymentScreenState extends State<PaymentScreen>
 
   @override
   void dispose() {
+    _statusPollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -94,9 +96,7 @@ class _PaymentScreenState extends State<PaymentScreen>
     // Deep link kembali ke aplikasi dari bridge web.
     if (scheme == 'arenasports') {
       _checkPaymentStatus(silent: true);
-      if (mounted && !_paymentCompleted) {
-        Navigator.of(context).maybePop();
-      }
+      _startStatusPolling();
       return NavigationDecision.prevent;
     }
 
@@ -104,6 +104,7 @@ class _PaymentScreenState extends State<PaymentScreen>
     // harus dibuka di aplikasi eksternal/browser, bukan di WebView.
     if (scheme.isNotEmpty && scheme != 'http' && scheme != 'https' && scheme != 'about' && scheme != 'blob' && scheme != 'data') {
       await _launchExternal(rawUrl);
+      _startStatusPolling();
       return NavigationDecision.prevent;
     }
 
@@ -151,6 +152,20 @@ class _PaymentScreenState extends State<PaymentScreen>
     return Uri.decodeComponent(encoded);
   }
 
+  void _startStatusPolling() {
+    _statusPollTimer?.cancel();
+    var attempts = 0;
+    _statusPollTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      attempts++;
+      if (!mounted || _paymentCompleted || attempts > 40) {
+        timer.cancel();
+        if (identical(_statusPollTimer, timer)) _statusPollTimer = null;
+        return;
+      }
+      _checkPaymentStatus(silent: true);
+    });
+  }
+
   Future<void> _checkPaymentStatus({bool silent = false}) async {
     if (_paymentCompleted || _isFetchingStatus) return;
     _isFetchingStatus = true;
@@ -161,6 +176,7 @@ class _PaymentScreenState extends State<PaymentScreen>
 
       if (status.isPaid) {
         _paymentCompleted = true;
+        _statusPollTimer?.cancel();
         if (mounted) Navigator.pop(context, true);
         return;
       }

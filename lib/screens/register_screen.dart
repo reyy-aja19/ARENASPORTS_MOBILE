@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../services/api_client.dart';
@@ -325,8 +327,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Image.network(
-            'https://img.icons8.com/color/48/000000/google-logo.png',
+          SvgPicture.asset(
+            'assets/images/logo_google.svg',
             height: 24,
             width: 24,
           ),
@@ -356,7 +358,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.chat_bubble_rounded, color: Colors.green.shade700, size: 22),
+          const FaIcon(FontAwesomeIcons.whatsapp, color: Color(0xFF25D366), size: 24),
           const SizedBox(width: 10),
           const Text(
             'Daftar Dengan WhatsApp',

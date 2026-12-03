@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/field_model.dart';
 import '../services/api_client.dart';
@@ -37,10 +39,11 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
   @override
   void initState() {
     super.initState();
+    _loadVenues();
     _detectLocation();
   }
 
-  Future<void> _detectLocation() async {
+  Future<void> _detectLocation({bool userInitiated = false}) async {
     setState(() {
       _loadingLocation = true;
       _locationError = null;
@@ -50,8 +53,6 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       final position = await LocationService.currentPosition();
       if (!mounted) return;
 
-      // Tampilkan posisi secepatnya supaya indikator lokasi berhenti.
-      // Nama daerah diresolusi terpisah karena geocoding bisa lambat.
       setState(() {
         _position = position;
         _locationName = null;
@@ -66,6 +67,9 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
         _loadingLocation = false;
         _locationError = e.message;
       });
+      if (userInitiated) {
+        await _promptEnableLocation(e.message);
+      }
     }
   }
 
@@ -73,6 +77,34 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
     final name = await LocationService.describe(position);
     if (!mounted) return;
     setState(() => _locationName = name);
+  }
+
+  Future<void> _promptEnableLocation(String message) async {
+    if (!mounted) return;
+    final lower = message.toLowerCase();
+    final serviceOff = lower.contains('layanan lokasi') || lower.contains('gps');
+    final deniedForever = lower.contains('ditolak permanen') || lower.contains('pengaturan');
+    if (!serviceOff && !deniedForever) return;
+
+    final actionLabel = deniedForever ? 'Buka Pengaturan' : 'Nyalakan Lokasi';
+    final shouldOpen = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lokasi diperlukan'),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Nanti')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(actionLabel)),
+        ],
+      ),
+    );
+    if (shouldOpen == true) {
+      if (deniedForever) {
+        await Geolocator.openAppSettings();
+      } else {
+        await Geolocator.openLocationSettings();
+      }
+    }
   }
 
   Future<void> _loadVenues() async {
@@ -145,7 +177,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
         actions: [
           IconButton(
             tooltip: 'Perbarui lokasi',
-            onPressed: _loadingLocation ? null : _detectLocation,
+            onPressed: _loadingLocation ? null : () => _detectLocation(userInitiated: true),
             icon: const Icon(Icons.my_location_rounded),
           ),
         ],
@@ -153,49 +185,41 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           color: _green,
-          onRefresh: _detectLocation,
+          onRefresh: () async {
+            await Future.wait([_loadVenues(), _detectLocation(userInitiated: true)]);
+          },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(20),
             children: [
               _buildLocationCard(),
               const SizedBox(height: 18),
-              if (_loadingLocation)
+              _buildSectionHeader(),
+              const SizedBox(height: 12),
+              if (_loadingVenues)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: CircularProgressIndicator(color: _green),
-                  ),
+                  child: Center(child: CircularProgressIndicator(color: _green)),
                 )
-              else if (_locationError != null)
-                _buildLocationError()
+              else if (_venuesError != null)
+                _buildVenuesError()
+              else if (_venues.isEmpty)
+                _buildEmptyVenues()
               else ...[
-                _buildSectionHeader(),
-                const SizedBox(height: 12),
-                if (_loadingVenues)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: CircularProgressIndicator(color: _green),
-                    ),
-                  )
-                else if (_venuesError != null)
-                  _buildVenuesError()
-                else if (_venues.isEmpty)
-                  _buildEmptyVenues()
-                else
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _venues.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 0.72,
-                    ),
-                    itemBuilder: (context, index) => _buildVenueCard(_venues[index]),
+                _buildVenueMap(),
+                const SizedBox(height: 16),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _venues.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.72,
                   ),
+                  itemBuilder: (context, index) => _buildVenueCard(_venues[index]),
+                ),
               ],
             ],
           ),
@@ -277,7 +301,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
             )
           else
             TextButton(
-              onPressed: _detectLocation,
+              onPressed: () => _detectLocation(userInitiated: true),
               child: const Text('Perbarui'),
             ),
         ],
@@ -324,9 +348,9 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Venue di Sekitar Kamu',
-                style: TextStyle(
+              Text(
+                _position == null ? 'Semua Venue' : 'Venue di Sekitar Kamu',
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
                   color: _dark,
@@ -334,7 +358,9 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
               ),
               const SizedBox(height: 3),
               Text(
-                'Diurutkan dari lokasi kamu saat ini',
+                _position == null
+                    ? 'Aktifkan lokasi untuk mengurutkan berdasarkan jarak'
+                    : 'Diurutkan dari lokasi kamu saat ini',
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
               ),
             ],
@@ -356,6 +382,72 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildVenueMap() {
+    final venuesWithCoords = _venues
+        .where((v) => v.latitude != null && v.longitude != null)
+        .toList();
+    if (venuesWithCoords.isEmpty && _position == null) {
+      return const SizedBox.shrink();
+    }
+
+    final center = _position != null
+        ? LatLng(_position!.latitude, _position!.longitude)
+        : LatLng(venuesWithCoords.first.latitude!, venuesWithCoords.first.longitude!);
+
+    final markers = <Marker>[
+      if (_position != null)
+        Marker(
+          point: LatLng(_position!.latitude, _position!.longitude),
+          width: 36,
+          height: 36,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.blue.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: const Icon(Icons.my_location, color: Colors.blue, size: 20),
+          ),
+        ),
+      ...venuesWithCoords.map(
+        (venue) => Marker(
+          point: LatLng(venue.latitude!, venue.longitude!),
+          width: 40,
+          height: 40,
+          child: GestureDetector(
+            onTap: () => _openDetail(venue),
+            child: const Icon(Icons.location_pin, color: _green, size: 40),
+          ),
+        ),
+      ),
+    ];
+
+    return Container(
+      height: 220,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: FlutterMap(
+        options: MapOptions(
+          initialCenter: center,
+          initialZoom: _position != null ? 13 : 12,
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.example.penyewaan_lapangan',
+          ),
+          MarkerLayer(markers: markers),
+          const RichAttributionWidget(
+            attributions: [TextSourceAttribution('OpenStreetMap contributors')],
+          ),
+        ],
+      ),
     );
   }
 

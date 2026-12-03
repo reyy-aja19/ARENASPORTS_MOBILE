@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,8 +8,8 @@ import '../constants/indonesia_regions.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
+import '../services/venue_application_draft_service.dart';
 
-/// Pengajuan pengelola venue sesuai alur web (`/venue-application`).
 class RequestAdminScreen extends StatefulWidget {
   const RequestAdminScreen({super.key});
 
@@ -16,33 +17,20 @@ class RequestAdminScreen extends StatefulWidget {
   State<RequestAdminScreen> createState() => _RequestAdminScreenState();
 }
 
-class _RequestAdminScreenState extends State<RequestAdminScreen> {
-  static const List<String> _sportOptions = [
-    'Badminton',
-    'Futsal'
-  ];
+class _RequestAdminScreenState extends State<RequestAdminScreen>
+    with TickerProviderStateMixin {
+  static const Color _green = Color(0xFF00A32A);
+  static const Color _dark = Color(0xFF1E2A2B);
+  static const Color _bg = Color(0xFFF5F7FA);
 
+  static const List<String> _sportOptions = ['Badminton', 'Futsal'];
   static const List<String> _businessTypeOptions = [
-    'Perseorangan',
-    'CV',
-    'PT',
-    'UD',
-    'Koperasi',
-    'Firma',
-    'Yayasan',
-    'Lainnya',
+    'Perseorangan', 'CV', 'PT', 'UD', 'Koperasi', 'Firma', 'Yayasan', 'Lainnya',
   ];
-
   static const List<String> _operatingHoursOptions = [
-    '06:00 - 22:00',
-    '07:00 - 22:00',
-    '08:00 - 22:00',
-    '08:00 - 23:00',
-    '09:00 - 22:00',
-    '24 Jam',
-    'Lainnya',
+    '06:00 - 22:00', '07:00 - 22:00', '08:00 - 22:00', '08:00 - 23:00',
+    '09:00 - 22:00', '24 Jam', 'Lainnya',
   ];
-
   static const Map<String, String> _documentLabels = {
     'identity_document': 'Identitas Pemohon',
     'ownership_document': 'Bukti Kepemilikan',
@@ -53,6 +41,10 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     'venue_interior_photo': 'Foto Bagian Dalam',
   };
 
+  final _pageController = PageController();
+  final _picker = ImagePicker();
+
+  // Controllers
   final _applicantName = TextEditingController();
   final _applicantPhone = TextEditingController();
   final _identityNumber = TextEditingController();
@@ -73,8 +65,6 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
   final _longitude = TextEditingController();
   final _facilities = TextEditingController();
 
-  final ImagePicker _picker = ImagePicker();
-
   final Set<String> _sports = {};
   final Map<String, String> _documents = {};
   final List<String> _courtPhotos = [];
@@ -93,56 +83,113 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
   bool _canSubmit = true;
   String? _error;
   Map<String, dynamic>? _application;
+  int? _userId;
+
+  int _currentStep = 0;
+  Timer? _draftDebounce;
+  bool _draftLoaded = false;
+  DateTime? _lastDraftSavedAt;
+
+  late final AnimationController _pulseController;
+
+  List<_StepDef> get _steps => const [
+    _StepDef('Pemohon', Icons.person_outline_rounded),
+    _StepDef('Usaha', Icons.business_outlined),
+    _StepDef('Venue', Icons.storefront_outlined),
+    _StepDef('Dokumen', Icons.upload_file_outlined),
+    _StepDef('Kirim', Icons.fact_check_outlined),
+  ];
 
   @override
   void initState() {
     super.initState();
+    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))
+      ..repeat(reverse: true);
+    _attachDraftListeners();
     _load();
   }
 
   @override
   void dispose() {
-    for (final controller in [
-      _applicantName,
-      _applicantPhone,
-      _identityNumber,
-      _ownerAddress,
-      _companyName,
-      _businessTypeOther,
-      _nib,
-      _companyAddress,
-      _companyPhone,
-      _companyDescription,
-      _venueName,
-      _address,
-      _contactPhone,
-      _description,
-      _googleMapsUrl,
-      _operatingHoursOther,
-      _latitude,
-      _longitude,
-      _facilities,
-    ]) {
-      controller.dispose();
-    }
+    _draftDebounce?.cancel();
+    _pulseController.dispose();
+    _pageController.dispose();
+    for (final c in [
+      _applicantName, _applicantPhone, _identityNumber, _ownerAddress,
+      _companyName, _businessTypeOther, _nib, _companyAddress, _companyPhone,
+      _companyDescription, _venueName, _address, _contactPhone, _description,
+      _googleMapsUrl, _operatingHoursOther, _latitude, _longitude, _facilities,
+    ]) { c.dispose(); }
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+  void _attachDraftListeners() {
+    for (final c in [
+      _applicantName, _applicantPhone, _identityNumber, _ownerAddress,
+      _companyName, _businessTypeOther, _nib, _companyAddress, _companyPhone,
+      _companyDescription, _venueName, _address, _contactPhone, _description,
+      _googleMapsUrl, _operatingHoursOther, _latitude, _longitude, _facilities,
+    ]) {
+      c.addListener(_scheduleDraftSave);
+    }
+  }
 
+  void _scheduleDraftSave() {
+    if (!_canSubmit || !_draftLoaded) return;
+    _draftDebounce?.cancel();
+    _draftDebounce = Timer(const Duration(milliseconds: 600), _saveDraft);
+  }
+
+  Future<void> _saveDraft() async {
+    if (!_canSubmit) return;
+    final data = _draftMap();
+    await VenueApplicationDraftService.save(_userId, data);
+    if (mounted) setState(() => _lastDraftSavedAt = DateTime.now());
+  }
+
+  Map<String, dynamic> _draftMap() => {
+    'applicant_name': _applicantName.text,
+    'applicant_phone': _applicantPhone.text,
+    'identity_number': _identityNumber.text,
+    'owner_address': _ownerAddress.text,
+    'company_name': _companyName.text,
+    'business_type_selection': _businessTypeSelection,
+    'business_type_other': _businessTypeOther.text,
+    'nib': _nib.text,
+    'company_address': _companyAddress.text,
+    'company_phone': _companyPhone.text,
+    'company_description': _companyDescription.text,
+    'venue_name': _venueName.text,
+    'address': _address.text,
+    'contact_phone': _contactPhone.text,
+    'description': _description.text,
+    'google_maps_url': _googleMapsUrl.text,
+    'operating_hours_selection': _operatingHoursSelection,
+    'operating_hours_other': _operatingHoursOther.text,
+    'latitude': _latitude.text,
+    'longitude': _longitude.text,
+    'facilities': _facilities.text,
+    'relationship': _relationship,
+    'ownership_type': _ownershipType,
+    'selected_province': _selectedProvince,
+    'selected_city': _selectedCity,
+    'sports': _sports.toList(),
+    'documents': _documents,
+    'court_photos': _courtPhotos,
+    'accepted_terms': _acceptedTerms,
+    'current_step': _currentStep,
+  };
+
+  Future<void> _load() async {
+    setState(() { _isLoading = true; _error = null; });
     try {
       final data = await ApiService.instance.venueApplication();
       final user = await SessionService.currentUser();
+      _userId = await SessionService.userId();
       if (!mounted) return;
-
       final application = data['application'] is Map
           ? Map<String, dynamic>.from(data['application'] as Map)
           : null;
-
       setState(() {
         _application = application;
         _canSubmit = data['can_submit'] != false;
@@ -152,6 +199,11 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         _prefill(application, user: user);
         _isLoading = false;
       });
+      if (_canSubmit) {
+        await _tryRestoreDraft(application == null);
+      } else {
+        _draftLoaded = true;
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -161,45 +213,103 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     }
   }
 
+  Future<void> _tryRestoreDraft(bool isNewApplication) async {
+    final draft = await VenueApplicationDraftService.load(_userId);
+    if (!mounted) return;
+    if (draft == null) {
+      setState(() => _draftLoaded = true);
+      return;
+    }
+    final savedAt = draft['saved_at']?.toString();
+    final shouldRestore = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Lanjutkan draft?'),
+        content: Text(
+          'Ditemukan draft pengajuan yang tersimpan${savedAt != null ? ' ($savedAt)' : ''}. Lanjutkan draft ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Mulai Baru'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
+            child: const Text('Lanjutkan'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (shouldRestore == true) {
+      _applyDraft(draft);
+      _draftLoaded = true;
+      setState(() {});
+    } else {
+      await VenueApplicationDraftService.clear(_userId);
+      if (mounted) setState(() => _draftLoaded = true);
+    }
+  }
+
+  void _applyDraft(Map<String, dynamic> draft) {
+    String s(String k) => draft[k]?.toString() ?? '';
+    _applicantName.text = s('applicant_name');
+    _applicantPhone.text = s('applicant_phone');
+    _identityNumber.text = s('identity_number');
+    _ownerAddress.text = s('owner_address');
+    _companyName.text = s('company_name');
+    _businessTypeSelection = s('business_type_selection').isNotEmpty ? s('business_type_selection') : _businessTypeSelection;
+    _businessTypeOther.text = s('business_type_other');
+    _nib.text = s('nib');
+    _companyAddress.text = s('company_address');
+    _companyPhone.text = s('company_phone');
+    _companyDescription.text = s('company_description');
+    _venueName.text = s('venue_name');
+    _address.text = s('address');
+    _contactPhone.text = s('contact_phone');
+    _description.text = s('description');
+    _googleMapsUrl.text = s('google_maps_url');
+    _operatingHoursSelection = s('operating_hours_selection').isNotEmpty ? s('operating_hours_selection') : _operatingHoursSelection;
+    _operatingHoursOther.text = s('operating_hours_other');
+    _latitude.text = s('latitude');
+    _longitude.text = s('longitude');
+    _facilities.text = s('facilities');
+    _relationship = s('relationship').isNotEmpty ? s('relationship') : _relationship;
+    _ownershipType = s('ownership_type').isNotEmpty ? s('ownership_type') : _ownershipType;
+    _selectedProvince = draft['selected_province']?.toString();
+    _selectedCity = draft['selected_city']?.toString();
+    final sports = draft['sports'];
+    if (sports is List) { _sports..clear()..addAll(sports.map((e) => e.toString())); }
+    final docs = draft['documents'];
+    if (docs is Map) { _documents..clear()..addAll(docs.map((k, v) => MapEntry(k.toString(), v.toString()))); }
+    final photos = draft['court_photos'];
+    if (photos is List) { _courtPhotos..clear()..addAll(photos.map((e) => e.toString()).where((p) => p.isNotEmpty)); }
+    _acceptedTerms = draft['accepted_terms'] == true;
+    final step = draft['current_step'];
+    if (step is int && step >= 0 && step < _steps.length) _currentStep = step;
+  }
+
+  // ---- Prefill from server application (same as old) ----
   List<String> _documentTypesFrom(Map<String, dynamic>? application) {
     if (application == null) return const [];
     final documents = application['documents'];
     if (documents is! List) return const [];
-    return documents
-        .whereType<Map>()
-        .map((item) => item['document_type']?.toString() ?? '')
-        .where((value) => value.isNotEmpty)
-        .toList();
+    return documents.whereType<Map>().map((item) => item['document_type']?.toString() ?? '').where((v) => v.isNotEmpty).toList();
   }
 
   void _prefill(Map<String, dynamic>? application, {Map<String, dynamic>? user}) {
     final userName = user?['name']?.toString().trim() ?? '';
     final userPhone = user?['phone']?.toString().trim() ?? '';
-
     if (application == null) {
-      if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) {
-        _applicantName.text = userName;
-      }
-      if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) {
-        _applicantPhone.text = userPhone;
-      }
+      if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) _applicantName.text = userName;
+      if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) _applicantPhone.text = userPhone;
       return;
     }
-
     String text(String key) => application[key]?.toString().trim() ?? '';
-    String firstText(List<String> keys) {
-      for (final key in keys) {
-        final value = text(key);
-        if (value.isNotEmpty) return value;
-      }
-      return '';
-    }
-
+    String firstText(List<String> keys) { for (final k in keys) { final v = text(k); if (v.isNotEmpty) return v; } return ''; }
     _applicantName.text = firstText(['applicant_name', 'name', 'pemohon_name']);
-    if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) {
-      _applicantName.text = userName;
-    }
-
+    if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) _applicantName.text = userName;
     _venueName.text = text('venue_name');
     _address.text = text('address');
     _contactPhone.text = text('contact_phone');
@@ -207,9 +317,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     _googleMapsUrl.text = text('google_maps_url');
     _companyName.text = text('company_name');
     _applicantPhone.text = text('applicant_phone');
-    if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) {
-      _applicantPhone.text = userPhone;
-    }
+    if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) _applicantPhone.text = userPhone;
     _identityNumber.text = text('identity_number');
     _ownerAddress.text = text('owner_address');
     _nib.text = text('nib');
@@ -218,51 +326,26 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     _companyDescription.text = text('company_description');
     _latitude.text = text('latitude');
     _longitude.text = text('longitude');
-
     _selectedProvince = _normalizeRegionValue(text('province'), indonesiaProvinces);
     final cities = citiesForProvince(_selectedProvince);
     _selectedCity = _normalizeRegionValue(text('city'), cities);
-
     final businessType = text('business_type');
-    if (_businessTypeOptions.contains(businessType)) {
-      _businessTypeSelection = businessType;
-      _businessTypeOther.clear();
-    } else if (businessType.isNotEmpty) {
-      _businessTypeSelection = 'Lainnya';
-      _businessTypeOther.text = businessType;
-    }
-
+    if (_businessTypeOptions.contains(businessType)) { _businessTypeSelection = businessType; _businessTypeOther.clear(); }
+    else if (businessType.isNotEmpty) { _businessTypeSelection = 'Lainnya'; _businessTypeOther.text = businessType; }
     final operatingHours = text('operating_hours');
     if (operatingHours.isNotEmpty) {
-      if (_operatingHoursOptions.contains(operatingHours)) {
-        _operatingHoursSelection = operatingHours;
-        _operatingHoursOther.clear();
-      } else {
-        _operatingHoursSelection = 'Lainnya';
-        _operatingHoursOther.text = operatingHours;
-      }
+      if (_operatingHoursOptions.contains(operatingHours)) { _operatingHoursSelection = operatingHours; _operatingHoursOther.clear(); }
+      else { _operatingHoursSelection = 'Lainnya'; _operatingHoursOther.text = operatingHours; }
     }
-
     final relationship = text('applicant_relationship');
-    if (['owner', 'manager', 'representative'].contains(relationship)) {
-      _relationship = relationship;
-    }
-
+    if (['owner', 'manager', 'representative'].contains(relationship)) _relationship = relationship;
     final ownership = text('ownership_type');
-    if (['Milik Sendiri', 'Sewa'].contains(ownership)) {
-      _ownershipType = ownership;
-    }
-
+    if (['Milik Sendiri', 'Sewa'].contains(ownership)) _ownershipType = ownership;
     final sports = application['sports'];
-    if (sports is List) {
-      _sports
-        ..clear()
-        ..addAll(sports.map((item) => item.toString()).where((e) => e.isNotEmpty));
-    }
-
+    if (sports is List) { _sports..clear()..addAll(sports.map((e) => e.toString()).where((e) => e.isNotEmpty)); }
     final facilities = application['facilities'];
     if (facilities is List) {
-      _facilities.text = facilities.map((item) => item.toString()).where((e) => e.isNotEmpty).join(', ');
+      _facilities.text = facilities.map((e) => e.toString()).where((e) => e.isNotEmpty).join(', ');
     } else if (facilities is String) {
       _facilities.text = facilities;
     }
@@ -272,119 +355,108 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     if (value.isEmpty) return null;
     if (options.contains(value)) return value;
     final lower = value.toLowerCase();
-    for (final option in options) {
-      if (option.toLowerCase() == lower) return option;
-    }
-    return value; // keep legacy/custom value; UI will add it as fallback option
+    for (final o in options) { if (o.toLowerCase() == lower) return o; }
+    return value;
   }
-
-  String _messageFor(Object error) {
-    if (error is ApiException) return error.message;
-    return 'Terjadi kesalahan: $error';
-  }
-
+  // ---- Helpers ----
+  String _messageFor(Object error) => error is ApiException ? error.message : 'Terjadi kesalahan: $error';
   void _showSnackBar(String message, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: color, behavior: SnackBarBehavior.floating));
   }
 
-  Future<String?> _pickImage({bool useCamera = false}) async {
-    try {
-      final file = await _picker.pickImage(
-        source: useCamera ? ImageSource.camera : ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1600,
-      );
-      return file?.path;
-    } catch (e) {
-      if (mounted) {
-        _showSnackBar('Gagal memilih file: $e', Colors.red);
-      }
-      return null;
+  bool _hasDocument(String type) {
+    if (_existingDocumentTypes.contains(type)) return true;
+    final label = _documentLabels[type];
+    if (label != null && _existingDocumentTypes.contains(label)) return true;
+    final key = _documentLabels.entries.where((e) => e.value == type).map((e) => e.key).cast<String?>().firstWhere((_) => true, orElse: () => null);
+    if (key != null && _existingDocumentTypes.contains(key)) return true;
+    return false;
+  }
+
+  List<String> _facilitiesList() => _facilities.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  String get _resolvedBusinessType => _businessTypeSelection == 'Lainnya' ? _businessTypeOther.text.trim() : _businessTypeSelection.trim();
+  String get _resolvedOperatingHours => _operatingHoursSelection == 'Lainnya' ? _operatingHoursOther.text.trim() : _operatingHoursSelection.trim();
+
+  // ---- Validation ----
+  String? _validateStep(int step) {
+    bool empty(TextEditingController c) => c.text.trim().isEmpty;
+    switch (step) {
+      case 0:
+        if (empty(_applicantName)) return 'Nama pemohon wajib diisi.';
+        if (empty(_applicantPhone)) return 'Nomor HP/WhatsApp pemohon wajib diisi.';
+        if (empty(_ownerAddress)) return 'Alamat pemohon wajib diisi.';
+        return null;
+      case 1:
+        if (empty(_companyName)) return 'Nama badan usaha wajib diisi.';
+        if (_resolvedBusinessType.isEmpty) return _businessTypeSelection == 'Lainnya' ? 'Jenis usaha lainnya wajib diisi.' : 'Jenis usaha wajib dipilih.';
+        if (empty(_companyAddress)) return 'Alamat usaha wajib diisi.';
+        if ((_selectedProvince ?? '').trim().isEmpty) return 'Provinsi wajib dipilih.';
+        if ((_selectedCity ?? '').trim().isEmpty) return 'Kota/kabupaten wajib dipilih.';
+        if (empty(_companyPhone)) return 'Nomor telepon usaha wajib diisi.';
+        return null;
+      case 2:
+        if (empty(_venueName)) return 'Nama venue wajib diisi.';
+        if (empty(_address)) return 'Alamat venue wajib diisi.';
+        if (empty(_contactPhone)) return 'Nomor kontak venue wajib diisi.';
+        if (empty(_description)) return 'Deskripsi venue wajib diisi.';
+        if (_sports.isEmpty) return 'Pilih minimal satu cabang olahraga.';
+        if (_resolvedOperatingHours.isEmpty) return _operatingHoursSelection == 'Lainnya' ? 'Jam operasional lainnya wajib diisi.' : 'Jam operasional wajib dipilih.';
+        return null;
+      case 3:
+        if (!_hasDocument('Identitas Pemohon') && !_documents.containsKey('identity_document')) return 'Lampirkan identitas pemohon.';
+        final ownershipDoc = _ownershipType == 'Sewa' ? 'lease_document' : 'ownership_document';
+        final ownershipLabel = _ownershipType == 'Sewa' ? 'Perjanjian Sewa' : 'Bukti Kepemilikan';
+        if (!_hasDocument(ownershipLabel) && !_documents.containsKey(ownershipDoc)) return 'Lampirkan $ownershipLabel.';
+        final needsAuth = _relationship == 'manager' || _relationship == 'representative';
+        if (needsAuth && !_hasDocument('Surat Kuasa/Penunjukan') && !_documents.containsKey('authorization_document')) return 'Lampirkan surat kuasa atau penunjukan.';
+        if (!_hasDocument('Foto Tampak Depan') && !_documents.containsKey('venue_exterior_photo')) return 'Lampirkan foto tampak depan venue.';
+        if (!_hasDocument('Foto Bagian Dalam') && !_documents.containsKey('venue_interior_photo')) return 'Lampirkan foto bagian dalam venue.';
+        if (!_hasDocument('Foto Fasilitas Lapangan') && _courtPhotos.isEmpty) return 'Lampirkan minimal satu foto fasilitas lapangan.';
+        return null;
+      case 4:
+        for (var i = 0; i < 4; i++) { final err = _validateStep(i); if (err != null) return err; }
+        if (!_acceptedTerms) return 'Kamu harus menyetujui pernyataan tanggung jawab.';
+        return null;
+      default:
+        return null;
     }
   }
 
-  Future<void> _chooseDocument(String key) async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Wrap(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Pilih dari galeri'),
-                onTap: () => Navigator.pop(context, 'gallery'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.camera_alt_outlined),
-                title: const Text('Ambil foto'),
-                onTap: () => Navigator.pop(context, 'camera'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    if (choice == null || !mounted) return;
-
-    final path = await _pickImage(useCamera: choice == 'camera');
-    if (path == null || !mounted) return;
-
-    setState(() => _documents[key] = path);
-  }
-
-  Future<void> _addCourtPhotos() async {
-    if (_courtPhotos.length >= 8) {
-      _showSnackBar('Maksimal 8 foto lapangan.', Colors.orange);
-      return;
+  Future<void> _nextStep() async {
+    final err = _validateStep(_currentStep);
+    if (err != null) { _showSnackBar(err, Colors.red); return; }
+    if (_currentStep < _steps.length - 1) {
+      await _saveDraft();
+      setState(() => _currentStep++);
+      _pageController.animateToPage(_currentStep, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+    } else {
+      await _submit();
     }
-
-    final path = await _pickImage();
-    if (path == null || !mounted) return;
-
-    setState(() => _courtPhotos.add(path));
   }
 
-  String get _resolvedBusinessType {
-    if (_businessTypeSelection == 'Lainnya') {
-      return _businessTypeOther.text.trim();
+  Future<void> _prevStep() async {
+    if (_currentStep > 0) {
+      await _saveDraft();
+      setState(() => _currentStep--);
+      _pageController.animateToPage(_currentStep, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+    } else {
+      await _saveDraft();
+      if (mounted) Navigator.maybePop(context);
     }
-    return _businessTypeSelection.trim();
   }
 
-  String get _resolvedOperatingHours {
-    if (_operatingHoursSelection == 'Lainnya') {
-      return _operatingHoursOther.text.trim();
-    }
-    return _operatingHoursSelection.trim();
-  }
-
+  // ---- Submit ----
   Future<void> _submit() async {
-    final validation = _validate();
-    if (validation != null) {
-      _showSnackBar(validation, Colors.red);
-      return;
-    }
-
+    final validation = _validateStep(4);
+    if (validation != null) { _showSnackBar(validation, Colors.red); return; }
     setState(() => _isSubmitting = true);
     try {
       final fields = <String, dynamic>{
         'applicant_name': _applicantName.text.trim(),
         'applicant_phone': _applicantPhone.text.trim(),
         'applicant_relationship': _relationship,
-        if (_identityNumber.text.trim().isNotEmpty)
-          'identity_number': _identityNumber.text.trim(),
+        if (_identityNumber.text.trim().isNotEmpty) 'identity_number': _identityNumber.text.trim(),
         'owner_address': _ownerAddress.text.trim(),
         'accepted_terms': _acceptedTerms,
         'company_name': _companyName.text.trim(),
@@ -394,34 +466,27 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         'city': (_selectedCity ?? '').trim(),
         'province': (_selectedProvince ?? '').trim(),
         'company_phone': _companyPhone.text.trim(),
-        if (_companyDescription.text.trim().isNotEmpty)
-          'company_description': _companyDescription.text.trim(),
+        if (_companyDescription.text.trim().isNotEmpty) 'company_description': _companyDescription.text.trim(),
         'venue_name': _venueName.text.trim(),
         'address': _address.text.trim(),
         'contact_phone': _contactPhone.text.trim(),
         'description': _description.text.trim(),
         'sports': _sports.toList(),
         'ownership_type': _ownershipType,
-        if (_googleMapsUrl.text.trim().isNotEmpty)
-          'google_maps_url': _googleMapsUrl.text.trim(),
+        if (_googleMapsUrl.text.trim().isNotEmpty) 'google_maps_url': _googleMapsUrl.text.trim(),
         'operating_hours': _resolvedOperatingHours,
         if (_latitude.text.trim().isNotEmpty) 'latitude': _latitude.text.trim(),
-        if (_longitude.text.trim().isNotEmpty)
-          'longitude': _longitude.text.trim(),
+        if (_longitude.text.trim().isNotEmpty) 'longitude': _longitude.text.trim(),
         'facilities': _facilitiesList(),
       };
-
       await ApiService.instance.submitVenueApplication(
         fields: fields,
         documentPaths: Map<String, String>.from(_documents),
         courtPhotos: List<String>.from(_courtPhotos),
       );
-
+      await VenueApplicationDraftService.clear(_userId);
       if (!mounted) return;
-      _showSnackBar(
-        'Pengajuan venue berhasil dikirim dan menunggu verifikasi Superadmin.',
-        const Color(0xFF00A32A),
-      );
+      _showSnackBar('Pengajuan venue berhasil dikirim dan menunggu verifikasi Superadmin.', _green);
       _clearDraft();
       await _load();
     } catch (e) {
@@ -431,166 +496,581 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     }
   }
 
-  List<String> _facilitiesList() {
-    return _facilities.text
-        .split(',')
-        .map((item) => item.trim())
-        .where((item) => item.isNotEmpty)
-        .toList();
-  }
-
-  bool _hasDocument(String type) {
-    if (_existingDocumentTypes.contains(type)) return true;
-    // API dapat mengembalikan key atau label; dukung keduanya.
-    final label = _documentLabels[type];
-    if (label != null && _existingDocumentTypes.contains(label)) return true;
-    final key = _documentLabels.entries
-        .where((entry) => entry.value == type)
-        .map((entry) => entry.key)
-        .cast<String?>()
-        .firstWhere((_) => true, orElse: () => null);
-    if (key != null && _existingDocumentTypes.contains(key)) return true;
-    return false;
-  }
-
-  String? _validate() {
-    bool empty(TextEditingController controller) =>
-        controller.text.trim().isEmpty;
-
-    if (empty(_applicantName)) return 'Nama pemohon wajib diisi.';
-    if (empty(_applicantPhone)) return 'Nomor HP pemohon wajib diisi.';
-    if (empty(_ownerAddress)) return 'Alamat pemohon wajib diisi.';
-    if (empty(_companyName)) return 'Nama badan usaha wajib diisi.';
-    if (_resolvedBusinessType.isEmpty) {
-      return _businessTypeSelection == 'Lainnya'
-          ? 'Jenis usaha lainnya wajib diisi.'
-          : 'Jenis usaha wajib dipilih.';
-    }
-    if (empty(_companyAddress)) return 'Alamat usaha wajib diisi.';
-    if ((_selectedProvince ?? '').trim().isEmpty) return 'Provinsi wajib dipilih.';
-    if ((_selectedCity ?? '').trim().isEmpty) return 'Kota/kabupaten wajib dipilih.';
-    if (empty(_companyPhone)) return 'Nomor telepon usaha wajib diisi.';
-    if (empty(_venueName)) return 'Nama venue wajib diisi.';
-    if (empty(_address)) return 'Alamat venue wajib diisi.';
-    if (empty(_contactPhone)) return 'Nomor kontak venue wajib diisi.';
-    if (empty(_description)) return 'Deskripsi venue wajib diisi.';
-    if (_sports.isEmpty) return 'Pilih minimal satu cabang olahraga.';
-    if (_resolvedOperatingHours.isEmpty) {
-      return _operatingHoursSelection == 'Lainnya'
-          ? 'Jam operasional lainnya wajib diisi.'
-          : 'Jam operasional wajib dipilih.';
-    }
-    if (!_acceptedTerms) {
-      return 'Kamu harus menyetujui pernyataan tanggung jawab.';
-    }
-
-    if (!_hasDocument('Identitas Pemohon') &&
-        !_documents.containsKey('identity_document')) {
-      return 'Lampirkan identitas pemohon.';
-    }
-
-    final ownershipDocument = _ownershipType == 'Sewa'
-        ? 'lease_document'
-        : 'ownership_document';
-    final ownershipLabel = _ownershipType == 'Sewa'
-        ? 'Perjanjian Sewa'
-        : 'Bukti Kepemilikan';
-    if (!_hasDocument(ownershipLabel) &&
-        !_documents.containsKey(ownershipDocument)) {
-      return 'Lampirkan $ownershipLabel.';
-    }
-
-    final needsAuthorization =
-        _relationship == 'manager' || _relationship == 'representative';
-    if (needsAuthorization &&
-        !_hasDocument('Surat Kuasa/Penunjukan') &&
-        !_documents.containsKey('authorization_document')) {
-      return 'Lampirkan surat kuasa atau penunjukan.';
-    }
-
-    if (!_hasDocument('Foto Tampak Depan') &&
-        !_documents.containsKey('venue_exterior_photo')) {
-      return 'Lampirkan foto tampak depan venue.';
-    }
-    if (!_hasDocument('Foto Bagian Dalam') &&
-        !_documents.containsKey('venue_interior_photo')) {
-      return 'Lampirkan foto bagian dalam venue.';
-    }
-    if (!_hasDocument('Foto Fasilitas Lapangan') && _courtPhotos.isEmpty) {
-      return 'Lampirkan minimal satu foto fasilitas lapangan.';
-    }
-
-    return null;
-  }
-
   void _clearDraft() {
-    _identityNumber.clear();
-    _ownerAddress.clear();
-    _nib.clear();
-    _companyAddress.clear();
-    _companyPhone.clear();
-    _companyDescription.clear();
-    _businessTypeOther.clear();
-    _operatingHoursOther.clear();
-    _documents.clear();
-    _courtPhotos.clear();
-    _acceptedTerms = false;
+    _identityNumber.clear(); _ownerAddress.clear(); _nib.clear(); _companyAddress.clear();
+    _companyPhone.clear(); _companyDescription.clear(); _businessTypeOther.clear(); _operatingHoursOther.clear();
+    _documents.clear(); _courtPhotos.clear(); _acceptedTerms = false; _currentStep = 0;
   }
-
+  // ---- Build ----
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: _bg,
       appBar: AppBar(
         title: const Text('Pengajuan Pengelola Venue'),
         backgroundColor: Colors.white,
+        foregroundColor: _dark,
+        elevation: 0,
       ),
       body: SafeArea(child: _buildBody()),
     );
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-      );
-    }
-
+    if (_isLoading) return const Center(child: CircularProgressIndicator(color: _green));
     if (_error != null && _application == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 56, color: Colors.grey),
-              const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Coba Lagi'),
-              ),
-            ],
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off, size: 56, color: Colors.grey),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Coba Lagi')),
+          ]),
         ),
       );
     }
-
-    if (!_canSubmit) {
-      return _buildStatusView();
-    }
-
-    return _buildForm();
+    if (!_canSubmit) return _buildStatusView();
+    return _buildFormFlow();
   }
 
+  Widget _buildFormFlow() {
+    return Column(
+      children: [
+        _buildProgressHeader(),
+        Expanded(
+          child: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            onPageChanged: (i) => setState(() => _currentStep = i),
+            children: [
+              _stepScroll(_buildStepApplicant()),
+              _stepScroll(_buildStepBusiness()),
+              _stepScroll(_buildStepVenue()),
+              _stepScroll(_buildStepDocuments()),
+              _stepScroll(_buildStepReview()),
+            ],
+          ),
+        ),
+        _buildBottomBar(),
+      ],
+    );
+  }
+
+  Widget _stepScroll(List<Widget> children) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      children: children,
+    );
+  }
+
+  Widget _buildProgressHeader() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Langkah ${_currentStep + 1} dari ${_steps.length}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _dark),
+                ),
+              ),
+              if (_lastDraftSavedAt != null)
+                Text('Draft tersimpan', style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: (_currentStep + 1) / _steps.length,
+              minHeight: 8,
+              backgroundColor: const Color(0xFFE5E7EB),
+              valueColor: const AlwaysStoppedAnimation<Color>(_green),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: List.generate(_steps.length, (i) {
+              final active = i == _currentStep;
+              final done = i < _currentStep;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i == _steps.length - 1 ? 0 : 6),
+                  child: Column(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: active || done ? _green : const Color(0xFFF3F4F6),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          done ? Icons.check_rounded : _steps[i].icon,
+                          size: 16,
+                          color: active || done ? Colors.white : Colors.grey.shade500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _steps[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                          color: active ? _green : Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomBar() {
+    final isLast = _currentStep == _steps.length - 1;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [BoxShadow(color: Color(0x12000000), blurRadius: 10, offset: Offset(0, -2))],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _isSubmitting ? null : _prevStep,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 50),
+                side: BorderSide(color: Colors.grey.shade300),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: Text(_currentStep == 0 ? 'Simpan & Keluar' : 'Kembali', style: const TextStyle(fontWeight: FontWeight.w700, color: _dark)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: ElevatedButton(
+              onPressed: _isSubmitting ? null : _nextStep,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _green,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: _isSubmitting
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(isLast ? 'Kirim Pengajuan' : 'Lanjutkan', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  // ---- Steps ----
+  List<Widget> _buildStepApplicant() {
+    return [
+      _stepTitle('Data Pemohon', 'Isi identitas pemohon atau pengelola venue.'),
+      _card(children: [
+        _field(_applicantName, 'Nama Pemohon', required: true),
+        _field(_applicantPhone, 'Nomor HP/WhatsApp Pemohon', required: true, keyboardType: TextInputType.phone),
+        _dropdown<String>(
+          label: 'Hubungan dengan Usaha',
+          value: _relationship,
+          items: const {'owner': 'Pemilik', 'manager': 'Pengelola', 'representative': 'Perwakilan'},
+          onChanged: (v) { setState(() => _relationship = v!); _scheduleDraftSave(); },
+        ),
+        _field(_identityNumber, 'Nomor Identitas (opsional)'),
+        _field(_ownerAddress, 'Alamat Pemohon', required: true, maxLines: 3),
+      ]),
+    ];
+  }
+
+  List<Widget> _buildStepBusiness() {
+    return [
+      _stepTitle('Data Usaha', 'Informasi badan usaha yang mengelola venue.'),
+      _card(children: [
+        _field(_companyName, 'Nama Badan Usaha', required: true),
+        _dropdown<String>(
+          label: 'Jenis Usaha',
+          value: _businessTypeSelection,
+          items: {for (final t in _businessTypeOptions) t: t},
+          onChanged: (v) { setState(() => _businessTypeSelection = v ?? _businessTypeSelection); _scheduleDraftSave(); },
+        ),
+        if (_businessTypeSelection == 'Lainnya')
+          _field(_businessTypeOther, 'Jenis Usaha Lainnya', required: true),
+        _field(_nib, 'NIB (opsional)'),
+        _field(_companyAddress, 'Alamat Usaha', required: true, maxLines: 3),
+        _regionDropdown(
+          label: 'Provinsi',
+          value: _selectedProvince,
+          options: indonesiaProvinces,
+          onChanged: (v) {
+            setState(() {
+              _selectedProvince = v;
+              final cities = citiesForProvince(_selectedProvince);
+              if (_selectedCity != null && !cities.contains(_selectedCity)) _selectedCity = null;
+            });
+            _scheduleDraftSave();
+          },
+        ),
+        _regionDropdown(
+          label: 'Kota/Kabupaten',
+          value: _selectedCity,
+          options: citiesForProvince(_selectedProvince),
+          enabled: (_selectedProvince ?? '').isNotEmpty,
+          hint: (_selectedProvince ?? '').isEmpty ? 'Pilih provinsi terlebih dahulu' : null,
+          onChanged: (v) { setState(() => _selectedCity = v); _scheduleDraftSave(); },
+        ),
+        _field(_companyPhone, 'Telepon Usaha', required: true, keyboardType: TextInputType.phone),
+        _field(_companyDescription, 'Deskripsi Usaha (opsional)', maxLines: 3),
+      ]),
+    ];
+  }
+
+  List<Widget> _buildStepVenue() {
+    return [
+      _stepTitle('Data Venue', 'Detail venue yang akan diajukan.'),
+      _card(children: [
+        _field(_venueName, 'Nama Venue', required: true),
+        _field(_address, 'Alamat Venue', required: true, maxLines: 3),
+        _field(_contactPhone, 'Nomor Kontak Venue', required: true, keyboardType: TextInputType.phone),
+        _field(_description, 'Deskripsi Venue', required: true, maxLines: 4),
+        const SizedBox(height: 4),
+        const Text('Cabang Olahraga *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _dark)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: _sportOptions.map((sport) {
+          final selected = _sports.contains(sport);
+          return FilterChip(
+            label: Text(sport),
+            selected: selected,
+            selectedColor: const Color(0xFFE6F5EA),
+            checkmarkColor: _green,
+            onSelected: (v) { setState(() { v ? _sports.add(sport) : _sports.remove(sport); }); _scheduleDraftSave(); },
+          );
+        }).toList()),
+        const SizedBox(height: 14),
+        _dropdown<String>(
+          label: 'Status Kepemilikan',
+          value: _ownershipType,
+          items: const {'Milik Sendiri': 'Milik Sendiri', 'Sewa': 'Sewa'},
+          onChanged: (v) { setState(() => _ownershipType = v!); _scheduleDraftSave(); },
+        ),
+        _field(_googleMapsUrl, 'Google Maps URL (opsional)'),
+        _dropdown<String>(
+          label: 'Jam Operasional',
+          value: _operatingHoursSelection,
+          items: {for (final h in _operatingHoursOptions) h: h},
+          onChanged: (v) { setState(() => _operatingHoursSelection = v ?? _operatingHoursSelection); _scheduleDraftSave(); },
+        ),
+        if (_operatingHoursSelection == 'Lainnya')
+          _field(_operatingHoursOther, 'Jam Operasional Lainnya', required: true, hint: 'Contoh: 07:00 - 23:00'),
+        _field(_latitude, 'Latitude (opsional)', keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true)),
+        _field(_longitude, 'Longitude (opsional)', keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true)),
+        _field(_facilities, 'Fasilitas (pisahkan dengan koma)', maxLines: 2),
+      ]),
+    ];
+  }
+  List<Widget> _buildStepDocuments() {
+    final needsAuth = _relationship == 'manager' || _relationship == 'representative';
+    return [
+      _stepTitle('Dokumen & Foto', 'Unggah dokumen dan foto yang dibutuhkan. Gunakan foto jelas.'),
+      _card(children: [
+        _uploadTile('identity_document', required: true, hint: 'Foto KTP/identitas pemohon yang jelas.'),
+        if (needsAuth)
+          _uploadTile('authorization_document', required: true, hint: 'Surat kuasa/penunjukan jika bukan pemilik langsung.'),
+        _uploadTile(
+          _ownershipType == 'Sewa' ? 'lease_document' : 'ownership_document',
+          required: true,
+          hint: _ownershipType == 'Sewa' ? 'Perjanjian sewa venue.' : 'Bukti kepemilikan venue.',
+        ),
+        _uploadTile('venue_exterior_photo', required: true, hint: 'Foto tampak depan venue.'),
+        _uploadTile('venue_interior_photo', required: true, hint: 'Foto bagian dalam/fasilitas utama venue.'),
+        _uploadTile('business_license', hint: 'Opsional. NIB/izin usaha jika ada.'),
+        const SizedBox(height: 8),
+        const Text('Foto Fasilitas Lapangan *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _dark)),
+        const SizedBox(height: 6),
+        Text('Minimal 1 foto, maksimal 8 foto.', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        const SizedBox(height: 10),
+        _buildCourtPhotos(),
+      ]),
+    ];
+  }
+
+  List<Widget> _buildStepReview() {
+    return [
+      _stepTitle('Review & Kirim', 'Periksa kembali data sebelum dikirim.'),
+      _reviewSection('Data Pemohon', [
+        _reviewRow('Nama', _applicantName.text),
+        _reviewRow('HP/WA', _applicantPhone.text),
+        _reviewRow('Hubungan', {'owner': 'Pemilik', 'manager': 'Pengelola', 'representative': 'Perwakilan'}[_relationship] ?? _relationship),
+        _reviewRow('Alamat', _ownerAddress.text),
+      ]),
+      _reviewSection('Data Usaha', [
+        _reviewRow('Badan Usaha', _companyName.text),
+        _reviewRow('Jenis Usaha', _resolvedBusinessType),
+        _reviewRow('Alamat', _companyAddress.text),
+        _reviewRow('Wilayah', '${_selectedCity ?? '-'}, ${_selectedProvince ?? '-'}'),
+        _reviewRow('Telepon', _companyPhone.text),
+      ]),
+      _reviewSection('Data Venue', [
+        _reviewRow('Nama Venue', _venueName.text),
+        _reviewRow('Alamat', _address.text),
+        _reviewRow('Kontak', _contactPhone.text),
+        _reviewRow('Olahraga', _sports.isEmpty ? '-' : _sports.join(', ')),
+        _reviewRow('Kepemilikan', _ownershipType),
+        _reviewRow('Jam Operasional', _resolvedOperatingHours),
+      ]),
+      _reviewSection('Dokumen & Foto', [
+        _reviewRow('Dokumen terpilih', '${_documents.length} file baru'),
+        _reviewRow('Dokumen server', '${_existingDocumentTypes.length} file'),
+        _reviewRow('Foto lapangan', '${_courtPhotos.length} foto'),
+      ]),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: CheckboxListTile(
+          value: _acceptedTerms,
+          onChanged: (v) { setState(() => _acceptedTerms = v ?? false); _scheduleDraftSave(); },
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          activeColor: _green,
+          title: const Text(
+            'Saya bertanggung jawab atas kebenaran data dan dokumen yang diajukan.',
+            style: TextStyle(fontSize: 13, height: 1.4),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _reviewSection(String title, List<Widget> rows) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: _dark)),
+        const SizedBox(height: 10),
+        ...rows,
+      ]),
+    );
+  }
+
+  Widget _reviewRow(String label, String value) {
+    final v = value.trim().isEmpty ? '-' : value.trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600))),
+        Expanded(child: Text(v, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _dark))),
+      ]),
+    );
+  }
+  // ---- Upload / Photo ----
+  Future<String?> _pickImage({bool useCamera = false}) async {
+    try {
+      final file = await _picker.pickImage(source: useCamera ? ImageSource.camera : ImageSource.gallery, imageQuality: 85, maxWidth: 1600);
+      return file?.path;
+    } catch (e) {
+      if (mounted) _showSnackBar('Gagal memilih file: $e', Colors.red);
+      return null;
+    }
+  }
+
+  Future<void> _chooseDocument(String key) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Pilih dari galeri'), onTap: () => Navigator.pop(ctx, 'gallery')),
+        ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Ambil foto'), onTap: () => Navigator.pop(ctx, 'camera')),
+      ])),
+    );
+    if (choice == null || !mounted) return;
+    final path = await _pickImage(useCamera: choice == 'camera');
+    if (path == null || !mounted) return;
+    setState(() => _documents[key] = path);
+    _scheduleDraftSave();
+  }
+
+  Future<void> _addCourtPhotos() async {
+    if (_courtPhotos.length >= 8) { _showSnackBar('Maksimal 8 foto lapangan.', Colors.orange); return; }
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(child: Wrap(children: [
+        ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Pilih dari galeri'), onTap: () => Navigator.pop(ctx, 'gallery')),
+        ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Ambil foto'), onTap: () => Navigator.pop(ctx, 'camera')),
+      ])),
+    );
+    if (choice == null || !mounted) return;
+    final path = await _pickImage(useCamera: choice == 'camera');
+    if (path == null || !mounted) return;
+    setState(() => _courtPhotos.add(path));
+    _scheduleDraftSave();
+  }
+
+  Widget _uploadTile(String key, {bool required = false, String? hint}) {
+    final label = _documentLabels[key] ?? key;
+    final picked = _documents[key];
+    final exists = _hasDocument(label);
+    final hasFile = picked != null || exists;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: hasFile ? const Color(0xFFF3FBF5) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: hasFile ? const Color(0xFFB7E4C7) : const Color(0xFFE2E8F0)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(required ? '$label *' : label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _dark))),
+          if (hasFile)
+            const Icon(Icons.check_circle_rounded, color: _green, size: 18)
+          else if (required)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
+              child: const Text('Wajib', style: TextStyle(color: Color(0xFFE65100), fontSize: 10, fontWeight: FontWeight.w700)),
+            ),
+        ]),
+        const SizedBox(height: 6),
+        Text(
+          picked != null ? _fileName(picked) : exists ? 'Sudah diunggah sebelumnya. Kamu bisa ganti jika perlu.' : (hint ?? 'Unggah foto/scan jelas (JPG/PNG).'),
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade600, height: 1.35),
+        ),
+        const SizedBox(height: 10),
+        if (picked != null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.file(File(picked), height: 160, width: double.infinity, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(height: 120, color: const Color(0xFFF3F4F6), alignment: Alignment.center, child: const Icon(Icons.image_outlined, color: Colors.grey))),
+          )
+        else
+          InkWell(
+            onTap: () => _chooseDocument(key),
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              height: 120,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFD1D5DB), style: BorderStyle.solid),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Container(
+                  width: 44, height: 44,
+                  decoration: BoxDecoration(color: const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Icons.cloud_upload_outlined, color: _green),
+                ),
+                const SizedBox(height: 8),
+                const Text('Ketuk untuk upload foto', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _dark)),
+                const SizedBox(height: 2),
+                Text('Galeri atau kamera', style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+              ]),
+            ),
+          ),
+        const SizedBox(height: 10),
+        Row(children: [
+          if (picked != null)
+            OutlinedButton.icon(
+              onPressed: () => _chooseDocument(key),
+              icon: const Icon(Icons.change_circle_outlined, size: 18),
+              label: const Text('Ganti'),
+              style: OutlinedButton.styleFrom(foregroundColor: _green, side: const BorderSide(color: Color(0xFFB7E4C7))),
+            ),
+          if (picked != null) const SizedBox(width: 8),
+          if (picked != null)
+            TextButton.icon(
+              onPressed: () { setState(() => _documents.remove(key)); _scheduleDraftSave(); },
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('Hapus'),
+              style: TextButton.styleFrom(foregroundColor: Colors.red.shade600),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _buildCourtPhotos() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      InkWell(
+        onTap: _addCourtPhotos,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 110,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFD1D5DB)),
+          ),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.add_photo_alternate_outlined, color: _green, size: 30),
+            const SizedBox(height: 6),
+            Text('Tambah Foto Lapangan (${_courtPhotos.length}/8)', style: const TextStyle(fontWeight: FontWeight.w600, color: _dark, fontSize: 13)),
+          ]),
+        ),
+      ),
+      if (_courtPhotos.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _courtPhotos.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
+          itemBuilder: (context, index) {
+            return Stack(fit: StackFit.expand, children: [
+              ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.file(File(_courtPhotos[index]), fit: BoxFit.cover)),
+              Positioned(
+                top: 4, right: 4,
+                child: GestureDetector(
+                  onTap: () { setState(() => _courtPhotos.removeAt(index)); _scheduleDraftSave(); },
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                    child: const Icon(Icons.close, size: 14, color: Colors.white),
+                  ),
+                ),
+              ),
+            ]);
+          },
+        ),
+      ],
+    ]);
+  }
+
+  String _fileName(String path) { final parts = path.split(RegExp(r'[\\/]')); return parts.isEmpty ? path : parts.last; }
+  // ---- Status / Waiting ----
   Widget _buildStatusView() {
     final application = _application ?? const <String, dynamic>{};
     final status = application['status']?.toString() ?? 'pending';
     final note = application['admin_note']?.toString();
     final histories = application['histories'];
     final documents = application['documents'];
+    final isPending = ['pending', 'menunggu'].contains(status.toLowerCase());
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -598,623 +1078,197 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.storefront_outlined,
-                      color: Color(0xFF00A32A),
-                      size: 28,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        application['venue_name']?.toString() ??
-                            'Pengajuan Venue',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    _statusBadge(status),
-                  ],
-                ),
-                const SizedBox(height: 12),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+            child: Column(children: [
+              if (isPending) _buildWaitingAnimation() else _buildStatusIcon(status),
+              const SizedBox(height: 20),
+              Text(
+                _statusTitle(status),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _dark),
+              ),
+              const SizedBox(height: 8),
+              _statusBadge(status),
+              const SizedBox(height: 14),
+              Text(
+                _statusMessage(status),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey.shade700, height: 1.5, fontSize: 13),
+              ),
+              if (application['venue_name'] != null) ...[
+                const SizedBox(height: 14),
                 Text(
-                  _statusMessage(status),
-                  style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+                  application['venue_name'].toString(),
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: _dark),
                 ),
-                if (note != null && note.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF4E5),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Catatan Superadmin',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(note),
-                      ],
-                    ),
-                  ),
-                ],
               ],
-            ),
+              if (note != null && note.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(12)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Catatan Superadmin', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text(note),
+                  ]),
+                ),
+              ],
+            ]),
           ),
           if (documents is List && documents.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            _sectionCard(
-              title: 'Dokumen Terunggah',
-              children: documents.whereType<Map>().map((document) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.description_outlined,
-                    color: Color(0xFF00A32A),
-                  ),
-                  title: Text(document['document_type']?.toString() ?? '-'),
-                  subtitle: Text(document['original_name']?.toString() ?? ''),
-                );
-              }).toList(),
-            ),
+            const SizedBox(height: 16),
+            _sectionCard('Dokumen Terunggah', documents.whereType<Map>().map((d) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.description_outlined, color: _green),
+              title: Text(d['document_type']?.toString() ?? '-'),
+              subtitle: Text(d['original_name']?.toString() ?? ''),
+            )).toList()),
           ],
           if (histories is List && histories.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            _sectionCard(
-              title: 'Riwayat Pengajuan',
-              children: histories.whereType<Map>().map((history) {
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.history, color: Color(0xFF00A32A)),
-                  title: Text(
-                    '${_statusLabel(history['from_status']?.toString())} → '
-                    '${_statusLabel(history['to_status']?.toString())}',
-                  ),
-                  subtitle: Text(history['note']?.toString() ?? ''),
-                );
-              }).toList(),
-            ),
+            const SizedBox(height: 16),
+            _sectionCard('Riwayat Pengajuan', histories.whereType<Map>().map((h) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history, color: _green),
+              title: Text('${_statusLabel(h['from_status']?.toString())} → ${_statusLabel(h['to_status']?.toString())}'),
+              subtitle: Text(h['note']?.toString() ?? ''),
+            )).toList()),
           ],
           const SizedBox(height: 18),
           OutlinedButton.icon(
             onPressed: _load,
             icon: const Icon(Icons.refresh),
             label: const Text('Muat Ulang Status'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 48), foregroundColor: _dark),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildForm() {
-    final isRevision =
-        _application?['status']?.toString().toLowerCase() == 'revision' ||
-        _application?['status']?.toString() == 'Perlu Revisi';
+  Widget _buildWaitingAnimation() {
+    return AnimatedBuilder(
+      animation: _pulseController,
+      builder: (context, child) {
+        final t = _pulseController.value;
+        return SizedBox(
+          width: 120, height: 120,
+          child: Stack(alignment: Alignment.center, children: [
+            Container(
+              width: 120 - (t * 10),
+              height: 120 - (t * 10),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: _green.withValues(alpha: 0.08 + (t * 0.06))),
+            ),
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: _green.withValues(alpha: 0.12)),
+              child: const Icon(Icons.hourglass_top_rounded, color: _green, size: 40),
+            ),
+            SizedBox(
+              width: 110, height: 110,
+              child: CircularProgressIndicator(
+                value: 0.25 + (t * 0.55),
+                strokeWidth: 5,
+                backgroundColor: const Color(0xFFEAF7EE),
+                valueColor: const AlwaysStoppedAnimation<Color>(_green),
+                strokeCap: StrokeCap.round,
+              ),
+            ),
+          ]),
+        );
+      },
+    );
+  }
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        if (isRevision)
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF4E5),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Pengajuan perlu diperbaiki',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Perbarui data atau dokumen sesuai catatan Superadmin, lalu kirim ulang.',
-                ),
-              ],
-            ),
-          ),
-        _sectionCard(
-          title: 'Data Pemohon',
-          children: [
-            _textField(
-              _applicantName,
-              'Nama Pemohon',
-              required: true,
-            ),
-            _textField(
-              _applicantPhone,
-              'Nomor HP/WhatsApp Pemohon',
-              keyboardType: TextInputType.phone,
-              required: true,
-            ),
-            _dropdownField<String>(
-              label: 'Hubungan dengan Usaha',
-              value: _relationship,
-              items: const {
-                'owner': 'Pemilik',
-                'manager': 'Pengelola',
-                'representative': 'Perwakilan',
-              },
-              onChanged: (value) => setState(() => _relationship = value!),
-            ),
-            _textField(_identityNumber, 'Nomor Identitas (opsional)'),
-            _inlineDocumentPicker(
-              'identity_document',
-              required: true,
-              hint:
-                  'Unggah foto KTP/identitas pemohon yang jelas (JPG/PNG).',
-            ),
-            if (_relationship == 'manager' || _relationship == 'representative')
-              _inlineDocumentPicker(
-                'authorization_document',
-                required: true,
-                hint:
-                    'Unggah surat kuasa/penunjukan jika Anda bukan pemilik langsung.',
-              ),
-            _textField(
-              _ownerAddress,
-              'Alamat Pemohon',
-              maxLines: 2,
-              required: true,
-            ),
-          ],
-        ),
-        _sectionCard(
-          title: 'Data Usaha',
-          children: [
-            _textField(_companyName, 'Nama Badan Usaha', required: true),
-            _dropdownField<String>(
-              label: 'Jenis Usaha',
-              value: _businessTypeSelection,
-              items: {for (final t in _businessTypeOptions) t: t},
-              onChanged: (value) => setState(() => _businessTypeSelection = value ?? _businessTypeSelection),
-            ),
-            if (_businessTypeSelection == 'Lainnya')
-              _textField(
-                _businessTypeOther,
-                'Jenis Usaha Lainnya',
-                required: true,
-              ),
-            _textField(_nib, 'NIB (opsional)'),
-            _textField(
-              _companyAddress,
-              'Alamat Usaha',
-              maxLines: 2,
-              required: true,
-            ),
-            _regionDropdown(
-              label: 'Provinsi',
-              value: _selectedProvince,
-              options: indonesiaProvinces,
-              onChanged: (value) {
-                setState(() {
-                  _selectedProvince = value;
-                  final cities = citiesForProvince(_selectedProvince);
-                  if (_selectedCity != null && !cities.contains(_selectedCity)) {
-                    _selectedCity = null;
-                  }
-                });
-              },
-            ),
-            _regionDropdown(
-              label: 'Kota/Kabupaten',
-              value: _selectedCity,
-              options: citiesForProvince(_selectedProvince),
-              enabled: (_selectedProvince ?? '').isNotEmpty,
-              hint: (_selectedProvince ?? '').isEmpty ? 'Pilih provinsi terlebih dahulu' : null,
-              onChanged: (value) => setState(() => _selectedCity = value),
-            ),
-            _textField(
-              _companyPhone,
-              'Telepon Usaha',
-              keyboardType: TextInputType.phone,
-              required: true,
-            ),
-            _textField(
-              _companyDescription,
-              'Deskripsi Usaha (opsional)',
-              maxLines: 3,
-            ),
-          ],
-        ),
-        _sectionCard(
-          title: 'Data Venue',
-          children: [
-            _textField(_venueName, 'Nama Venue', required: true),
-            _textField(_address, 'Alamat Venue', maxLines: 2, required: true),
-            _textField(
-              _contactPhone,
-              'Nomor Kontak Venue',
-              keyboardType: TextInputType.phone,
-              required: true,
-            ),
-            _textField(
-              _description,
-              'Deskripsi Venue',
-              maxLines: 3,
-              required: true,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Cabang Olahraga',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _sportOptions.map((sport) {
-                final selected = _sports.contains(sport);
-                return FilterChip(
-                  label: Text(sport),
-                  selected: selected,
-                  selectedColor: const Color(0xFFE6F5EA),
-                  checkmarkColor: const Color(0xFF00A32A),
-                  onSelected: (value) {
-                    setState(() {
-                      if (value) {
-                        _sports.add(sport);
-                      } else {
-                        _sports.remove(sport);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-            _dropdownField<String>(
-              label: 'Status Kepemilikan',
-              value: _ownershipType,
-              items: const {'Milik Sendiri': 'Milik Sendiri', 'Sewa': 'Sewa'},
-              onChanged: (value) => setState(() => _ownershipType = value!),
-            ),
-            _inlineDocumentPicker(
-              _ownershipType == 'Sewa'
-                  ? 'lease_document'
-                  : 'ownership_document',
-              required: true,
-              hint: _ownershipType == 'Sewa'
-                  ? 'Unggah perjanjian sewa venue (JPG/PNG).'
-                  : 'Unggah bukti kepemilikan venue (JPG/PNG).',
-            ),
-            _textField(_googleMapsUrl, 'Google Maps URL (opsional)'),
-            _dropdownField<String>(
-              label: 'Jam Operasional',
-              value: _operatingHoursSelection,
-              items: {for (final h in _operatingHoursOptions) h: h},
-              onChanged: (value) => setState(() => _operatingHoursSelection = value ?? _operatingHoursSelection),
-            ),
-            if (_operatingHoursSelection == 'Lainnya')
-              _textField(
-                _operatingHoursOther,
-                'Jam Operasional Lainnya',
-                required: true,
-                hint: 'Contoh: 07:00 - 23:00',
-              ),
-            _textField(
-              _latitude,
-              'Latitude (opsional)',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-            ),
-            _textField(
-              _longitude,
-              'Longitude (opsional)',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-            ),
-            _textField(
-              _facilities,
-              'Fasilitas (pisahkan dengan koma)',
-              maxLines: 2,
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Foto Venue',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            _inlineDocumentPicker(
-              'venue_exterior_photo',
-              required: true,
-              hint: 'Foto tampak depan venue (JPG/PNG).',
-            ),
-            _inlineDocumentPicker(
-              'venue_interior_photo',
-              required: true,
-              hint: 'Foto bagian dalam/fasilitas utama venue (JPG/PNG).',
-            ),
-          ],
-        ),
-        _sectionCard(
-          title: 'Dokumen Usaha Tambahan',
-          children: [
-            _inlineDocumentPicker(
-              'business_license',
-              hint:
-                  'Opsional. Unggah NIB/izin usaha jika ada (JPG/PNG).',
-            ),
-          ],
-        ),
-        _sectionCard(
-          title: 'Foto Fasilitas Lapangan',
-          children: [
-            if (_courtPhotos.isNotEmpty)
-              SizedBox(
-                height: 90,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _courtPhotos.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    return Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.file(
-                            File(_courtPhotos[index]),
-                            width: 90,
-                            height: 90,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) =>
-                                const Icon(Icons.image_not_supported),
-                          ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: 2,
-                          child: GestureDetector(
-                            onTap: () =>
-                                setState(() => _courtPhotos.removeAt(index)),
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(
-                                color: Colors.black54,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.close,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _addCourtPhotos,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              label: Text('Tambah Foto (${_courtPhotos.length}/8)'),
-            ),
-          ],
-        ),
+  Widget _buildStatusIcon(String status) {
+    final s = status.toLowerCase();
+    IconData icon = Icons.info_outline;
+    Color color = Colors.blueGrey;
+    if (s == 'approved') { icon = Icons.verified_rounded; color = _green; }
+    else if (s == 'rejected') { icon = Icons.cancel_rounded; color = Colors.red; }
+    else if (s == 'revision' || s == 'perlu revisi') { icon = Icons.edit_note_rounded; color = Colors.orange; }
+    return Container(
+      width: 96, height: 96,
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+      child: Icon(icon, color: color, size: 48),
+    );
+  }
+
+  Widget _statusBadge(String status) {
+    final label = _statusLabel(status);
+    final color = switch (status.toLowerCase()) {
+      'approved' => _green,
+      'rejected' => Colors.red,
+      'revision' || 'perlu revisi' => Colors.orange,
+      _ => Colors.blueGrey,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
+    );
+  }
+
+  String _statusTitle(String status) => switch (status.toLowerCase()) {
+    'approved' => 'Pengajuan Disetujui',
+    'rejected' => 'Pengajuan Ditolak',
+    'revision' || 'perlu revisi' => 'Perlu Revisi',
+    _ => 'Menunggu Persetujuan',
+  };
+
+  String _statusLabel(String? status) => switch (status?.toLowerCase()) {
+    'pending' || 'menunggu' => 'Menunggu Verifikasi',
+    'revision' || 'perlu revisi' => 'Perlu Revisi',
+    'approved' => 'Disetujui',
+    'rejected' => 'Ditolak',
+    null || '' => '-',
+    _ => status!,
+  };
+
+  String _statusMessage(String status) => switch (status.toLowerCase()) {
+    'revision' || 'perlu revisi' => 'Pengajuan kamu perlu diperbaiki. Periksa catatan Superadmin lalu kirim ulang.',
+    'approved' => 'Selamat! Pengajuan venue kamu disetujui. Silakan masuk kembali untuk mengakses menu pengelola venue.',
+    'rejected' => 'Pengajuan venue kamu ditolak. Kamu masih dapat mengajukan ulang melalui aplikasi.',
+    _ => 'Pengajuan kamu sedang ditinjau Superadmin. Kami akan memberi notifikasi saat status diperbarui.',
+  };
+  // ---- UI Helpers ----
+  Widget _stepTitle(String title, String subtitle) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _dark)),
+        const SizedBox(height: 4),
+        Text(subtitle, style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.4)),
+      ]),
+    );
+  }
+
+  Widget _card({required List<Widget> children}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
+  }
+
+  Widget _sectionCard(String title, List<Widget> children) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: _dark)),
         const SizedBox(height: 8),
-        CheckboxListTile(
-          value: _acceptedTerms,
-          onChanged: (value) => setState(() => _acceptedTerms = value ?? false),
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: const Text(
-            'Saya bertanggung jawab atas kebenaran data dan dokumen yang diajukan.',
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 52,
-          child: ElevatedButton.icon(
-            onPressed: _isSubmitting ? null : _submit,
-            icon: _isSubmitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.send),
-            label: Text(_isSubmitting ? 'Mengirim...' : 'Kirim Pengajuan'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00A32A),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-      ],
+        ...children,
+      ]),
     );
   }
 
-  Widget _inlineDocumentPicker(
-    String key, {
-    bool required = false,
-    String? hint,
-  }) {
-    final label = _documentLabels[key] ?? key;
-    final picked = _documents[key];
-    final exists = _hasDocument(label);
-    final hasFile = picked != null || exists;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: hasFile ? const Color(0xFFF3FBF5) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: hasFile ? const Color(0xFFB7E4C7) : const Color(0xFFE2E8F0),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                hasFile ? Icons.task_alt_rounded : Icons.upload_file_outlined,
-                color: hasFile ? const Color(0xFF00A32A) : Colors.grey.shade600,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  required ? '$label *' : label,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E2A2B),
-                  ),
-                ),
-              ),
-              if (required && !hasFile)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E0),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Wajib',
-                    style: TextStyle(
-                      color: Color(0xFFE65100),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            picked != null
-                ? _fileName(picked)
-                : exists
-                ? 'Sudah diunggah sebelumnya. Kamu bisa ganti jika perlu.'
-                : hint ?? 'Unggah foto/scan jelas (JPG/PNG).',
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade700,
-              height: 1.35,
-            ),
-          ),
-          if (picked != null) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.file(
-                File(picked),
-                height: 120,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  height: 72,
-                  color: const Color(0xFFEFF3F6),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.image_outlined, color: Colors.grey),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _chooseDocument(key),
-                icon: Icon(
-                  picked != null || exists
-                      ? Icons.change_circle_outlined
-                      : Icons.file_upload_outlined,
-                  size: 18,
-                ),
-                label: Text(picked != null || exists ? 'Ganti File' : 'Pilih File'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF00A32A),
-                  side: const BorderSide(color: Color(0xFFB7E4C7)),
-                ),
-              ),
-              if (picked != null)
-                TextButton.icon(
-                  onPressed: () => setState(() => _documents.remove(key)),
-                  icon: const Icon(Icons.close, size: 18),
-                  label: const Text('Hapus'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.red.shade600,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _fileName(String path) {
-    final parts = path.split(RegExp(r'[\\/]'));
-    return parts.isEmpty ? path : parts.last;
-  }
-
-  Widget _sectionCard({required String title, required List<Widget> children}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1E2A2B),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...children,
-        ],
-      ),
-    );
-  }
-
-  Widget _textField(
+  Widget _field(
     TextEditingController controller,
     String label, {
     bool required = false,
@@ -1232,13 +1286,17 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
           labelText: required ? '$label *' : label,
           hintText: hint,
           alignLabelWithHint: maxLines > 1,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          filled: true,
+          fillColor: const Color(0xFFF9FAFB),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _green, width: 1.5)),
         ),
       ),
     );
   }
 
-  Widget _dropdownField<T>({
+  Widget _dropdown<T>({
     required String label,
     required T value,
     required Map<T, String> items,
@@ -1248,18 +1306,16 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
       padding: const EdgeInsets.only(bottom: 14),
       child: DropdownButtonFormField<T>(
         initialValue: value,
-        items: items.entries
-            .map(
-              (entry) => DropdownMenuItem<T>(
-                value: entry.key,
-                child: Text(entry.value),
-              ),
-            )
-            .toList(),
+        isExpanded: true,
+        items: items.entries.map((e) => DropdownMenuItem<T>(value: e.key, child: Text(e.value))).toList(),
         onChanged: onChanged,
         decoration: InputDecoration(
           labelText: '$label *',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          filled: true,
+          fillColor: const Color(0xFFF9FAFB),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _green, width: 1.5)),
         ),
       ),
     );
@@ -1274,81 +1330,31 @@ class _RequestAdminScreenState extends State<RequestAdminScreen> {
     String? hint,
   }) {
     final items = <String>[...options];
-    if (value != null && value.isNotEmpty && !items.contains(value)) {
-      items.insert(0, value);
-    }
+    if (value != null && value.isNotEmpty && !items.contains(value)) items.insert(0, value);
     final effectiveValue = (value != null && items.contains(value)) ? value : null;
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: DropdownButtonFormField<String>(
         initialValue: effectiveValue,
         isExpanded: true,
-        items: items
-            .map(
-              (item) => DropdownMenuItem<String>(
-                value: item,
-                child: Text(item, overflow: TextOverflow.ellipsis),
-              ),
-            )
-            .toList(),
+        items: items.map((item) => DropdownMenuItem<String>(value: item, child: Text(item, overflow: TextOverflow.ellipsis))).toList(),
         onChanged: enabled ? onChanged : null,
         decoration: InputDecoration(
           labelText: '$label *',
           hintText: hint,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          filled: true,
+          fillColor: const Color(0xFFF9FAFB),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _green, width: 1.5)),
         ),
       ),
     );
   }
+}
 
-  Widget _statusBadge(String status) {
-    final label = _statusLabel(status);
-    final color = switch (status.toLowerCase()) {
-      'approved' => const Color(0xFF00A32A),
-      'rejected' => Colors.red,
-      'revision' => Colors.orange,
-      _ => Colors.blueGrey,
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
-        ),
-      ),
-    );
-  }
-
-  String _statusLabel(String? status) {
-    return switch (status?.toLowerCase()) {
-      'pending' || 'menunggu' => 'Menunggu Verifikasi',
-      'revision' || 'perlu revisi' => 'Perlu Revisi',
-      'approved' => 'Disetujui',
-      'rejected' => 'Ditolak',
-      null || '' => '-',
-      _ => status!,
-    };
-  }
-
-  String _statusMessage(String status) {
-    return switch (status.toLowerCase()) {
-      'revision' || 'perlu revisi' =>
-        'Pengajuan kamu perlu diperbaiki. Periksa catatan Superadmin di bawah.',
-      'approved' =>
-        'Selamat! Pengajuan venue kamu disetujui. Silakan masuk kembali untuk mengakses menu pengelola venue.',
-      'rejected' =>
-        'Pengajuan venue kamu ditolak. Kamu masih dapat mengajukan ulang melalui aplikasi.',
-      _ =>
-        'Pengajuan kamu sedang menunggu pemeriksaan Superadmin. Kamu akan menerima notifikasi saat status diperbarui.',
-    };
-  }
+class _StepDef {
+  final String label;
+  final IconData icon;
+  const _StepDef(this.label, this.icon);
 }
