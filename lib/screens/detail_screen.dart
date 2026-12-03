@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'court_detail_screen.dart';
 
@@ -540,36 +541,12 @@ class _DetailScreenState extends State<DetailScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 4,
+                        runSpacing: 14,
                         children: _field.fasilitas
-                            .map(
-                              (facility) => Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF0FAF3),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFDCEFE2)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF16A34A)),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      facility,
-                                      style: const TextStyle(
-                                        color: Color(0xFF14532D),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
+                            .map((facility) => FacilityBadge(name: facility))
                             .toList(),
                       ),
                     ],
