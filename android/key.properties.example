@@ -1,0 +1,6 @@
+# Copy file ini menjadi android/key.properties lalu isi nilainya.
+# Jangan commit android/key.properties.
+storePassword=ISI_PASSWORD_KEYSTORE
+keyPassword=ISI_PASSWORD_KEY
+keyAlias=upload
+storeFile=upload-keystore.jks

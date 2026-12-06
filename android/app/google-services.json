@@ -14,19 +14,19 @@
       },
       "oauth_client": [
         {
+          "client_id": "844099394384-1ndjki5nlc7da6o21qhuc6nd4lt0e7ab.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.penyewaan_lapangan",
+            "certificate_hash": "3025ed8426e2d620a3a81b36b89c502e9eb767c3"
+          }
+        },
+        {
           "client_id": "844099394384-21kep6f4gcepovhb2ffulqsfbi4t5sj9.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.penyewaan_lapangan",
             "certificate_hash": "363f7aa1b150fcb163cff5f4d00b49cfe1d4f1a7"
-          }
-        },
-        {
-          "client_id": "844099394384-pia3jlkrej1vnolhc5ninkm3tpatt97g.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.penyewaan_lapangan",
-            "certificate_hash": "ed4ae448c4a6796b196af95917381dd9d7fe3569"
           }
         },
         {
@@ -43,7 +43,7 @@
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "844099394384-tk6tsrvnppuvuafu4eshqfhq2m1hl9eu.apps.googleusercontent.com",
+              "client_id": "844099394384-1ffuamrf4mq50aunudb6k78luhprs4p7.apps.googleusercontent.com",
               "client_type": 3
             },
             {
