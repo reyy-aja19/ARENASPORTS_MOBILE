@@ -10,6 +10,7 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../utils/auth_guard.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'checkout_screen.dart';
 
@@ -760,18 +761,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _sectionTitle('Fasilitas Lapangan', Icons.checklist_rounded),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 4,
+            runSpacing: 14,
             children: _court.facilities
-                .map(
-                  (facility) => _chip(
-                    facility,
-                    background: const Color(0xFFF0FAF3),
-                    foreground: const Color(0xFF14532D),
-                  ),
-                )
+                .map((facility) => FacilityBadge(name: facility))
                 .toList(),
           ),
         ],

@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/api_config.dart';
 import '../models/match_model.dart';
 import '../services/match_api.dart';
 import '../services/session_service.dart';
@@ -42,6 +45,72 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     setState(() => _isGuest = guest);
   }
 
+<<<<<<< HEAD
+=======
+  String? _mapEmbedUrl() {
+    final fromApi = (_match.googleMapsEmbedUrl ?? '').trim();
+    if (fromApi.isNotEmpty) return fromApi;
+
+    final latitude = _match.venueLatitude;
+    final longitude = _match.venueLongitude;
+    if (latitude != null && longitude != null) {
+      return 'https://www.google.com/maps?q=$latitude,$longitude&z=16&output=embed';
+    }
+
+    final address = _match.venueAddress.trim();
+    if (address.isNotEmpty) {
+      return 'https://www.google.com/maps?q=${Uri.encodeComponent(address)}&output=embed';
+    }
+
+    return null;
+  }
+
+  String _escapeHtml(String value) {
+    return value
+        .replaceAll('&', '&amp;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+  }
+
+  void _initMap() {
+    final embed = _mapEmbedUrl();
+    if (embed == null || embed.isEmpty) {
+      _mapController = null;
+      return;
+    }
+
+    // Google Maps menolak URL embed bila dimuat sebagai dokumen utama WebView
+    // ("The Google Maps Embed API must be used in an iframe"). Bungkus peta
+    // dalam iframe agar tetap bisa tampil di dalam WebView aplikasi.
+    final html = '''
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #eef4f1; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <iframe src="${_escapeHtml(embed)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+</body>
+</html>
+''';
+
+    try {
+      _mapController = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFFEEF4F1))
+        ..loadHtmlString(html, baseUrl: '${ApiConfig.serverBaseUrl}/');
+    } catch (_) {
+      _mapController = null;
+    }
+  }
+>>>>>>> origin/main
 
   Future<void> _refreshDetail() async {
     if (!_match.isOpenMatch) return;
@@ -323,6 +392,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: SizedBox(
+<<<<<<< HEAD
                       height: 220,
                       child: FlutterMap(
                         options: MapOptions(
@@ -344,6 +414,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                           ]),
                           const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
                         ],
+=======
+                      height: 260,
+                      child: WebViewWidget(
+                        controller: _mapController!,
+                        // Biarkan WebView memenangkan gesture drag/pinch dari
+                        // ListView induk agar peta bisa digeser dan di-zoom.
+                        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                          Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+                        },
+>>>>>>> origin/main
                       ),
                     ),
                   )

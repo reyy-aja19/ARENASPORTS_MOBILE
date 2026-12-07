@@ -12,6 +12,14 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Isi secrets ini di GitHub: Settings -> Secrets and variables -> Actions.
+      # Tanpa ANDROID_KEYSTORE_BASE64, build akan fallback ke debug key
+      # (Google Sign-In bisa gagal karena SHA-1 tidak terdaftar).
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
 
     steps:
       - name: 📥 Checkout Keranjang Repository
@@ -31,12 +39,33 @@ jobs:
       - name: 📦 Install Dependencies
         run: flutter pub get
 
+      - name: 🔐 Siapkan Release Keystore
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: ⚠️ Signing Fallback ke Debug Key
+        if: env.ANDROID_KEYSTORE_BASE64 == ''
+        run: echo "::warning::ANDROID_KEYSTORE_BASE64 belum diset. APK akan ditandatangani dengan debug key dan Google Sign-In kemungkinan gagal (DEVELOPER_ERROR)."
+
       - name: 🧪 Run Tests
         run: flutter test
         continue-on-error: true
 
       - name: 🏗️ Build APK
         run: flutter build apk --release
+
+      - name: 🔎 Cek Sertifikat APK
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)/apksigner"
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA-1|SHA-256"
 
       - name: 📤 Upload APK Artifact
         uses: actions/upload-artifact@v4
