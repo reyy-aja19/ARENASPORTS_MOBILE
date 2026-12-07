@@ -197,7 +197,8 @@ class _TicketScreenState extends State<TicketScreen> {
                       try {
                         final user = await SessionService.currentUser();
                         final name = (user?['name'] ?? user?['full_name'] ?? '').toString();
-                        await BookingReceiptPdf.preview(booking, customerName: name);
+                        if (!context.mounted) return;
+                        await BookingReceiptPdf.showOptions(context, booking, customerName: name);
                       } catch (e) {
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -206,7 +207,7 @@ class _TicketScreenState extends State<TicketScreen> {
                       }
                     },
                     icon: const Icon(Icons.print_outlined),
-                    label: Text(booking.isPaid ? 'Cetak Struk (PDF)' : 'Cetak Tagihan (PDF)'),
+                    label: Text(booking.isPaid ? 'Cetak / Simpan Struk' : 'Cetak / Simpan Tagihan'),
                   ),
                 ),
                 const SizedBox(height: 12),

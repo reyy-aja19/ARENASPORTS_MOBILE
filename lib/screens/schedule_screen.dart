@@ -12,12 +12,14 @@ class ScheduleScreen extends StatefulWidget {
   final int id;
   final String namaLapangan;
   final String hargaLapangan;
+  final int? venueId;
 
   const ScheduleScreen({
     super.key,
     required this.id,
     required this.namaLapangan,
     required this.hargaLapangan,
+    this.venueId,
   });
 
   @override
@@ -127,6 +129,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         builder: (context) => CheckoutScreen(
           lapanganId: widget.id,
           namaLapangan: widget.namaLapangan,
+          venueId: widget.venueId,
           tanggal: DateFormat('yyyy-MM-dd').format(selectedDate),
           jam: listJam.join(', '),
           jamMulai: listJam.first,

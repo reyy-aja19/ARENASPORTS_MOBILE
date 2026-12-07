@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -294,7 +294,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         MaterialPageRoute(
           builder: (context) => CheckoutScreen(
             lapanganId: _court.id,
-            namaLapangan: '${_venue.name} • ${_court.displayName}',
+            namaLapangan: '${_venue.name} - ${_court.displayName}',
+            venueId: _venue.id,
             tanggal: DateFormat('yyyy-MM-dd').format(_selectedDate),
             jam: '$start - $end',
             jamMulai: start,
@@ -715,7 +716,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${_dayTypeLabel(rule)} • ${rule.startTime} - ${rule.endTime}',
+                            '${_dayTypeLabel(rule)} â€¢ ${rule.startTime} - ${rule.endTime}',
                             style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
                           ),
                         ],

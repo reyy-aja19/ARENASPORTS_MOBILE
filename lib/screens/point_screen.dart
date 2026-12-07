@@ -20,7 +20,7 @@ class PointScreen extends StatelessWidget {
       ),
       body: const SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 96),
           child: PointCenter(),
         ),
       ),

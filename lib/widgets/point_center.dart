@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
@@ -6,6 +6,7 @@ import '../services/session_service.dart';
 import '../utils/auth_guard.dart';
 import 'app_dialog.dart';
 import 'app_network_image.dart';
+import '../screens/history_screen.dart';
 
 /// Konten poin dan reward berbasis API Laravel.
 class PointCenter extends StatefulWidget {
@@ -17,13 +18,20 @@ class PointCenter extends StatefulWidget {
 
 class _PointCenterState extends State<PointCenter> {
   int _userPoints = 0;
+  int _totalSpentPoints = 0;
+  int _totalRedeemed = 0;
+  int _totalEarnedPoints = 0;
   bool _isGuest = true;
   List<Map<String, dynamic>> _rewards = const [];
   List<Map<String, dynamic>> _redemptions = const [];
+  List<Map<String, dynamic>> _pointBalances = const [];
   String? _rewardsError;
   bool _isLoading = true;
   bool _isProcessingRedeem = false;
   bool _isInitializing = false;
+  int _tabIndex = 0;
+  String _rewardFilter = 'all'; // all | item | voucher
+  String _voucherFilter = 'active'; // active | used | expired
 
   @override
   void initState() {
@@ -80,8 +88,13 @@ class _PointCenterState extends State<PointCenter> {
     try {
       final data = await ApiService.instance.rewards();
       if (!mounted) return;
+      final earned = data.pointBalances.fold<int>(0, (sum, b) => sum + ((b['earned_total'] as num?)?.toInt() ?? 0));
       setState(() {
         _userPoints = data.points;
+        _totalSpentPoints = data.totalSpentPoints;
+        _totalRedeemed = data.totalRedeemed;
+        _totalEarnedPoints = earned;
+        _pointBalances = data.pointBalances;
         _rewards = data.rewards;
         _redemptions = data.redemptions;
         _rewardsError = null;
@@ -110,21 +123,61 @@ class _PointCenterState extends State<PointCenter> {
     final rewardName = reward['title']?.toString() ?? 'Reward';
     final cost = (reward['points_required'] as num?)?.toInt() ?? 0;
     final venueName = _rewardVenue(reward);
-    final redemptionInfo = venueName == null
-        ? 'Hadiah ini berlaku di semua venue ArenaSports.'
-        : 'Hadiah ini hanya dapat diambil dan diverifikasi di $venueName.';
+    final available = (reward['available_points'] as num?)?.toInt() ?? _userPoints;
+    final remaining = available - cost;
+    final typeLabel = (reward['type_label'] ?? reward['benefit_label'] ?? 'Reward').toString();
+    final stock = (reward['stock'] as num?)?.toInt();
+    final venueInfo = venueName == null ? 'ArenaSports (Global)' : venueName;
+    final imageUrl = reward['image_url']?.toString();
 
     if (rewardId == 0) return;
+    if (stock != null && stock <= 0) {
+      _showSnackBar('Stok reward ini sudah habis.', Colors.red);
+      return;
+    }
+    if (available < cost) {
+      _showSnackBar('Poin untuk $venueInfo tidak mencukupi.', Colors.red);
+      return;
+    }
 
-    final confirmed = await showAppConfirmDialog(
-      context,
-      title: 'Tukar Reward',
-      message: 'Tukar $cost poin dengan "$rewardName"?\n\n$redemptionInfo',
-      icon: Icons.card_giftcard,
-      confirmLabel: 'Tukar',
-      cancelLabel: 'Batal',
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        title: const Text('Konfirmasi Penukaran', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: AppNetworkImage(imageUrl, width: double.infinity, height: 140, fit: BoxFit.cover,
+                errorWidget: Container(height: 140, color: const Color(0xFFF1F5F9), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 40))),
+            ),
+            const SizedBox(height: 12),
+            Text(rewardName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: Color(0xFF1E2A2B))),
+            const SizedBox(height: 4),
+            Text(typeLabel, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+            const SizedBox(height: 12),
+            _confirmRow('Poin diperlukan', '$cost poin'),
+            _confirmRow('Saldo poin sekarang', '$available poin'),
+            _confirmRow('Sisa poin', '${remaining < 0 ? 0 : remaining} poin', valueColor: const Color(0xFF00A32A)),
+            const SizedBox(height: 6),
+            Text('Berlaku di: $venueInfo', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)),
+            child: const Text('Konfirmasi Penukaran'),
+          ),
+        ],
+      ),
     );
-    if (!confirmed || !mounted) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _isProcessingRedeem = true);
     try {
@@ -133,9 +186,6 @@ class _PointCenterState extends State<PointCenter> {
       final code = redemption is Map ? redemption['qr_code']?.toString() : null;
 
       if (!mounted) return;
-      setState(() {
-        _userPoints = (result['points'] as num?)?.toInt() ?? _userPoints;
-      });
       await _initializeScreen();
       if (!mounted) return;
       _showSuccessDialog(rewardName, code, venueName);
@@ -149,6 +199,18 @@ class _PointCenterState extends State<PointCenter> {
     } finally {
       if (mounted) setState(() => _isProcessingRedeem = false);
     }
+  }
+
+  Widget _confirmRow(String label, String value, {Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade700))),
+          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: valueColor ?? const Color(0xFF1E2A2B))),
+        ],
+      ),
+    );
   }
 
   void _showSuccessDialog(String rewardName, String? code, String? venueName) {
@@ -222,144 +284,219 @@ class _PointCenterState extends State<PointCenter> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
+    final filteredRewards = _rewards.where((r) {
+      if (_rewardFilter == 'all') return true;
+      final type = (r['type'] ?? '').toString();
+      if (_rewardFilter == 'item') return type == 'physical';
+      return type == 'discount_voucher' || type == 'playtime_voucher';
+    }).toList();
+
+    final activeVouchers = _redemptions.where((r) {
+      final type = (r['reward_type'] ?? r['reward']?['type'] ?? '').toString();
+      final isVoucher = type == 'discount_voucher' || type == 'playtime_voucher';
+      final used = r['is_used'] == true || r['used_at'] != null;
+      final expired = r['is_expired'] == true || (r['status'] ?? '').toString().toLowerCase() == 'kedaluwarsa';
+      return isVoucher && !used && !expired;
+    }).toList();
+    final usedVouchers = _redemptions.where((r) {
+      final type = (r['reward_type'] ?? r['reward']?['type'] ?? '').toString();
+      final isVoucher = type == 'discount_voucher' || type == 'playtime_voucher';
+      return isVoucher && (r['is_used'] == true || r['used_at'] != null) && !((r['is_expired'] == true) || (r['status'] ?? '').toString().toLowerCase() == 'kedaluwarsa');
+    }).toList();
+    final expiredVouchers = _redemptions.where((r) {
+      final type = (r['reward_type'] ?? r['reward']?['type'] ?? '').toString();
+      final isVoucher = type == 'discount_voucher' || type == 'playtime_voucher';
+      return isVoucher && ((r['is_expired'] == true) || (r['status'] ?? '').toString().toLowerCase() == 'kedaluwarsa');
+    }).toList();
+    final visibleVouchers = _voucherFilter == 'active' ? activeVouchers : (_voucherFilter == 'used' ? usedVouchers : expiredVouchers);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Filter kategori dipindah ke Home.
         _buildPointsSummary(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         Row(
           children: [
-            const Expanded(
-              child: Text(
-                'Daftar Reward',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            Expanded(
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment<int>(value: 0, label: Text('Tukar Poin')),
+                  ButtonSegment<int>(value: 1, label: Text('Voucher Saya')),
+                ],
+                selected: {_tabIndex},
+                onSelectionChanged: (v) => setState(() => _tabIndex = v.first),
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: WidgetStatePropertyAll(BorderSide(color: Color(0xFFDCE7DF))),
+                  backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFFEAF7EE) : Colors.white),
+                  foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFF007A2A) : const Color(0xFF475569)),
+                ),
               ),
             ),
-            IconButton(
-              tooltip: 'Refresh poin dan reward',
-              onPressed: _initializeScreen,
-              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF00A32A)),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 40,
+              height: 40,
+              child: IconButton(
+                tooltip: 'Refresh',
+                onPressed: _initializeScreen,
+                icon: const Icon(Icons.refresh_rounded, color: Color(0xFF00A32A), size: 20),
+                style: IconButton.styleFrom(backgroundColor: Colors.white, side: const BorderSide(color: Color(0xFFDCE7DF))),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            'Reward dengan label venue hanya dapat diambil dan diverifikasi di venue tersebut.',
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              color: Colors.grey.shade600,
-            ),
-          ),
-        ),
+        const SizedBox(height: 14),
         if (_isGuest)
           _buildLoginPrompt()
         else if (_isLoading)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(
-              child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-            ),
-          )
+          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator(color: Color(0xFF00A32A))))
         else if (_rewardsError != null)
-          Column(
-            children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECEFF3))),
+            child: Column(children: [
               Text(_rewardsError!, textAlign: TextAlign.center),
-              TextButton.icon(
-                onPressed: _initializeScreen,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Coba Lagi'),
+              TextButton.icon(onPressed: _initializeScreen, icon: const Icon(Icons.refresh), label: const Text('Coba Lagi')),
+            ]),
+          )
+        else if (_tabIndex == 0) ...[
+          _buildFilterChips(),
+          const SizedBox(height: 10),
+          Text('Poin berlaku berdasarkan venue/scope asal booking. Poin venue tidak bisa dipakai di venue lain.', style: TextStyle(fontSize: 11.5, height: 1.4, color: Colors.grey.shade600)),
+          const SizedBox(height: 12),
+          if (filteredRewards.isEmpty)
+            _buildEmptyState(Icons.card_giftcard_outlined, 'Belum ada hadiah', 'Belum ada reward pada filter ini.')
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filteredRewards.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.72,
               ),
-            ],
-          )
-        else if (_rewards.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: Text('Belum ada reward aktif saat ini.')),
-          )
-        else
-          ..._rewards.map(_buildRewardCard),
-        if (!_isGuest && _redemptions.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          const Text(
-            'Riwayat Penukaran',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          const SizedBox(height: 8),
-          ..._redemptions.map(_buildRedemptionCard),
+              itemBuilder: (context, index) => _buildRewardCard(filteredRewards[index]),
+            ),
+        ] else ...[
+          _buildVoucherFilterChips(),
+          const SizedBox(height: 10),
+          Text('Voucher Diskon dipakai saat checkout booking. Voucher Jam Bermain dipakai saat perpanjangan booking.', style: TextStyle(fontSize: 11.5, height: 1.4, color: Colors.grey.shade600)),
+          const SizedBox(height: 12),
+          if (visibleVouchers.isEmpty)
+            _buildEmptyState(Icons.confirmation_number_outlined, 'Belum ada voucher', _voucherFilter == 'active' ? 'Voucher aktif akan muncul di sini setelah ditukar.' : 'Belum ada voucher pada kategori ini.')
+          else
+            ...visibleVouchers.map(_buildRedemptionCard),
         ],
       ],
     );
   }
 
+  Widget _buildFilterChips() {
+    Widget chip(String value, String label) {
+      final selected = _rewardFilter == value;
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => setState(() => _rewardFilter = value),
+        selectedColor: const Color(0xFF00A32A),
+        labelStyle: TextStyle(color: selected ? Colors.white : const Color(0xFF475569), fontWeight: FontWeight.w600, fontSize: 12),
+        backgroundColor: Colors.white,
+        side: BorderSide(color: selected ? const Color(0xFF00A32A) : const Color(0xFFE2E8F0)),
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+      );
+    }
+    return Wrap(spacing: 8, runSpacing: 8, children: [chip('all', 'Semua'), chip('item', 'Barang'), chip('voucher', 'Voucher')]);
+  }
+
+  Widget _buildVoucherFilterChips() {
+    Widget chip(String value, String label, int count) {
+      final selected = _voucherFilter == value;
+      return ChoiceChip(
+        label: Text('$label ($count)'),
+        selected: selected,
+        onSelected: (_) => setState(() => _voucherFilter = value),
+        selectedColor: const Color(0xFF00A32A),
+        labelStyle: TextStyle(color: selected ? Colors.white : const Color(0xFF475569), fontWeight: FontWeight.w600, fontSize: 12),
+        backgroundColor: Colors.white,
+        side: BorderSide(color: selected ? const Color(0xFF00A32A) : const Color(0xFFE2E8F0)),
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+      );
+    }
+    final active = _redemptions.where((r){ final t=(r['reward_type']??r['reward']?['type']??'').toString(); final isV=t=='discount_voucher'||t=='playtime_voucher'; final used=r['is_used']==true||r['used_at']!=null; final exp=r['is_expired']==true||(r['status']??'').toString().toLowerCase()=='kedaluwarsa'; return isV && !used && !exp; }).length;
+    final used = _redemptions.where((r){ final t=(r['reward_type']??r['reward']?['type']??'').toString(); final isV=t=='discount_voucher'||t=='playtime_voucher'; return isV && (r['is_used']==true||r['used_at']!=null) && !(r['is_expired']==true||(r['status']??'').toString().toLowerCase()=='kedaluwarsa'); }).length;
+    final expired = _redemptions.where((r){ final t=(r['reward_type']??r['reward']?['type']??'').toString(); final isV=t=='discount_voucher'||t=='playtime_voucher'; return isV && (r['is_expired']==true||(r['status']??'').toString().toLowerCase()=='kedaluwarsa'); }).length;
+    return Wrap(spacing: 8, runSpacing: 8, children: [chip('active','Aktif',active), chip('used','Terpakai',used), chip('expired','Kedaluwarsa',expired)]);
+  }
+
+  Widget _buildEmptyState(IconData icon, String title, String subtitle) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECEFF3))),
+      child: Column(children: [
+        Icon(icon, size: 42, color: const Color(0xFF9CA3AF)),
+        const SizedBox(height: 10),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1F2937))),
+        const SizedBox(height: 4),
+        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+      ]),
+    );
+  }
+
   Widget _buildPointsSummary() {
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F766E), Color(0xFF00A32A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF00A32A).withOpacity(0.28),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: const Color(0xFF00A32A),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
-        children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
           Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.stars_rounded,
-              color: Color(0xFFFDE047),
-              size: 36,
-            ),
+            width: 42, height: 42,
+            decoration: BoxDecoration(color: Colors.white.withOpacity(0.16), borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.stars_rounded, color: Color(0xFFFDE68A), size: 24),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Saldo Poin Kamu',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$_userPoints Poin',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Dapatkan 10 poin setiap pembayaran berhasil.',
-                  style: TextStyle(color: Colors.white70, fontSize: 11),
-                ),
-              ],
-            ),
+          const SizedBox(width: 12),
+          const Expanded(child: Text('Arena Rewards', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(color: Colors.white.withOpacity(0.16), borderRadius: BorderRadius.circular(999)),
+            child: const Text('Loyalty', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
           ),
-        ],
+        ]),
+        const SizedBox(height: 14),
+        const Text('Total Poin Tersedia', style: TextStyle(color: Colors.white70, fontSize: 12)),
+        const SizedBox(height: 2),
+        Text('$_userPoints', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, height: 1.1)),
+        const SizedBox(height: 14),
+        Row(children: [
+          _summaryMetric('Diperoleh', '$_totalEarnedPoints'),
+          const SizedBox(width: 10),
+          _summaryMetric('Ditukarkan', '$_totalSpentPoints'),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _summaryMetric(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: Colors.white.withOpacity(0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withOpacity(0.12))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          const SizedBox(height: 4),
+          Text(value, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+        ]),
       ),
     );
   }
@@ -407,148 +544,90 @@ class _PointCenterState extends State<PointCenter> {
 
   Widget _buildRewardCard(Map<String, dynamic> reward) {
     final title = reward['title']?.toString() ?? 'Reward';
-    final badge = reward['badge']?.toString();
-    final description = reward['description']?.toString();
+    final description = reward['description']?.toString() ?? '';
     final imageUrl = reward['image_url']?.toString();
     final cost = (reward['points_required'] as num?)?.toInt() ?? 0;
     final venueName = _rewardVenue(reward);
-    final provider = _rewardProvider(reward, venueName);
-    final canRedeem = _userPoints >= cost;
+    final availablePoints = (reward['available_points'] as num?)?.toInt() ?? _userPoints;
+    final stock = (reward['stock'] as num?)?.toInt();
+    final outOfStock = stock != null && stock <= 0;
+    final canRedeem = availablePoints >= cost && !outOfStock;
+    final type = (reward['type'] ?? '').toString();
+    final typeLabel = (reward['type_label'] ?? (type == 'physical' ? 'Barang Fisik' : type == 'discount_voucher' ? 'Voucher Diskon' : 'Voucher Jam Bermain')).toString();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: const Color(0xFFF1F5F9)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFECEFF3)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 3))],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: AppNetworkImage(
-              imageUrl,
-              width: 60,
-              height: 60,
-              fit: BoxFit.cover,
-              errorWidget: _fallbackIcon(title),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: Stack(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    if (badge != null && badge.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF7EE),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          badge,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFF007A2A),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (description != null && description.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _venueChip(venueName),
-                    if (provider != null) _providerChip(provider),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '$cost Poin',
-                  style: const TextStyle(
-                    color: Color(0xFF00A32A),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
+                AppNetworkImage(imageUrl, width: double.infinity, height: 110, fit: BoxFit.cover,
+                  errorWidget: Container(height: 110, color: const Color(0xFFF3F7F4), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 34))),
+                Positioned(top: 8, left: 8, child: _typeBadge(typeLabel, type)),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            height: 36,
-            child: ElevatedButton(
-              onPressed: canRedeem && !_isProcessingRedeem
-                  ? () => _handleRedeem(reward)
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00A32A),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-              ),
-              child: _isProcessingRedeem
-                  ? const SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      canRedeem ? 'Tukar' : 'Kurang',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B), height: 1.2)),
+                const SizedBox(height: 4),
+                Text(description.isNotEmpty ? description : (reward['benefit_label'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.3)),
+                const SizedBox(height: 6),
+                Text(venueName ?? 'ArenaSports (Global)', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569), fontWeight: FontWeight.w500)),
+                const Spacer(),
+                Text('$cost Poin', style: const TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w800, fontSize: 13)),
+                if (stock != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Stok: $stock', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+                  ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 34,
+                  child: ElevatedButton(
+                    onPressed: canRedeem && !_isProcessingRedeem ? () => _handleRedeem(reward) : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00A32A),
+                      disabledBackgroundColor: const Color(0xFFF1F5F9),
+                      disabledForegroundColor: const Color(0xFF94A3B8),
+                      elevation: 0,
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
+                    child: _isProcessingRedeem
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text(outOfStock ? 'Stok Habis' : (availablePoints < cost ? 'Poin Tidak Cukup' : 'Tukar'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ]),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _typeBadge(String label, String type) {
+    Color bg;
+    Color fg;
+    if (type == 'physical') { bg = const Color(0xFFEFF6FF); fg = const Color(0xFF1D4ED8); }
+    else if (type == 'discount_voucher') { bg = const Color(0xFFFFF7ED); fg = const Color(0xFFC2410C); }
+    else { bg = const Color(0xFFEAF7EE); fg = const Color(0xFF007A2A); }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Text(label, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: fg)),
     );
   }
 
@@ -558,235 +637,114 @@ class _PointCenterState extends State<PointCenter> {
     final status = redemption['status']?.toString() ?? '-';
     final redeemedAt = redemption['redeemed_at']?.toString();
     final venueName = _rewardVenue(redemption);
+    final type = (redemption['reward_type'] ?? redemption['reward']?['type'] ?? '').toString();
+    final typeLabel = (redemption['reward_type_label'] ?? (type == 'discount_voucher' ? 'Voucher Diskon' : type == 'playtime_voucher' ? 'Voucher Jam Bermain' : 'Barang Fisik')).toString();
+    final expiresAt = redemption['expires_at']?.toString();
+    final isUsed = redemption['is_used'] == true || status.toLowerCase() == 'terpakai';
+    final isExpired = redemption['is_expired'] == true || status.toLowerCase() == 'kedaluwarsa';
+    final isActiveVoucher = (type == 'discount_voucher' || type == 'playtime_voucher') && !isUsed && !isExpired && (redemption['can_use'] == true || status.toLowerCase() == 'aktif');
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => _showRedemptionQr(title, code, venueName),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF9FBF9),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.receipt_long, color: Color(0xFF00A32A)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    code,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      letterSpacing: 0.6,
-                      color: Color(0xFF007A2A),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 13,
-                        color: venueName == null
-                            ? const Color(0xFF3552A4)
-                            : const Color(0xFF007A2A),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          venueName ?? 'Berlaku di semua venue ArenaSports',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (redeemedAt != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        _formatDate(redeemedAt),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+    Color chipColor;
+    Color chipBg;
+    if (isExpired) { chipColor = const Color(0xFFB91C1C); chipBg = const Color(0xFFFEE2E2); }
+    else if (isUsed) { chipColor = const Color(0xFFB45309); chipBg = const Color(0xFFFFF7ED); }
+    else if (status.toLowerCase().contains('menunggu')) { chipColor = const Color(0xFF1D4ED8); chipBg = const Color(0xFFEFF6FF); }
+    else { chipColor = const Color(0xFF047857); chipBg = const Color(0xFFECFDF5); }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFECEFF3)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 42, height: 42,
+            decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(12)),
+            child: Icon(type == 'physical' ? Icons.inventory_2_outlined : Icons.confirmation_number_outlined, color: const Color(0xFF00A32A)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF1E2A2B))),
+            const SizedBox(height: 2),
+            Text(typeLabel, style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+          ])),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: chipBg, borderRadius: BorderRadius.circular(999)),
+            child: Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: chipColor)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _voucherInfoRow('Kode', code),
+        _voucherInfoRow('Venue', venueName ?? 'ArenaSports (Global)'),
+        _voucherInfoRow('Berlaku sampai', _formatDate(expiresAt)),
+        _voucherInfoRow('Ditukar', _formatDate(redeemedAt)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _showRedemptionQr(title, code, venueName),
+              icon: const Icon(Icons.qr_code_2, size: 16),
+              label: const Text('Lihat Kode/QR'),
+              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF334155), side: const BorderSide(color: Color(0xFFDCE3EA)), padding: const EdgeInsets.symmetric(vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
             ),
-            Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEAF7EE),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    status,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF007A2A),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Icon(Icons.qr_code_2, size: 18, color: Color(0xFF007A2A)),
-              ],
+          ),
+          if (isActiveVoucher) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: () => _showUseVoucherInfo(type, venueName),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A), padding: const EdgeInsets.symmetric(vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                child: const Text('Gunakan', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
             ),
           ],
+        ]),
+      ]),
+    );
+  }
+
+  Widget _voucherInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(children: [
+        SizedBox(width: 92, child: Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600))),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 11.5, color: Color(0xFF1E2A2B), fontWeight: FontWeight.w500))),
+      ]),
+    );
+  }
+
+  void _showUseVoucherInfo(String type, String? venueName) {
+    final isDiscount = type == 'discount_voucher';
+    final venue = venueName ?? 'venue yang berlaku';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(isDiscount ? 'Gunakan Voucher Diskon' : 'Gunakan Voucher Jam Bermain', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        content: Text(
+          isDiscount
+              ? 'Pilih lapangan di $venue, lanjutkan sampai halaman Checkout, lalu pilih voucher diskon pada bagian "Voucher Diskon".'
+              : 'Buka Riwayat/Booking Saya, pilih booking lunas di $venue, lalu tekan "Perpanjang Durasi" dan pilih voucher jam bermain.',
+          style: TextStyle(fontSize: 13, color: Colors.grey.shade700, height: 1.45),
         ),
-      ),
-    );
-  }
-
-  void _showRedemptionQr(String title, String code, String? venueName) {
-    if (code.isEmpty || code == '-') return;
-    showAppInfoDialog(
-      context,
-      title: 'QR Penukaran',
-      message: title,
-      icon: Icons.qr_code_2_rounded,
-      buttonLabel: 'Tutup',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _venueBadge(venueName, expanded: true),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF7EE),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFBFE5CB)),
-            ),
-            child: Text(
-              code,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
-                color: Color(0xFF007A2A),
-              ),
-            ),
-          ),
-          const SizedBox(height: 15),
-          Image.network(
-            'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=$code',
-            height: 150,
-            width: 150,
-            errorBuilder: (c, e, s) => const Icon(Icons.qr_code, size: 100),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            venueName == null
-                ? 'Tunjukkan kode atau QR ini ke Admin Venue ArenaSports.'
-                : 'Tunjukkan kode atau QR ini ke Admin $venueName.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String? _rewardVenue(Map<String, dynamic> item) {
-    final raw = item['venue_name'] ?? item['venue'];
-    if (raw is Map) {
-      final nested = raw['name']?.toString().trim();
-      return (nested == null || nested.isEmpty) ? null : nested;
-    }
-    final value = raw?.toString().trim();
-    return (value == null || value.isEmpty) ? null : value;
-  }
-
-  String? _rewardProvider(Map<String, dynamic> reward, String? venueName) {
-    final provider = reward['provider']?.toString().trim();
-    if (provider == null || provider.isEmpty) return null;
-    if (venueName != null &&
-        provider.toLowerCase() == venueName.toLowerCase()) {
-      return null;
-    }
-    return provider;
-  }
-
-  Widget _venueChip(String? venueName) {
-    final isGlobal = venueName == null;
-    final accent = isGlobal ? const Color(0xFF3552A4) : const Color(0xFF007A2A);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: isGlobal ? const Color(0xFFEEF4FF) : const Color(0xFFEAF7EE),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.location_on_outlined, size: 12, color: accent),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              isGlobal ? 'Global' : venueName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: accent,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _providerChip(String provider) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F5F4),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.storefront_outlined,
-            size: 12,
-            color: Color(0xFF5B6B63),
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              'Penyedia: $provider',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF5B6B63),
-              ),
-            ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              if (isDiscount) {
+                Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+              } else {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
+              }
+            },
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)),
+            child: Text(isDiscount ? 'Ke Booking' : 'Buka Riwayat'),
           ),
         ],
       ),
@@ -794,51 +752,89 @@ class _PointCenterState extends State<PointCenter> {
   }
 
   Widget _venueBadge(String? venueName, {bool expanded = false}) {
-    final isGlobal = venueName == null;
-    final accent = isGlobal ? const Color(0xFF3552A4) : const Color(0xFF007A2A);
-    return Container(
-      width: expanded ? double.infinity : null,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isGlobal ? const Color(0xFFEEF4FF) : const Color(0xFFEAF7EE),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isGlobal ? const Color(0xFFC7D6F5) : const Color(0xFFBFE5CB),
-        ),
-      ),
+    final isGlobal = venueName == null || venueName.trim().isEmpty;
+    final label = isGlobal ? 'Semua Venue ArenaSports' : venueName;
+    final icon = isGlobal ? Icons.public : Icons.store_mall_directory_outlined;
+    final bg = isGlobal ? const Color(0xFFF1F5F9) : const Color(0xFFEAF7EE);
+    final fg = isGlobal ? const Color(0xFF475569) : const Color(0xFF007A2A);
+
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Row(
-        mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.location_on_outlined, size: 15, color: accent),
+          Icon(icon, size: 14, color: fg),
           const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              isGlobal
-                  ? 'Berlaku di semua venue ArenaSports'
-                  : 'Berlaku di $venueName',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: accent,
-              ),
-            ),
-          ),
+          Flexible(child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg), overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
+    if (!expanded) return chip;
+    return Align(alignment: Alignment.center, child: chip);
   }
 
-  String _formatDate(String value) {
-    try {
-      final date = DateTime.parse(value).toLocal();
-      String two(int n) => n.toString().padLeft(2, '0');
-      return '${two(date.day)}/${two(date.month)}/${date.year} '
-          '${two(date.hour)}:${two(date.minute)}';
-    } catch (_) {
-      return value;
+  String? _rewardVenue(Map<String, dynamic> reward) {
+    final directVenue = reward['venue']?.toString().trim();
+    if (directVenue != null && directVenue.isNotEmpty && directVenue.toLowerCase() != 'null') {
+      return directVenue;
     }
+    final venueName = reward['venue_name']?.toString().trim();
+    if (venueName != null && venueName.isNotEmpty && venueName.toLowerCase() != 'null') {
+      return venueName;
+    }
+    final nestedReward = reward['reward'];
+    if (nestedReward is Map) {
+      final nestedVenue = nestedReward['venue']?.toString().trim();
+      if (nestedVenue != null && nestedVenue.isNotEmpty && nestedVenue.toLowerCase() != 'null') {
+        return nestedVenue;
+      }
+      final nestedVenueName = nestedReward['venue_name']?.toString().trim();
+      if (nestedVenueName != null && nestedVenueName.isNotEmpty && nestedVenueName.toLowerCase() != 'null') {
+        return nestedVenueName;
+      }
+    }
+    return null;
+  }
+
+  String _formatDate(String? iso) {
+    if (iso == null || iso.isEmpty) return '-';
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return iso;
+    final local = dt.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}';
+  }
+
+  void _showRedemptionQr(String title, String code, String? venueName) {
+    final venueInfo = venueName == null ? 'Berlaku di semua venue ArenaSports.' : 'Berlaku di $venueName.';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB))),
+              child: Image.network(
+                'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(code)}',
+                width: 180,
+                height: 180,
+                errorBuilder: (_, __, ___) => const SizedBox(width: 180, height: 180, child: Center(child: Icon(Icons.qr_code_2, size: 72, color: Colors.grey))),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(code, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+            const SizedBox(height: 8),
+            Text(venueInfo, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup'))],
+      ),
+    );
   }
 
   Widget _fallbackIcon(String title) {

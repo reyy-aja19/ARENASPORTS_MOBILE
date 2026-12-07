@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -847,10 +847,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
       if (paid == true && mounted) {
         _refreshData(force: true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pembayaran berhasil diverifikasi.'),
-            backgroundColor: Color(0xFF00A32A),
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PaymentSuccessScreen(
+              venueName: booking.courtName,
+              date: booking.bookingDate,
+              time: booking.timeLabel,
+              totalPrice: booking.totalPrice.toDouble(),
+            ),
           ),
         );
       }
@@ -866,7 +871,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     try {
       final user = await SessionService.currentUser();
       final name = (user?['name'] ?? user?['full_name'] ?? '').toString();
-      await BookingReceiptPdf.preview(booking, customerName: name);
+      if (!mounted) return;
+      await BookingReceiptPdf.showOptions(context, booking, customerName: name);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -973,11 +979,38 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _requestExtension(BookingModel booking) async {
+    List<Map<String, dynamic>> playtimeVouchers = const [];
+    try {
+      final rewards = await ApiService.instance.rewards();
+      playtimeVouchers = rewards.redemptions.where((r) {
+        final type = (r['reward_type'] ?? r['reward']?['type'] ?? '').toString();
+        final used = r['is_used'] == true || r['used_at'] != null;
+        final expired = r['is_expired'] == true || (r['status'] ?? '').toString().toLowerCase() == 'kedaluwarsa';
+        final canUse = r['can_use'] == true;
+        final venueId = (r['venue_id'] as num?)?.toInt();
+        final bookingVenueId = booking.court?.venueId;
+        final venueOk = venueId == null || venueId == 0 || bookingVenueId == null || venueId == bookingVenueId;
+        return type == 'playtime_voucher' && !used && !expired && canUse && venueOk;
+      }).toList();
+    } catch (_) {}
+
+    if (!mounted) return;
+
     int selectedHours = 1;
-    final hours = await showDialog<int>(
+    int? selectedVoucherId;
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
+          Map<String, dynamic>? selectedVoucher;
+          for (final v in playtimeVouchers) {
+            if ((v['id'] as num?)?.toInt() == selectedVoucherId) {
+              selectedVoucher = v;
+              break;
+            }
+          }
+          final freeHours = (selectedVoucher?['free_hours'] as num?)?.toInt();
+          final effectiveHours = freeHours ?? selectedHours;
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Row(
@@ -987,107 +1020,133 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 Expanded(child: Text('Perpanjang Durasi', style: TextStyle(fontWeight: FontWeight.bold))),
               ],
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF5F7FA),
-                    borderRadius: BorderRadius.circular(12),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F7FA),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(booking.courtName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B))),
+                        const SizedBox(height: 4),
+                        Text('${booking.bookingDate} - ${booking.timeLabel}', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                      ],
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 14),
+                  const Text('Voucher Jam Bermain (opsional)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E2A2B))),
+                  const SizedBox(height: 8),
+                  if (playtimeVouchers.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E8F0))),
+                      child: Text('Belum ada voucher jam bermain yang bisa dipakai untuk venue ini.', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                    )
+                  else
+                    DropdownButtonFormField<int?>(
+                      value: selectedVoucherId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                      items: [
+                        const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
+                        ...playtimeVouchers.map((v) {
+                          final id = (v['id'] as num?)?.toInt();
+                          final title = (v['reward_title'] ?? 'Voucher').toString();
+                          final hours = (v['free_hours'] as num?)?.toInt() ?? 1;
+                          return DropdownMenuItem<int?>(value: id, child: Text('$title (+$hours jam)'));
+                        }),
+                      ],
+                      onChanged: (value) => setDialogState(() {
+                        selectedVoucherId = value;
+                        if (value != null) {
+                          for (final v in playtimeVouchers) {
+                            if ((v['id'] as num?)?.toInt() == value) {
+                              selectedHours = (v['free_hours'] as num?)?.toInt() ?? selectedHours;
+                              break;
+                            }
+                          }
+                        }
+                      }),
+                    ),
+                  const SizedBox(height: 14),
+                  const Text('Pilih tambahan durasi', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E2A2B))),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        booking.courtName,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B)),
+                      _hourAdjustButton(
+                        icon: Icons.remove_rounded,
+                        enabled: selectedVoucherId == null && selectedHours > 1,
+                        onTap: () => setDialogState(() => selectedHours--),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${booking.bookingDate} • ${booking.timeLabel}',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        decoration: BoxDecoration(color: const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(14)),
+                        child: Text('$effectiveHours Jam', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF00A32A))),
+                      ),
+                      _hourAdjustButton(
+                        icon: Icons.add_rounded,
+                        enabled: selectedVoucherId == null && selectedHours < 8,
+                        onTap: () => setDialogState(() => selectedHours++),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Pilih tambahan durasi',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E2A2B)),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _hourAdjustButton(
-                      icon: Icons.remove_rounded,
-                      enabled: selectedHours > 1,
-                      onTap: () => setDialogState(() => selectedHours--),
-                    ),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 20),
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF7EE),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        '$selectedHours Jam',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF00A32A),
-                        ),
-                      ),
-                    ),
-                    _hourAdjustButton(
-                      icon: Icons.add_rounded,
-                      enabled: selectedHours < 8,
-                      onTap: () => setDialogState(() => selectedHours++),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    'Maksimal 8 jam',
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                  ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Center(child: Text(selectedVoucherId == null ? 'Maksimal 8 jam' : 'Durasi mengikuti voucher', style: TextStyle(fontSize: 11, color: Colors.grey.shade500))),
+                ],
+              ),
             ),
             actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
-              ),
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B)))),
               ElevatedButton(
-                onPressed: () => Navigator.pop(dialogContext, selectedHours),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00A32A),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                ),
-                child: const Text('Ajukan Perpanjangan', style: TextStyle(fontWeight: FontWeight.bold)),
+                onPressed: () => Navigator.pop(dialogContext, {'hours': effectiveHours, 'voucherId': selectedVoucherId}),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00A32A), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
+                child: Text(selectedVoucherId == null ? 'Ajukan Perpanjangan' : 'Pakai Voucher', style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           );
         },
       ),
     );
-    if (hours == null || hours < 1) return;
+    if (result == null) return;
+    final hours = (result['hours'] as num?)?.toInt() ?? 0;
+    final playtimeVoucherId = (result['voucherId'] as num?)?.toInt();
+    if (hours < 1) return;
 
     try {
-      final extension = await ApiService.instance.requestExtension(
+      final availabilityIssue = await _extensionAvailabilityIssue(booking, hours);
+      if (!mounted) return;
+      if (availabilityIssue != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(availabilityIssue), backgroundColor: Colors.red));
+        return;
+      }
+
+      final created = await ApiService.instance.requestExtension(
         booking.id,
         hours: hours,
+        playtimeVoucherId: playtimeVoucherId,
       );
       if (!mounted) return;
+      final extension = created.extension;
+
+      if (!created.requiresPayment) {
+        _refreshData(force: true);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Perpanjangan berhasil dikonfirmasi dengan voucher jam bermain.'), backgroundColor: Color(0xFF00A32A)));
+        return;
+      }
+
       final snap = await ApiService.instance.checkoutExtension(extension.id);
       if (!mounted) return;
       final paid = await Navigator.push<bool>(
@@ -1104,13 +1163,65 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
       );
-      if (paid == true && mounted) _refreshData(force: true);
+      if (paid == true && mounted) {
+        _refreshData(force: true);
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PaymentSuccessScreen(
+              venueName: booking.courtName,
+              date: booking.bookingDate,
+              time: '${extension.previousEndTime} - ${extension.newEndTime}',
+              totalPrice: extension.amount.toDouble(),
+            ),
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
     }
+  }
+  Future<String?> _extensionAvailabilityIssue(BookingModel booking, int hours) async {
+    final courtId = booking.court?.id;
+    if (courtId == null || courtId <= 0) return null;
+
+    final endParts = booking.endTime.split(':');
+    if (endParts.length < 2) return null;
+    final endHour = int.tryParse(endParts[0]);
+    final endMinute = int.tryParse(endParts[1]);
+    if (endHour == null || endMinute == null) return null;
+
+    final availability = await ApiService.instance.availability(
+      courtId,
+      booking.bookingDate,
+    );
+
+    for (var i = 0; i < hours; i++) {
+      final start = DateTime(2000, 1, 1, endHour + i, endMinute);
+      final finish = start.add(const Duration(hours: 1));
+      final startLabel =
+          '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
+      final endLabel =
+          '${finish.hour.toString().padLeft(2, '0')}:${finish.minute.toString().padLeft(2, '0')}';
+
+      AvailabilitySlot? slot;
+      for (final s in availability.slots) {
+        if (s.startTime == startLabel) {
+          slot = s;
+          break;
+        }
+      }
+
+      if (slot == null) {
+        return 'Tidak bisa perpanjang $hours jam. Slot $startLabel-$endLabel tidak tersedia (di luar jam operasional).';
+      }
+      if (!slot.available) {
+        return 'Tidak bisa perpanjang $hours jam karena slot $startLabel-$endLabel sudah dibooking.';
+      }
+    }
+
+    return null;
   }
 
   Widget _hourAdjustButton({
