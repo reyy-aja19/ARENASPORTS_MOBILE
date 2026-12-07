@@ -44,6 +44,9 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   void initState() {
     super.initState();
     _selectedBooking = widget.booking;
+    if (_selectedBooking != null && _selectedBooking!.isPast) {
+      _selectedBooking = null;
+    }
     _jmlPemainController.addListener(_syncSuggestedCost);
     if (_selectedBooking == null) {
       _loadEligibleBookings();
@@ -72,10 +75,11 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     });
     try {
       final bookings = await MatchApi.fetchEligibleBookings();
+      final filtered = bookings.where((b) => !b.isPast).toList();
       if (!mounted) return;
       setState(() {
-        _eligibleBookings = bookings;
-        _selectedBooking = bookings.isNotEmpty ? bookings.first : null;
+        _eligibleBookings = filtered;
+        _selectedBooking = filtered.isNotEmpty ? filtered.first : null;
         _isLoadingBookings = false;
       });
       _syncSuggestedCost();
@@ -133,6 +137,15 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pilih booking yang akan dijadikan Open Match.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (booking.isPast) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Booking yang sudah lewat tidak bisa dijadikan Open Match.'),
           backgroundColor: Colors.red,
         ),
       );

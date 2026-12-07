@@ -85,6 +85,21 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return end != null && DateTime.now().isAfter(end);
   }
 
+  String? _mapsUrl(MatchModel match) {
+    final googleUrl = (match.googleMapsUrl ?? '').trim();
+    if (googleUrl.isNotEmpty) return googleUrl;
+    final lat = match.venueLatitude;
+    final lng = match.venueLongitude;
+    if (lat != null && lng != null) {
+      return 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
+    }
+    final address = match.venueAddress.trim();
+    if (address.isNotEmpty) {
+      return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}';
+    }
+    return null;
+  }
+
   Future<void> _openExternal(String? url) async {
     final raw = (url ?? '').trim();
     if (raw.isEmpty) return;
@@ -324,25 +339,38 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                     borderRadius: BorderRadius.circular(12),
                     child: SizedBox(
                       height: 220,
-                      child: FlutterMap(
-                        options: MapOptions(
-                          initialCenter: LatLng(match.venueLatitude!, match.venueLongitude!),
-                          initialZoom: 15,
-                        ),
+                      child: Stack(
                         children: [
-                          TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                            userAgentPackageName: 'com.arenasports.mobile',
-                          ),
-                          MarkerLayer(markers: [
-                            Marker(
-                              point: LatLng(match.venueLatitude!, match.venueLongitude!),
-                              width: 40,
-                              height: 40,
-                              child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 40),
+                          FlutterMap(
+                            options: MapOptions(
+                              initialCenter: LatLng(match.venueLatitude!, match.venueLongitude!),
+                              initialZoom: 15,
                             ),
-                          ]),
-                          const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
+                            children: [
+                              TileLayer(
+                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.arenasports.mobile',
+                              ),
+                              MarkerLayer(markers: [
+                                Marker(
+                                  point: LatLng(match.venueLatitude!, match.venueLongitude!),
+                                  width: 40,
+                                  height: 40,
+                                  child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 40),
+                                ),
+                              ]),
+                              const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
+                            ],
+                          ),
+                          if (_mapsUrl(match) != null)
+                            Positioned.fill(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => _openExternal(_mapsUrl(match)),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -350,9 +378,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 else
                   Text('Peta tidak tersedia.', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                 const SizedBox(height: 10),
-                if ((match.googleMapsUrl ?? '').isNotEmpty)
+                if (_mapsUrl(match) != null)
                   OutlinedButton.icon(
-                    onPressed: () => _openExternal(match.googleMapsUrl),
+                    onPressed: () => _openExternal(_mapsUrl(match)),
                     icon: const Icon(Icons.directions_outlined),
                     label: const Text('Buka Maps'),
                   ),

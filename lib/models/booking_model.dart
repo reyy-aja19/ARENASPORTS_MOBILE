@@ -175,6 +175,24 @@ class BookingModel {
 
   String get timeLabel => '$startTime - $endTime';
 
+  /// Whether this booking slot/time has already passed (uses end time).
+  bool get isPast {
+    try {
+      final parts = bookingDate.split('-');
+      if (parts.length != 3) return false;
+      final y = int.parse(parts[0]);
+      final m = int.parse(parts[1]);
+      final d = int.parse(parts[2]);
+      final tParts = endTime.split(':');
+      final hh = int.parse(tParts[0]);
+      final mm = tParts.length > 1 ? int.parse(tParts[1]) : 0;
+      final endDt = DateTime(y, m, d, hh, mm);
+      return DateTime.now().isAfter(endDt);
+    } catch (_) {
+      return false;
+    }
+  }
+
   String get statusLabel {
     switch (effectiveStatus.toLowerCase()) {
       case 'menunggu':
