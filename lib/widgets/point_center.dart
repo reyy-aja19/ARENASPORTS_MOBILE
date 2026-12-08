@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
@@ -28,6 +28,7 @@ class _PointCenterState extends State<PointCenter> {
   String? _rewardsError;
   bool _isLoading = true;
   bool _isProcessingRedeem = false;
+  int? _processingRewardId;
   bool _isInitializing = false;
   int _tabIndex = 0;
   String _rewardFilter = 'all'; // all | item | voucher
@@ -119,18 +120,22 @@ class _PointCenterState extends State<PointCenter> {
     );
     if (!mounted || !isAuthenticated) return;
 
-    final rewardId = (reward['id'] as num?)?.toInt() ?? 0;
-    final rewardName = reward['title']?.toString() ?? 'Reward';
-    final cost = (reward['points_required'] as num?)?.toInt() ?? 0;
+    final rewardId = (reward['id'] as num?)?.toInt() ?? (reward['reward_id'] as num?)?.toInt() ?? 0;
+    final rewardName = reward['title']?.toString() ?? reward['name']?.toString() ?? 'Reward';
+    final cost = (reward['points_required'] as num?)?.toInt() ?? (reward['points'] as num?)?.toInt() ?? 0;
     final venueName = _rewardVenue(reward);
-    final available = (reward['available_points'] as num?)?.toInt() ?? _userPoints;
+    final availableRaw = (reward['available_points'] as num?)?.toInt();
+    final available = availableRaw ?? _userPoints;
     final remaining = available - cost;
     final typeLabel = (reward['type_label'] ?? reward['benefit_label'] ?? 'Reward').toString();
     final stock = (reward['stock'] as num?)?.toInt();
     final venueInfo = venueName == null ? 'ArenaSports (Global)' : venueName;
-    final imageUrl = reward['image_url']?.toString();
+    final imageUrl = _rewardImageUrl(reward);
 
-    if (rewardId == 0) return;
+    if (rewardId == 0) {
+      _showSnackBar('Data reward tidak valid. Silakan refresh.', Colors.red);
+      return;
+    }
     if (stock != null && stock <= 0) {
       _showSnackBar('Stok reward ini sudah habis.', Colors.red);
       return;
@@ -179,7 +184,10 @@ class _PointCenterState extends State<PointCenter> {
     );
     if (confirmed != true || !mounted) return;
 
-    setState(() => _isProcessingRedeem = true);
+    setState(() {
+      _isProcessingRedeem = true;
+      _processingRewardId = rewardId;
+    });
     try {
       final result = await ApiService.instance.redeemReward(rewardId);
       final redemption = result['redemption'];
@@ -192,12 +200,17 @@ class _PointCenterState extends State<PointCenter> {
     } catch (e) {
       if (mounted) {
         _showSnackBar(
-          e is ApiException ? e.message : 'Gagal menukarkan poin.',
+          e is ApiException ? e.message : 'Gagal menukarkan poin: $e',
           Colors.red,
         );
       }
     } finally {
-      if (mounted) setState(() => _isProcessingRedeem = false);
+      if (mounted) {
+        setState(() {
+          _isProcessingRedeem = false;
+          _processingRewardId = null;
+        });
+      }
     }
   }
 
@@ -324,6 +337,7 @@ class _PointCenterState extends State<PointCenter> {
                 segments: const [
                   ButtonSegment<int>(value: 0, label: Text('Tukar Poin')),
                   ButtonSegment<int>(value: 1, label: Text('Voucher Saya')),
+                  ButtonSegment<int>(value: 2, label: Text('Riwayat')),
                 ],
                 selected: {_tabIndex},
                 onSelectionChanged: (v) => setState(() => _tabIndex = v.first),
@@ -380,11 +394,11 @@ class _PointCenterState extends State<PointCenter> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
+                childAspectRatio: 0.66,
               ),
               itemBuilder: (context, index) => _buildRewardCard(filteredRewards[index]),
             ),
-        ] else ...[
+        ] else if (_tabIndex == 1) ...[
           _buildVoucherFilterChips(),
           const SizedBox(height: 10),
           Text('Voucher Diskon dipakai saat checkout booking. Voucher Jam Bermain dipakai saat perpanjangan booking.', style: TextStyle(fontSize: 11.5, height: 1.4, color: Colors.grey.shade600)),
@@ -393,8 +407,23 @@ class _PointCenterState extends State<PointCenter> {
             _buildEmptyState(Icons.confirmation_number_outlined, 'Belum ada voucher', _voucherFilter == 'active' ? 'Voucher aktif akan muncul di sini setelah ditukar.' : 'Belum ada voucher pada kategori ini.')
           else
             ...visibleVouchers.map(_buildRedemptionCard),
-        ],
-      ],
+        ] else ...[
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Riwayat Penukaran', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1E2A2B))),
+              ),
+              Text('${_redemptions.length} item', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('Semua riwayat penukaran poin kamu, termasuk voucher dan hadiah fisik.', style: TextStyle(fontSize: 11.5, height: 1.4, color: Colors.grey.shade600)),
+          const SizedBox(height: 12),
+          if (_redemptions.isEmpty)
+            _buildEmptyState(Icons.history_rounded, 'Belum ada riwayat', 'Riwayat penukaran poin akan muncul di sini setelah kamu menukar reward.')
+          else
+            ..._redemptions.map(_buildRedemptionCard),
+        ],      ],
     );
   }
 
@@ -543,15 +572,17 @@ class _PointCenterState extends State<PointCenter> {
   }
 
   Widget _buildRewardCard(Map<String, dynamic> reward) {
-    final title = reward['title']?.toString() ?? 'Reward';
+    final title = reward['title']?.toString() ?? reward['name']?.toString() ?? 'Reward';
     final description = reward['description']?.toString() ?? '';
-    final imageUrl = reward['image_url']?.toString();
-    final cost = (reward['points_required'] as num?)?.toInt() ?? 0;
+    final imageUrl = _rewardImageUrl(reward);
+    final cost = (reward['points_required'] as num?)?.toInt() ?? (reward['points'] as num?)?.toInt() ?? 0;
     final venueName = _rewardVenue(reward);
     final availablePoints = (reward['available_points'] as num?)?.toInt() ?? _userPoints;
     final stock = (reward['stock'] as num?)?.toInt();
     final outOfStock = stock != null && stock <= 0;
-    final canRedeem = availablePoints >= cost && !outOfStock;
+    final rewardId = (reward['id'] as num?)?.toInt() ?? (reward['reward_id'] as num?)?.toInt() ?? 0;
+    final isProcessingThis = _isProcessingRedeem && _processingRewardId == rewardId;
+    final canRedeem = availablePoints >= cost && !outOfStock && rewardId != 0;
     final type = (reward['type'] ?? '').toString();
     final typeLabel = (reward['type_label'] ?? (type == 'physical' ? 'Barang Fisik' : type == 'discount_voucher' ? 'Voucher Diskon' : 'Voucher Jam Bermain')).toString();
 
@@ -605,7 +636,7 @@ class _PointCenterState extends State<PointCenter> {
                       padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    child: _isProcessingRedeem
+                    child: isProcessingThis
                         ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : Text(outOfStock ? 'Stok Habis' : (availablePoints < cost ? 'Poin Tidak Cukup' : 'Tukar'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ),
@@ -774,6 +805,21 @@ class _PointCenterState extends State<PointCenter> {
     return Align(alignment: Alignment.center, child: chip);
   }
 
+  String? _rewardImageUrl(Map<String, dynamic> reward) {
+    for (final key in const ['image_url', 'image', 'photo_url', 'photo', 'thumbnail', 'thumbnail_url', 'banner_url']) {
+      final value = reward[key]?.toString().trim();
+      if (value != null && value.isNotEmpty && value.toLowerCase() != 'null') return value;
+    }
+    final nestedReward = reward['reward'];
+    if (nestedReward is Map) {
+      for (final key in const ['image_url', 'image', 'photo_url', 'photo', 'thumbnail', 'thumbnail_url']) {
+        final value = nestedReward[key]?.toString().trim();
+        if (value != null && value.isNotEmpty && value.toLowerCase() != 'null') return value;
+      }
+    }
+    return null;
+  }
+
   String? _rewardVenue(Map<String, dynamic> reward) {
     final directVenue = reward['venue']?.toString().trim();
     if (directVenue != null && directVenue.isNotEmpty && directVenue.toLowerCase() != 'null') {
@@ -823,7 +869,7 @@ class _PointCenterState extends State<PointCenter> {
                 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(code)}',
                 width: 180,
                 height: 180,
-                errorBuilder: (_, __, ___) => const SizedBox(width: 180, height: 180, child: Center(child: Icon(Icons.qr_code_2, size: 72, color: Colors.grey))),
+                errorBuilder: (context, error, stackTrace) => const SizedBox(width: 180, height: 180, child: Center(child: Icon(Icons.qr_code_2, size: 72, color: Colors.grey))),
               ),
             ),
             const SizedBox(height: 12),

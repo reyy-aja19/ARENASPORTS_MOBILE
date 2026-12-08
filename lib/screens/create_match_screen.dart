@@ -1,15 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../models/booking_model.dart';
+import '../models/match_model.dart';
 import '../services/api_client.dart';
 import '../services/match_api.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_network_image.dart';
 
 class CreateMatchScreen extends StatefulWidget {
   final BookingModel? booking;
+  final MatchModel? match;
 
-  const CreateMatchScreen({super.key, this.booking});
+  const CreateMatchScreen({super.key, this.booking, this.match});
 
   @override
   State<CreateMatchScreen> createState() => _CreateMatchScreenState();
@@ -33,6 +39,10 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   String _biayaMode = 'Gratis';
   String _level = 'Santai';
   String _registrationType = 'Individu';
+  String _coverImageSource = 'default'; // default | upload | keep
+  XFile? _pickedCoverImage;
+  final ImagePicker _imagePicker = ImagePicker();
+  static const int _maxCoverBytes = 3 * 1024 * 1024; // 3MB (Open Match)
 
   final NumberFormat _idr = NumberFormat.currency(
     locale: 'id_ID',
@@ -40,15 +50,31 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     decimalDigits: 0,
   );
 
+  bool get _isEdit => widget.match != null;
+
   @override
   void initState() {
     super.initState();
+    final match = widget.match;
+    if (match != null) {
+      _titleController.text = match.title;
+      _jmlPemainController.text = match.jumlahPemain > 0 ? match.jumlahPemain.toString() : '10';
+      _descController.text = match.deskripsi;
+      _contactController.text = match.contactPhone;
+      _level = match.level.isNotEmpty ? match.level : 'Santai';
+      _registrationType = match.registrationType.isNotEmpty ? match.registrationType : 'Individu';
+      _biayaMode = (match.isFree || (match.biayaPerPemain ?? 0) <= 0) ? 'Gratis' : 'Patungan';
+      if (_biayaMode == 'Patungan' && (match.biayaPerPemain ?? 0) > 0) {
+        _biayaController.text = match.biayaPerPemain.toString();
+      }
+      _coverImageSource = (match.coverImageUrl ?? '').trim().isNotEmpty ? 'keep' : 'default';
+    }
     _selectedBooking = widget.booking;
     if (_selectedBooking != null && _selectedBooking!.isPast) {
       _selectedBooking = null;
     }
     _jmlPemainController.addListener(_syncSuggestedCost);
-    if (_selectedBooking == null) {
+    if (!_isEdit && _selectedBooking == null) {
       _loadEligibleBookings();
     } else {
       _syncSuggestedCost();
@@ -129,11 +155,39 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         ),
       );
 
+  Future<void> _pickCoverImage() async {
+    try {
+      final picked = await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (picked == null) return;
+      final name = picked.name.toLowerCase();
+      final validExt = name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png') || name.endsWith('.webp');
+      if (!validExt) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Format gambar harus JPG, JPEG, PNG, atau WebP.'), backgroundColor: Colors.red));
+        return;
+      }
+      final bytes = await picked.length();
+      if (bytes > _maxCoverBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ukuran gambar maksimal 3MB.'), backgroundColor: Colors.red));
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _pickedCoverImage = picked;
+        _coverImageSource = 'upload';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal memilih gambar: $e'), backgroundColor: Colors.red));
+    }
+  }
+
   Future<void> _submitData() async {
     if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
     final booking = _selectedBooking;
-    if (booking == null) {
+    if (!_isEdit && booking == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pilih booking yang akan dijadikan Open Match.'),
@@ -142,13 +196,21 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
       );
       return;
     }
-    if (booking.isPast) {
+    if (!_isEdit && booking != null && booking.isPast) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Booking yang sudah lewat tidak bisa dijadikan Open Match.'),
           backgroundColor: Colors.red,
         ),
       );
+      return;
+    }
+    if (_coverImageSource == 'upload' && _pickedCoverImage == null && !_isEdit) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih foto untuk diupload.'), backgroundColor: Colors.red));
+      return;
+    }
+    if (_coverImageSource == 'upload' && _pickedCoverImage == null && _isEdit && (widget.match?.coverImageUrl ?? '').isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih foto untuk diupload.'), backgroundColor: Colors.red));
       return;
     }
 
@@ -187,28 +249,48 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    showAppLoadingDialog(context, message: 'Membuat open match...');
+    showAppLoadingDialog(context, message: _isEdit ? 'Menyimpan perubahan...' : 'Membuat open match...');
 
     try {
-      await MatchApi.createMatch(
-        bookingId: booking.id,
-        title: _titleController.text.trim(),
-        jumlahPemain: int.parse(_jmlPemainController.text.trim()),
-        deskripsi: _descController.text.trim(),
-        biayaMode: _biayaMode,
-        biayaPerPemain: biaya,
-        level: _level,
-        contactPhone: _contactController.text.trim(),
-        registrationType: _registrationType,
-        hostTeamName: isGroup ? _hostTeamNameController.text.trim() : null,
-        hostMemberCount: isGroup ? hostMemberCount : null,
-      );
+      if (_isEdit) {
+        await MatchApi.updateMatch(
+          matchId: widget.match!.id,
+          title: _titleController.text.trim(),
+          jumlahPemain: int.parse(_jmlPemainController.text.trim()),
+          deskripsi: _descController.text.trim(),
+          biayaMode: _biayaMode,
+          biayaPerPemain: biaya,
+          level: _level,
+          contactPhone: _contactController.text.trim(),
+          registrationType: _registrationType,
+          hostTeamName: isGroup ? _hostTeamNameController.text.trim() : null,
+          hostMemberCount: isGroup ? hostMemberCount : null,
+          coverImageSource: _coverImageSource == 'upload' && _pickedCoverImage == null ? 'keep' : _coverImageSource,
+          coverImagePath: _pickedCoverImage?.path,
+        );
+      } else {
+        await MatchApi.createMatch(
+          bookingId: booking!.id,
+          title: _titleController.text.trim(),
+          jumlahPemain: int.parse(_jmlPemainController.text.trim()),
+          deskripsi: _descController.text.trim(),
+          biayaMode: _biayaMode,
+          biayaPerPemain: biaya,
+          level: _level,
+          contactPhone: _contactController.text.trim(),
+          registrationType: _registrationType,
+          hostTeamName: isGroup ? _hostTeamNameController.text.trim() : null,
+          hostMemberCount: isGroup ? hostMemberCount : null,
+          coverImageSource: _coverImageSource == 'keep' ? 'default' : _coverImageSource,
+          coverImagePath: _pickedCoverImage?.path,
+        );
+      }
 
       if (!mounted) return;
       Navigator.pop(context); // loading
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Match Berhasil Dibuat!'),
+        SnackBar(
+          content: Text(_isEdit ? 'Open Match berhasil diperbarui.' : 'Match Berhasil Dibuat!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -231,6 +313,140 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  Widget _selectCard({required bool selected, required String title, required String subtitle, required IconData icon, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFF0FAF4) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? const Color(0xFF00A32A) : const Color(0xFFDCE5DF), width: selected ? 1.4 : 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(icon, size: 18, color: selected ? const Color(0xFF00A32A) : const Color(0xFF64748B)),
+              const Spacer(),
+              Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, size: 18, color: selected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8)),
+            ]),
+            const SizedBox(height: 8),
+            Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: selected ? const Color(0xFF14532D) : const Color(0xFF1E2A2B))),
+            const SizedBox(height: 2),
+            Text(subtitle, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCoverImageSection() {
+    final existingUrl = widget.match?.coverImageUrl ?? widget.match?.imageUrl;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAF9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFDCEBE2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (_isEdit)
+                ChoiceChip(
+                  label: const Text('Pertahankan foto'),
+                  selected: _coverImageSource == 'keep',
+                  onSelected: (_) => setState(() => _coverImageSource = 'keep'),
+                  selectedColor: const Color(0xFF00A32A),
+                  labelStyle: TextStyle(color: _coverImageSource == 'keep' ? Colors.white : const Color(0xFF334155), fontWeight: FontWeight.w600),
+                ),
+              ChoiceChip(
+                label: const Text('Foto default lapangan'),
+                selected: _coverImageSource == 'default',
+                onSelected: (_) => setState(() => _coverImageSource = 'default'),
+                selectedColor: const Color(0xFF00A32A),
+                labelStyle: TextStyle(color: _coverImageSource == 'default' ? Colors.white : const Color(0xFF334155), fontWeight: FontWeight.w600),
+              ),
+              ChoiceChip(
+                label: const Text('Upload foto sendiri'),
+                selected: _coverImageSource == 'upload',
+                onSelected: (_) => setState(() => _coverImageSource = 'upload'),
+                selectedColor: const Color(0xFF00A32A),
+                labelStyle: TextStyle(color: _coverImageSource == 'upload' ? Colors.white : const Color(0xFF334155), fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: _coverImageSource == 'upload' && _pickedCoverImage != null
+                  ? Image.file(File(_pickedCoverImage!.path), fit: BoxFit.cover)
+                  : (_coverImageSource == 'keep' && (existingUrl ?? '').isNotEmpty)
+                      ? AppNetworkImage(existingUrl, fit: BoxFit.cover, fallbackIcon: Icons.image_outlined)
+                      : Container(
+                          color: const Color(0xFFEAF7EE),
+                          child: const Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.image_outlined, color: Color(0xFF00A32A), size: 34),
+                                SizedBox(height: 6),
+                                Text('Menggunakan foto default lapangan/venue', style: TextStyle(color: Color(0xFF2F6B4F), fontSize: 12, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                        ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_coverImageSource == 'upload') ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickCoverImage,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(_pickedCoverImage == null ? 'Pilih Gambar' : 'Ganti Gambar'),
+                  ),
+                ),
+                if (_pickedCoverImage != null) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: () => setState(() => _pickedCoverImage = null),
+                    icon: const Icon(Icons.close, color: Colors.redAccent),
+                    tooltip: 'Hapus pilihan',
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _pickedCoverImage?.name ?? 'Belum ada file dipilih.',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text('Format: JPG/JPEG/PNG/WebP. Maks 3MB.', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          ] else if (_coverImageSource == 'default')
+            Text('Sistem akan memakai foto default dari lapangan/venue booking.', style: TextStyle(fontSize: 11, color: Colors.grey.shade600))
+          else
+            Text('Foto saat ini akan dipertahankan.', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+        ],
+      ),
+    );
   }
 
   Widget _bookingPreview(BookingModel booking) {
@@ -289,15 +505,15 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          'Buat Match Baru',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          _isEdit ? 'Edit Open Match' : 'Buat Match Baru',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         elevation: 0,
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
       ),
-      body: (_isLoadingBookings && widget.booking == null)
+      body: (_isLoadingBookings && widget.booking == null && !_isEdit)
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF00A32A)))
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -312,7 +528,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    if (widget.booking == null) ...[
+                    if (!_isEdit && widget.booking == null) ...[
                       if (_loadError != null)
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,31 +584,53 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     ],
 
                     if (booking != null) _bookingPreview(booking),
+                    if (_isEdit && booking == null)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4FAF6),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFDCEBE2)),
+                        ),
+                        child: Text(
+                          '${widget.match?.venueName ?? '-'} • ${widget.match?.fieldName ?? '-'}\n${widget.match?.tanggal ?? '-'} ${widget.match?.startTime ?? ''}-${widget.match?.endTime ?? ''}',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF4D6658), height: 1.4),
+                        ),
+                      ),
+
+                    const Text('Foto Card Open Match', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    _buildCoverImageSection(),
+                    const SizedBox(height: 16),
 
                     const Text('Jenis Pendaftaran', style: TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
-                          child: RadioListTile<String>(
-                            value: 'Individu',
-                            groupValue: _registrationType,
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Individu / Cari Pemain'),
-                            onChanged: (value) => setState(() => _registrationType = value ?? 'Individu'),
+                          child: _selectCard(
+                            selected: _registrationType == 'Individu',
+                            title: 'Individu',
+                            subtitle: 'Cari pemain',
+                            icon: Icons.person_outline,
+                            onTap: () => setState(() => _registrationType = 'Individu'),
                           ),
                         ),
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: RadioListTile<String>(
-                            value: 'Kelompok',
-                            groupValue: _registrationType,
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Kelompok / Cari Lawan'),
-                            onChanged: (value) => setState(() => _registrationType = value ?? 'Kelompok'),
+                          child: _selectCard(
+                            selected: _registrationType == 'Kelompok',
+                            title: 'Kelompok',
+                            subtitle: 'Cari lawan tim',
+                            icon: Icons.groups_outlined,
+                            onTap: () => setState(() => _registrationType = 'Kelompok'),
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
                     Text(
                       _registrationType == 'Kelompok'
                           ? '1 kelompok = 1 slot. Cocok untuk mencari lawan tim.'
@@ -470,27 +708,22 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: RadioListTile<String>(
-                            value: 'Gratis',
-                            groupValue: _biayaMode,
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Gratis'),
-                            onChanged: (value) => setState(() {
-                              _biayaMode = value ?? 'Gratis';
-                              _biayaController.clear();
-                            }),
+                          child: _selectCard(
+                            selected: _biayaMode == 'Gratis',
+                            title: 'Gratis',
+                            subtitle: 'Tanpa biaya patungan',
+                            icon: Icons.volunteer_activism_outlined,
+                            onTap: () => setState(() { _biayaMode = 'Gratis'; _biayaController.clear(); }),
                           ),
                         ),
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: RadioListTile<String>(
-                            value: 'Patungan',
-                            groupValue: _biayaMode,
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Patungan'),
-                            onChanged: (value) => setState(() {
-                              _biayaMode = value ?? 'Patungan';
-                              _syncSuggestedCost();
-                            }),
+                          child: _selectCard(
+                            selected: _biayaMode == 'Patungan',
+                            title: 'Patungan',
+                            subtitle: 'Bagi biaya per pemain',
+                            icon: Icons.payments_outlined,
+                            onTap: () => setState(() { _biayaMode = 'Patungan'; _syncSuggestedCost(); }),
                           ),
                         ),
                       ],
@@ -541,28 +774,38 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-
-                    SizedBox(
-                      width: double.infinity,
-                      height: 55,
-                      child: ElevatedButton(
-                        onPressed: _isSubmitting ? null : _submitData,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 3,
-                        ),
-                        child: Text(
-                          _isSubmitting ? 'MENYIMPAN...' : 'SIMPAN MATCH',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
             ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            boxShadow: [BoxShadow(color: Color(0x12000000), blurRadius: 10, offset: Offset(0, -2))],
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton(
+              onPressed: _isSubmitting ? null : _submitData,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF00A32A),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFB7E3C5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                elevation: 0,
+              ),
+              child: Text(
+                _isSubmitting ? 'Menyimpan...' : (_isEdit ? 'Simpan Perubahan' : 'Simpan Match'),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

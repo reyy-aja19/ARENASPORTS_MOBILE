@@ -33,6 +33,43 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
+  bool _looksLikeEmailWithoutAt(String value) {
+    final v = value.trim();
+    if (v.isEmpty || v.contains('@')) return false;
+    // Jika mengandung huruf/titik/underscore, kemungkinan user maksud input email tapi lupa '@'.
+    final hasLetter = RegExp(r'[a-zA-Z]').hasMatch(v);
+    final hasEmailLikeChar = v.contains('.') || v.contains('_');
+    final isPhoneLike = RegExp(r'^[+0-9\s-]+$').hasMatch(v);
+    return (hasLetter || hasEmailLikeChar) && !isPhoneLike;
+  }
+
+  Future<void> _showEmailAtWarning() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.alternate_email_rounded, color: Color(0xFFDC2626)),
+            SizedBox(width: 8),
+            Expanded(child: Text('Email belum lengkap', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+          ],
+        ),
+        content: const Text(
+          'Alamat email harus menggunakan simbol "@".\nContoh: nama@email.com',
+          style: TextStyle(height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK', style: TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+
   // --- LOGIN EMAIL / NOMOR HP ---
   Future<void> _handleLoginManual() async {
     final email = _emailController.text.trim();
@@ -40,6 +77,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (email.isEmpty || password.isEmpty) {
       _showSnackBar("Email/nomor HP dan password wajib diisi!", Colors.orange);
+      return;
+    }
+
+    if (_looksLikeEmailWithoutAt(email)) {
+      await _showEmailAtWarning();
       return;
     }
 

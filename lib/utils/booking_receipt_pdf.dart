@@ -172,14 +172,18 @@ class BookingReceiptPdf {
     final paidAtLabel = paidAt != null ? DateFormat('dd/MM/yyyy HH:mm').format(paidAt) : '-';
     final customer = (customerName ?? '').trim().isNotEmpty ? customerName!.trim() : '-';
 
-    final data = <MapEntry<String, String>>[
+    final section1 = <MapEntry<String, String>>[
       MapEntry('Tanggal Cetak', now),
       MapEntry('Tgl Bayar', paidAtLabel),
       MapEntry('Status', statusText),
+    ];
+    final section2 = <MapEntry<String, String>>[
       MapEntry('Pemesan', customer),
       MapEntry('Venue', booking.venueName),
       MapEntry('Lapangan', booking.courtName),
       if (booking.venueAddress.isNotEmpty) MapEntry('Alamat', booking.venueAddress),
+    ];
+    final section3 = <MapEntry<String, String>>[
       MapEntry('Tgl Booking', booking.bookingDate),
       MapEntry('Waktu', timeLabel),
       MapEntry('Durasi', '$hours jam'),
@@ -205,7 +209,9 @@ class BookingReceiptPdf {
               statusText: statusText,
               isPaid: isPaid,
               amount: amount,
-              data: data,
+              section1: section1,
+              section2: section2,
+              section3: section3,
             );
           }
           return _buildThermal(
@@ -218,7 +224,9 @@ class BookingReceiptPdf {
             statusText: statusText,
             isPaid: isPaid,
             amount: amount,
-            data: data,
+            section1: section1,
+            section2: section2,
+            section3: section3,
           );
         },
       ),
@@ -237,7 +245,9 @@ class BookingReceiptPdf {
     required String statusText,
     required bool isPaid,
     required int amount,
-    required List<MapEntry<String, String>> data,
+    required List<MapEntry<String, String>> section1,
+    required List<MapEntry<String, String>> section2,
+    required List<MapEntry<String, String>> section3,
   }) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -250,7 +260,11 @@ class BookingReceiptPdf {
         pw.Center(child: pw.Text('Booking #${booking.id}${isExtension ? ' (Perpanjangan)' : ''}', style: pw.TextStyle(font: font, fontSize: 8))),
         pw.SizedBox(height: 6),
         _dash(font),
-        for (final item in data) _line(item.key, item.value, font, fontBold),
+        for (final item in section1) _line(item.key, item.value, font, fontBold),
+        _dash(font),
+        for (final item in section2) _line(item.key, item.value, font, fontBold),
+        _dash(font),
+        for (final item in section3) _line(item.key, item.value, font, fontBold),
         _dash(font),
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -288,7 +302,9 @@ class BookingReceiptPdf {
     required String statusText,
     required bool isPaid,
     required int amount,
-    required List<MapEntry<String, String>> data,
+    required List<MapEntry<String, String>> section1,
+    required List<MapEntry<String, String>> section2,
+    required List<MapEntry<String, String>> section3,
   }) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -303,7 +319,13 @@ class BookingReceiptPdf {
         pw.Container(
           padding: const pw.EdgeInsets.all(10),
           decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400)),
-          child: pw.Column(children: [for (final item in data) _line(item.key, item.value, font, fontBold, labelWidth: 40 * PdfPageFormat.mm, fontSize: 10)]),
+          child: pw.Column(children: [
+            for (final item in section1) _line(item.key, item.value, font, fontBold, labelWidth: 40 * PdfPageFormat.mm, fontSize: 10),
+            pw.Divider(color: PdfColors.grey400, height: 10),
+            for (final item in section2) _line(item.key, item.value, font, fontBold, labelWidth: 40 * PdfPageFormat.mm, fontSize: 10),
+            pw.Divider(color: PdfColors.grey400, height: 10),
+            for (final item in section3) _line(item.key, item.value, font, fontBold, labelWidth: 40 * PdfPageFormat.mm, fontSize: 10),
+          ]),
         ),
         pw.SizedBox(height: 12),
         pw.Container(

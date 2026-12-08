@@ -1,4 +1,4 @@
-import 'field_model.dart';
+﻿import 'field_model.dart';
 
 class PaymentModel {
   final int id;
@@ -6,6 +6,7 @@ class PaymentModel {
   final int amount;
   final String status;
   final DateTime? paidAt;
+  final DateTime? expiresAt;
   final String? transactionId;
   final String? midtransOrderId;
   final bool hasSnapToken;
@@ -17,6 +18,7 @@ class PaymentModel {
     required this.amount,
     required this.status,
     this.paidAt,
+    this.expiresAt,
     this.transactionId,
     this.midtransOrderId,
     this.hasSnapToken = false,
@@ -29,9 +31,48 @@ class PaymentModel {
     'settlement',
     'capture',
     'success',
+    'paid',
   }.contains(status.toLowerCase());
 
   bool get isCash => method.toLowerCase() == 'cash';
+
+  String get statusLabel {
+    switch (status.toLowerCase()) {
+      case 'lunas':
+      case 'selesai':
+      case 'settlement':
+      case 'capture':
+      case 'success':
+      case 'paid':
+        return 'Lunas';
+      case 'menunggu':
+      case 'pending':
+      case 'unpaid':
+        return 'Menunggu Pembayaran';
+      case 'menunggu_konfirmasi':
+      case 'waiting_confirmation':
+      case 'processing':
+      case 'konfirmasi':
+        return 'Menunggu Konfirmasi';
+      case 'expired':
+      case 'kadaluarsa':
+      case 'expire':
+        return 'Kedaluwarsa';
+      case 'dibatalkan':
+      case 'batal':
+      case 'cancelled':
+      case 'deny':
+      case 'failed':
+      case 'failure':
+        return 'Dibatalkan';
+      case 'dp':
+        return 'DP Dibayar';
+      default:
+        final text = status.trim();
+        if (text.isEmpty) return '-';
+        return text[0].toUpperCase() + text.substring(1);
+    }
+  }
 
   factory PaymentModel.fromJson(Map<String, dynamic> json) {
     return PaymentModel(
@@ -40,6 +81,7 @@ class PaymentModel {
       amount: _int(json['amount']),
       status: _string(json['status']) ?? 'Menunggu',
       paidAt: _date(json['paid_at']),
+      expiresAt: _date(json['expires_at'] ?? json['expired_at'] ?? json['payment_expires_at'] ?? json['expiry_time']),
       transactionId: _string(json['transaction_id']),
       midtransOrderId: _string(json['midtrans_order_id']),
       hasSnapToken: json['has_snap_token'] == true,
@@ -100,6 +142,7 @@ class BookingModel {
   final int hours;
   final int totalPrice;
   final DateTime? createdAt;
+  final DateTime? expiresAt;
   final CourtModel? court;
   final PaymentModel? payment;
   final bool isPaid;
@@ -119,6 +162,7 @@ class BookingModel {
     required this.hours,
     required this.totalPrice,
     this.createdAt,
+    this.expiresAt,
     this.court,
     this.payment,
     this.isPaid = false,
@@ -128,23 +172,77 @@ class BookingModel {
     this.extensions = const [],
   });
 
+  String get bookingCode => '#BK${id.toString().padLeft(6, '0')}';
+
+  DateTime? get paymentExpiresAt {
+    final created = createdAt;
+    return expiresAt ?? payment?.expiresAt ?? created?.add(const Duration(minutes: 30));
+  }
+
+  bool get isWaitingPayment {
+    return bookingStatusKey == 'menunggu_pembayaran' &&
+        paymentMethod.toLowerCase() == 'midtrans' &&
+        !isPaid;
+  }
+
+  String get _rawStatus => effectiveStatus.trim().isNotEmpty
+      ? effectiveStatus.toLowerCase().trim()
+      : status.toLowerCase().trim();
+
+  /// Normalized booking status key for filters/badges.
+  String get bookingStatusKey {
+    final value = _rawStatus;
+    if (const {
+      'dibatalkan',
+      'batal',
+      'expired',
+      'cancelled',
+      'canceled',
+      'deny',
+      'denied',
+      'failed',
+      'failure',
+    }.contains(value)) {
+      return 'dibatalkan';
+    }
+    if (const {'selesai', 'completed', 'complete', 'done'}.contains(value)) {
+      return 'selesai';
+    }
+    if (const {'lunas', 'settlement', 'capture', 'success', 'paid'}.contains(value)) {
+      return 'lunas';
+    }
+    if (const {
+      'menunggu_konfirmasi',
+      'waiting_confirmation',
+      'processing',
+      'konfirmasi',
+      'menunggu konfirmasi',
+    }.contains(value)) {
+      return 'menunggu_konfirmasi';
+    }
+    if (const {'dp', 'down_payment', 'partial', 'partially_paid'}.contains(value)) {
+      return 'menunggu_pembayaran';
+    }
+    if (const {'menunggu', 'pending', 'unpaid'}.contains(value)) {
+      // If it's already paid (e.g. cash waiting confirmation in some flows),
+      // treat as waiting confirmation.
+      if (isPaid) return 'menunggu_konfirmasi';
+      return 'menunggu_pembayaran';
+    }
+    return value.isEmpty ? 'menunggu_pembayaran' : value;
+  }
+
   bool get isActive {
-    final value = effectiveStatus.toLowerCase();
-    return value == 'menunggu' || value == 'dp' || value == 'lunas';
+    return bookingStatusKey == 'menunggu_pembayaran' ||
+        bookingStatusKey == 'menunggu_konfirmasi' ||
+        bookingStatusKey == 'lunas';
   }
 
   bool get isCompleted {
-    final value = effectiveStatus.toLowerCase();
-    return value == 'selesai' ||
-        value == 'dibatalkan' ||
-        value == 'batal' ||
-        value == 'expired';
+    return bookingStatusKey == 'selesai' || bookingStatusKey == 'dibatalkan';
   }
 
-  bool get isCancelled {
-    final value = effectiveStatus.toLowerCase();
-    return value == 'dibatalkan' || value == 'batal' || value == 'expired';
-  }
+  bool get isCancelled => bookingStatusKey == 'dibatalkan';
 
   String get courtName =>
       court?.name ?? court?.displayName ?? 'Lapangan ArenaSports';
@@ -193,25 +291,56 @@ class BookingModel {
     }
   }
 
-  String get statusLabel {
-    switch (effectiveStatus.toLowerCase()) {
-      case 'menunggu':
+  String get bookingStatusLabel {
+    switch (bookingStatusKey) {
+      case 'menunggu_pembayaran':
+        if (const {'dp', 'down_payment', 'partial', 'partially_paid'}
+            .contains(_rawStatus)) {
+          return 'DP Dibayar';
+        }
         return 'Menunggu Pembayaran';
-      case 'dp':
-        return 'DP Dibayar';
+      case 'menunggu_konfirmasi':
+        return 'Menunggu Konfirmasi';
       case 'lunas':
         return 'Lunas';
       case 'selesai':
         return 'Selesai';
       case 'dibatalkan':
-      case 'batal':
+        final value = _rawStatus;
+        if (value == 'expired') return 'Kedaluwarsa';
         return 'Dibatalkan';
-      case 'expired':
-        return 'Kedaluwarsa';
       default:
-        return effectiveStatus;
+        final text = effectiveStatus.trim().isNotEmpty
+            ? effectiveStatus.trim()
+            : status.trim();
+        if (text.isEmpty) return '-';
+        return text[0].toUpperCase() + text.substring(1);
     }
   }
+
+  /// Backward-compatible alias.
+  String get statusLabel => bookingStatusLabel;
+
+  String get paymentStatusLabel {
+    if (payment != null) return payment!.statusLabel;
+    if (isPaid) return 'Lunas';
+    switch (bookingStatusKey) {
+      case 'dibatalkan':
+        return _rawStatus == 'expired' ? 'Kedaluwarsa' : 'Dibatalkan';
+      case 'menunggu_konfirmasi':
+        return 'Menunggu Konfirmasi';
+      case 'selesai':
+        return 'Lunas';
+      case 'lunas':
+        return 'Lunas';
+      default:
+        return 'Menunggu Pembayaran';
+    }
+  }
+
+  bool get canShowTicket => isPaid;
+
+  bool get canPrintReceipt => isPaid || (payment?.isPaid ?? false);
 
   bool get canCreateMatch =>
       isPaid && isActive && openMatchId == null && !isCancelled;
@@ -219,17 +348,38 @@ class BookingModel {
   bool get canReview =>
       isPaid &&
       (status.toLowerCase() == 'lunas' ||
-          effectiveStatus.toLowerCase() == 'selesai') &&
+          effectiveStatus.toLowerCase() == 'selesai' ||
+          bookingStatusKey == 'selesai' ||
+          bookingStatusKey == 'lunas') &&
       !hasReview;
 
-  bool get canExtend =>
-      isPaid && status.toLowerCase() == 'lunas' && isActive;
+  bool get canExtend {
+    if (!isPaid || status.toLowerCase() != 'lunas' || !isActive) return false;
+    // Perpanjangan hanya untuk booking yang belum mulai.
+    final start = _startDateTime();
+    if (start == null) return true; // fallback aman jika format tidak dikenali
+    return DateTime.now().isBefore(start);
+  }
+
+  DateTime? _startDateTime() {
+    try {
+      final date = bookingDate.trim();
+      final time = startTime.trim();
+      if (date.isEmpty || date == '-' || time.isEmpty || time == '-') return null;
+      final datePart = date.length >= 10 ? date.substring(0, 10) : date;
+      final t = time.length >= 5 ? time.substring(0, 5) : time;
+      return DateTime.parse('${datePart}T$t:00');
+    } catch (_) {
+      return null;
+    }
+  }
 
   factory BookingModel.fromJson(Map<String, dynamic> json) {
     return BookingModel(
       id: _int(json['id']),
       status: _string(json['status']) ?? 'Menunggu',
-      effectiveStatus: _string(json['effective_status']) ?? _string(json['status']) ?? 'Menunggu',
+      effectiveStatus:
+          _string(json['effective_status']) ?? _string(json['status']) ?? 'Menunggu',
       paymentMethod: _string(json['payment_method']) ?? 'Cash',
       bookingDate: _string(json['booking_date']) ?? '-',
       startTime: _string(json['start_time']) ?? '-',
@@ -237,6 +387,7 @@ class BookingModel {
       hours: _int(json['hours']),
       totalPrice: _int(json['total_price']),
       createdAt: _date(json['created_at']),
+      expiresAt: _date(json['expires_at'] ?? json['expired_at'] ?? json['payment_expires_at'] ?? json['expiry_time'] ?? (json['payment'] is Map ? (json['payment'] as Map)['expires_at'] : null)), 
       court: json['court'] is Map
           ? CourtModel.fromJson(Map<String, dynamic>.from(json['court'] as Map))
           : null,
@@ -284,3 +435,7 @@ DateTime? _date(dynamic value) {
   if (value == null) return null;
   return DateTime.tryParse(value.toString())?.toLocal();
 }
+
+
+
+

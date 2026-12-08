@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../constants/indonesia_regions.dart';
 import '../services/api_client.dart';
@@ -23,7 +25,8 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
   static const Color _dark = Color(0xFF1E2A2B);
   static const Color _bg = Color(0xFFF5F7FA);
 
-  static const List<String> _sportOptions = ['Badminton', 'Futsal'];
+  static const List<String> _allowedSportOptions = ['Badminton', 'Futsal'];
+  final List<String> _sportOptions = ['Badminton', 'Futsal'];
   static const List<String> _businessTypeOptions = [
     'Perseorangan', 'CV', 'PT', 'UD', 'Koperasi', 'Firma', 'Yayasan', 'Lainnya',
   ];
@@ -752,7 +755,17 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         _field(_contactPhone, 'Nomor Kontak Venue', required: true, keyboardType: TextInputType.phone),
         _field(_description, 'Deskripsi Venue', required: true, maxLines: 4),
         const SizedBox(height: 4),
-        const Text('Cabang Olahraga *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _dark)),
+        Row(
+          children: [
+            const Expanded(child: Text('Cabang Olahraga *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _dark))),
+            TextButton.icon(
+              onPressed: _addSportOption,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Tambah'),
+              style: TextButton.styleFrom(foregroundColor: _green),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: _sportOptions.map((sport) {
           final selected = _sports.contains(sport);
@@ -780,12 +793,129 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         ),
         if (_operatingHoursSelection == 'Lainnya')
           _field(_operatingHoursOther, 'Jam Operasional Lainnya', required: true, hint: 'Contoh: 07:00 - 23:00'),
-        _field(_latitude, 'Latitude (opsional)', keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true)),
-        _field(_longitude, 'Longitude (opsional)', keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true)),
+        Row(
+          children: [
+            Expanded(child: _field(_latitude, 'Latitude (opsional)', keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true))),
+            const SizedBox(width: 10),
+            Expanded(child: _field(_longitude, 'Longitude (opsional)', keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true))),
+          ],
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _openMapPicker,
+            icon: const Icon(Icons.map_outlined, size: 18),
+            label: const Text('Pilih Lokasi di Peta'),
+            style: OutlinedButton.styleFrom(foregroundColor: _green, side: const BorderSide(color: _green)),
+          ),
+        ),
+        const SizedBox(height: 8),
         _field(_facilities, 'Fasilitas (pisahkan dengan koma)', maxLines: 2),
       ]),
     ];
   }
+  Future<void> _addSportOption() async {
+    final available = _allowedSportOptions.where((s) => !_sportOptions.contains(s)).toList();
+    if (available.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Untuk saat ini cabang olahraga yang tersedia hanya Futsal dan Badminton.')),
+      );
+      return;
+    }
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Tambah Cabang Olahraga'),
+        children: available.map((sport) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, sport),
+          child: Text(sport),
+        )).toList(),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _sportOptions.add(selected);
+      _sports.add(selected);
+    });
+    _scheduleDraftSave();
+  }
+
+  Future<void> _openMapPicker() async {
+    double? lat = double.tryParse(_latitude.text.trim());
+    double? lng = double.tryParse(_longitude.text.trim());
+    LatLng selected = (lat != null && lng != null)
+        ? LatLng(lat, lng)
+        : const LatLng(-6.200000, 106.816666); // default Jakarta
+
+    final result = await showDialog<LatLng>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(builder: (ctx, setModal) {
+          return AlertDialog(
+            title: const Text('Pilih Lokasi Venue'),
+            contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            content: SizedBox(
+              width: MediaQuery.of(ctx).size.width * 0.9,
+              height: 420,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: FlutterMap(
+                        options: MapOptions(
+                          initialCenter: selected,
+                          initialZoom: 15,
+                          onTap: (_, point) => setModal(() => selected = point),
+                        ),
+                        children: [
+                          TileLayer(
+                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            userAgentPackageName: 'com.arenasports.mobile',
+                          ),
+                          MarkerLayer(markers: [
+                            Marker(
+                              point: selected,
+                              width: 42,
+                              height: 42,
+                              child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 42),
+                            ),
+                          ]),
+                          const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Lat: ${selected.latitude.toStringAsFixed(6)}, Lng: ${selected.longitude.toStringAsFixed(6)}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  const Text('Tap peta untuk memilih titik lokasi venue.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, selected),
+                style: ElevatedButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
+                child: const Text('Gunakan Lokasi'),
+              ),
+            ],
+          );
+        });
+      },
+    );
+
+    if (result == null || !mounted) return;
+    setState(() {
+      _latitude.text = result.latitude.toStringAsFixed(7);
+      _longitude.text = result.longitude.toStringAsFixed(7);
+    });
+    _scheduleDraftSave();
+  }
+
   List<Widget> _buildStepDocuments() {
     final needsAuth = _relationship == 'manager' || _relationship == 'representative';
     return [

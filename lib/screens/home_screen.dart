@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'detail_screen.dart';
 import '../models/field_model.dart';
@@ -759,13 +760,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
+                          const Padding(
+                            padding: EdgeInsets.only(right: 6),
+                            child: FaIcon(
+                              FontAwesomeIcons.locationDot,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                          ),
                           Expanded(
                             child: Text(
                               userPosition == null
                                   ? (isLoadingLocation
                                         ? 'Mendeteksi lokasi...'
                                         : 'Lokasi tidak tersedia')
-                                  : 'ðŸ“ ${userLocationName ?? 'Koordinat ${userPosition!.latitude.toStringAsFixed(4)}Â°, ${userPosition!.longitude.toStringAsFixed(4)}Â°'}',
+                                  : (userLocationName ??
+                                      'Koordinat ${userPosition!.latitude.toStringAsFixed(4)}, ${userPosition!.longitude.toStringAsFixed(4)}'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(

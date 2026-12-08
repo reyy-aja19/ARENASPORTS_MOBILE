@@ -29,13 +29,43 @@ class _ChatScreenState extends State<ChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   bool _isLoading = true;
   bool _isSending = false;
+  bool _canAccessChat = false;
+  String? _accessError;
   int? _currentUserId;
 
   @override
   void initState() {
     super.initState();
     _loadUserData();
-    _fetchChatInitial();
+    _initChatAccess();
+  }
+
+  Future<void> _initChatAccess() async {
+    try {
+      final match = await MatchApi.matchDetail(widget.matchId);
+      final canAccess = match.joined || match.isHost;
+      if (!mounted) return;
+      if (!canAccess) {
+        setState(() {
+          _canAccessChat = false;
+          _isLoading = false;
+          _accessError = 'Chat hanya tersedia untuk peserta yang sudah bergabung di Open Match ini.';
+        });
+        return;
+      }
+      setState(() {
+        _canAccessChat = true;
+        _accessError = null;
+      });
+      await _fetchChatInitial();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _canAccessChat = false;
+        _accessError = 'Gagal memverifikasi akses chat. Coba lagi.';
+      });
+    }
   }
 
   @override
@@ -68,7 +98,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _refreshChat() async {
-    if (_isLoading) return;
+    if (_isLoading || !_canAccessChat) return;
     try {
       final lastId = _messages.isEmpty
           ? 0
@@ -98,6 +128,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _handleSend() async {
+    if (!_canAccessChat) return;
     final text = _messageController.text.trim();
     if (text.isEmpty || _isSending) return;
 
@@ -114,6 +145,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _handleAttachment() async {
+    if (!_canAccessChat) return;
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 80,
@@ -181,7 +213,28 @@ class _ChatScreenState extends State<ChatScreen> {
           ? const Center(
               child: CircularProgressIndicator(color: Color(0xFF00A32A)),
             )
-          : Column(
+          : !_canAccessChat
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20)),
+                          child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 34),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text('Chat Terkunci', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
+                        const SizedBox(height: 8),
+                        Text(_accessError ?? 'Chat hanya untuk peserta yang sudah bergabung.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, height: 1.4)),
+                      ],
+                    ),
+                  ),
+                )
+              : Column(
               children: [
                 Expanded(
                   child: RefreshIndicator(

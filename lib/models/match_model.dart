@@ -125,6 +125,7 @@ class MatchModel {
   final bool isRegistered;
   final String? registrationStatus;
   final String? imageUrl;
+  final String? coverImageUrl;
   final bool joined;
   final bool isHost;
   final bool isFull;
@@ -173,6 +174,7 @@ class MatchModel {
     this.isRegistered = false,
     this.registrationStatus,
     this.imageUrl,
+    this.coverImageUrl,
     this.joined = false,
     this.isHost = false,
     this.isFull = false,
@@ -274,7 +276,8 @@ class MatchModel {
       registrationDeadline: json['registration_deadline']?.toString(),
       isRegistered: parseBool(json['is_registered'] ?? json['joined']),
       registrationStatus: json['registration_status']?.toString(),
-      imageUrl: json['image_url']?.toString(),
+      imageUrl: json['image_url']?.toString() ?? json['cover_image_url']?.toString(),
+      coverImageUrl: json['cover_image_url']?.toString() ?? json['image_url']?.toString(),
       joined: parseBool(json['joined']),
       isHost: parseBool(json['is_host']),
       isFull: parseBool(json['is_full']),

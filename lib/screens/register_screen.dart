@@ -28,9 +28,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final String password = _passwordController.text.trim();
     final String confirm = _confirmController.text.trim();
 
-    if (name.isEmpty || email.isEmpty || phone.isEmpty || password.isEmpty) {
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
       _showSnackBar(
-        "Semua kolom (termasuk nomor HP) wajib diisi!",
+        "Nama, email, dan password wajib diisi!",
         Colors.orange,
       );
       return;
@@ -193,7 +193,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           const SizedBox(height: 14),
           _styledField(
-            label: 'Nomor HP',
+            label: 'Nomor HP (opsional)',
             controller: _phoneController,
             icon: Icons.phone_android_rounded,
             keyboardType: TextInputType.phone,
