@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -9,10 +9,10 @@ import '../models/field_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
-import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/photo_gallery_screen.dart';
+import '../widgets/venue_card.dart';
 import 'detail_screen.dart';
 
 /// Daftar venue di sekitar pengguna, diurutkan berdasarkan jarak GPS.
@@ -145,7 +145,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
   }
 
   double? _distanceTo(FieldModel venue) {
-    if (venue.distanceKm != null) return venue.distanceKm;
+    if (venue.distanceKm != null) return venue.distanceKm! * 1000;
     final position = _position;
     final latitude = venue.latitude;
     final longitude = venue.longitude;
@@ -157,12 +157,11 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       return null;
     }
     return Geolocator.distanceBetween(
-          position.latitude,
-          position.longitude,
-          latitude,
-          longitude,
-        ) /
-        1000;
+      position.latitude,
+      position.longitude,
+      latitude,
+      longitude,
+    );
   }
 
 
@@ -504,158 +503,10 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
   }
 
   Widget _buildVenueCard(FieldModel venue) {
-    final distance = _distanceTo(venue);
-    final location = (venue.address ?? venue.city ?? 'Alamat belum tersedia').trim();
-    final sportLabel = venue.sports.isNotEmpty ? venue.sports.first : venue.type;
-
-    return InkWell(
+    return VenueCard(
+      field: venue,
+      distanceMeters: _distanceTo(venue),
       onTap: () => _openDetail(venue),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                AppNetworkImage(
-                  venue.imageUrl,
-                  width: double.infinity,
-                  height: 112,
-                  fit: BoxFit.cover,
-                  fallbackIcon: venue.type.toLowerCase().contains('badminton')
-                      ? Icons.sports_tennis_rounded
-                      : Icons.sports_soccer_rounded,
-                  fallbackIconColor: _green,
-                ),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: _smallBadge(
-                    sportLabel,
-                    background: Colors.white.withValues(alpha: 0.95),
-                    foreground: _dark,
-                  ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: _smallBadge(
-                    '${venue.courtCount} lapangan',
-                    background: Colors.black.withValues(alpha: 0.55),
-                    foreground: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      venue.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        height: 1.25,
-                        color: _dark,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(Icons.location_on_outlined, size: 12, color: Colors.grey.shade500),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Text(
-                            location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    Text(
-                      venue.cheapestCourtPrice > 0
-                          ? 'Mulai ${formatRupiah(venue.cheapestCourtPrice)}'
-                          : 'Harga lihat detail',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: venue.cheapestCourtPrice > 0 ? _green : Colors.grey.shade600,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text('/ jam', style: TextStyle(color: Colors.grey.shade600, fontSize: 10)),
-                        const Spacer(),
-                        if (distance != null)
-                          _smallBadge(
-                            distance < 1
-                                ? '${(distance * 1000).round()} m'
-                                : '${distance.toStringAsFixed(1)} km',
-                            background: const Color(0xFFEAF7EE),
-                            foreground: const Color(0xFF25613C),
-                            icon: Icons.near_me_outlined,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _smallBadge(
-    String text, {
-    required Color background,
-    required Color foreground,
-    IconData? icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 10, color: foreground),
-            const SizedBox(width: 3),
-          ],
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

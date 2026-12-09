@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../models/field_model.dart';
@@ -65,6 +66,29 @@ class _DetailScreenState extends State<DetailScreen> {
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  String? _mapsUrl() {
+    final googleUrl = (_field.googleMapsUrl ?? '').trim();
+    if (googleUrl.isNotEmpty) return googleUrl;
+    final lat = _field.latitude;
+    final lng = _field.longitude;
+    if (lat != null && lng != null) {
+      return 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
+    }
+    final address = (_field.address ?? '').trim();
+    if (address.isNotEmpty) {
+      return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}';
+    }
+    return null;
+  }
+
+  Future<void> _openExternal(String? url) async {
+    final raw = (url ?? '').trim();
+    if (raw.isEmpty) return;
+    final uri = Uri.tryParse(raw);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -397,32 +421,53 @@ class _DetailScreenState extends State<DetailScreen> {
                         borderRadius: BorderRadius.circular(12),
                         child: SizedBox(
                           height: 180,
-                          child: FlutterMap(
-                            options: MapOptions(
-                              initialCenter: LatLng(_field.latitude!, _field.longitude!),
-                              initialZoom: 15,
-                            ),
+                          child: Stack(
                             children: [
-                              TileLayer(
-                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                userAgentPackageName: 'com.example.penyewaan_lapangan',
-                              ),
-                              MarkerLayer(
-                                markers: [
-                                  Marker(
-                                    point: LatLng(_field.latitude!, _field.longitude!),
-                                    width: 40,
-                                    height: 40,
-                                    child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 40),
+                              FlutterMap(
+                                options: MapOptions(
+                                  initialCenter: LatLng(_field.latitude!, _field.longitude!),
+                                  initialZoom: 15,
+                                ),
+                                children: [
+                                  TileLayer(
+                                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                    userAgentPackageName: 'com.example.penyewaan_lapangan',
+                                  ),
+                                  MarkerLayer(
+                                    markers: [
+                                      Marker(
+                                        point: LatLng(_field.latitude!, _field.longitude!),
+                                        width: 40,
+                                        height: 40,
+                                        child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 40),
+                                      ),
+                                    ],
+                                  ),
+                                  const RichAttributionWidget(
+                                    attributions: [TextSourceAttribution('OpenStreetMap contributors')],
                                   ),
                                 ],
                               ),
-                              const RichAttributionWidget(
-                                attributions: [TextSourceAttribution('OpenStreetMap contributors')],
-                              ),
+                              if (_mapsUrl() != null)
+                                Positioned.fill(
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () => _openExternal(_mapsUrl()),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
+                      ),
+                    ],
+                    if (_mapsUrl() != null) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => _openExternal(_mapsUrl()),
+                        icon: const Icon(Icons.directions_outlined),
+                        label: const Text('Buka Maps'),
                       ),
                     ],
 

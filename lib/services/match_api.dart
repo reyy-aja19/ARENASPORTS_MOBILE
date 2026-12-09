@@ -95,30 +95,89 @@ class MatchApi {
     String registrationType = 'Individu',
     String? hostTeamName,
     int? hostMemberCount,
+    String coverImageSource = 'default',
+    String? coverImagePath,
   }) async {
-    final data = await ApiClient.instance.post(
-      '/open-matches',
-      body: {
-        'booking_id': bookingId,
-        'title': title,
-        'jumlah_pemain': jumlahPemain,
-        'deskripsi': deskripsi,
-        'biaya_mode': biayaMode,
-        'biaya_per_pemain': biayaPerPemain,
-        'level': level,
-        'contact_phone': contactPhone,
-        'registration_type': registrationType,
-        if (hostTeamName != null && hostTeamName.trim().isNotEmpty)
-          'host_team_name': hostTeamName.trim(),
-        if (hostMemberCount != null) 'host_member_count': hostMemberCount,
-      },
-    );
+    final fields = <String, dynamic>{
+      'booking_id': bookingId,
+      'title': title,
+      'jumlah_pemain': jumlahPemain,
+      'deskripsi': deskripsi,
+      'biaya_mode': biayaMode,
+      'biaya_per_pemain': biayaPerPemain,
+      'level': level,
+      'contact_phone': contactPhone,
+      'registration_type': registrationType,
+      'cover_image_source': coverImageSource,
+      if (hostTeamName != null && hostTeamName.trim().isNotEmpty)
+        'host_team_name': hostTeamName.trim(),
+      'host_member_count': ?hostMemberCount,
+    };
+
+    final dynamic data;
+    if (coverImageSource == 'upload' && coverImagePath != null && coverImagePath.isNotEmpty) {
+      data = await ApiClient.instance.multipart(
+        '/open-matches',
+        fields: fields,
+        files: [await ApiClient.instance.fileFromPath('cover_image', coverImagePath)],
+      );
+    } else {
+      data = await ApiClient.instance.post('/open-matches', body: fields);
+    }
+
     final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
     bumpData();
     return MatchModel.fromJson(
-      map['match'] is Map
-          ? Map<String, dynamic>.from(map['match'] as Map)
-          : const {},
+      map['match'] is Map ? Map<String, dynamic>.from(map['match'] as Map) : const {},
+    );
+  }
+
+  static Future<MatchModel> updateMatch({
+    required int matchId,
+    required String title,
+    required int jumlahPemain,
+    String deskripsi = '',
+    String biayaMode = 'Gratis',
+    int? biayaPerPemain,
+    String level = '',
+    String contactPhone = '',
+    String registrationType = 'Individu',
+    String? hostTeamName,
+    int? hostMemberCount,
+    String coverImageSource = 'keep',
+    String? coverImagePath,
+  }) async {
+    final fields = <String, dynamic>{
+      '_method': 'PUT',
+      'title': title,
+      'jumlah_pemain': jumlahPemain,
+      'deskripsi': deskripsi,
+      'biaya_mode': biayaMode,
+      'biaya_per_pemain': biayaPerPemain,
+      'level': level,
+      'contact_phone': contactPhone,
+      'registration_type': registrationType,
+      'cover_image_source': coverImageSource,
+      if (hostTeamName != null && hostTeamName.trim().isNotEmpty)
+        'host_team_name': hostTeamName.trim(),
+      'host_member_count': ?hostMemberCount,
+    };
+
+    final dynamic data;
+    if (coverImageSource == 'upload' && coverImagePath != null && coverImagePath.isNotEmpty) {
+      data = await ApiClient.instance.multipart(
+        '/open-matches/$matchId',
+        fields: fields,
+        files: [await ApiClient.instance.fileFromPath('cover_image', coverImagePath)],
+      );
+    } else {
+      data = await ApiClient.instance.post('/open-matches/$matchId', body: fields);
+    }
+
+    final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+    bumpData();
+    return MatchModel.fromJson(
+      map['match'] is Map ? Map<String, dynamic>.from(map['match'] as Map) : const {},
     );
   }
 
@@ -182,7 +241,7 @@ class MatchApi {
         body: {
           if (teamName != null && teamName.trim().isNotEmpty)
             'team_name': teamName.trim(),
-          if (memberCount != null) 'member_count': memberCount,
+          'member_count': ?memberCount,
         },
       );
       final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};

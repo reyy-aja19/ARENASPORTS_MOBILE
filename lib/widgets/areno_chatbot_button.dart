@@ -21,18 +21,18 @@ class ArenoChatbotButton extends StatelessWidget {
           );
         },
         child: Container(
-          width: 76,
-          height: 76,
+          width: 60,
+          height: 60,
           decoration: BoxDecoration(
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.30),
-                blurRadius: 14,
-                offset: const Offset(0, 8),
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: const ArenoLogo(size: 76, animate: true),
+          child: const ArenoLogo(size: 60, animate: true),
         ),
       ),
     );

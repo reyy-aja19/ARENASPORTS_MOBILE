@@ -24,6 +24,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   final PinService _pinService = PinService.instance;
 
   String _pin = '';
+  int? _pinLength;
   bool _checking = false;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
@@ -48,6 +49,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   Future<void> _prepare() async {
     final user = await SessionService.currentUser();
     final biometricEnabled = await _pinService.isBiometricEnabled();
+    final pinLength = await _pinService.pinLength();
     final canUse = biometricEnabled
         ? await _pinService.canUseBiometrics()
         : false;
@@ -56,6 +58,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       _name = (user?['name'] ?? '').toString().trim();
       _biometricEnabled = biometricEnabled;
       _biometricAvailable = canUse;
+      _pinLength = pinLength;
     });
 
     if (biometricEnabled && canUse && !_autoBiometricRequested) {
@@ -75,12 +78,14 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 
   void _onDigit(String digit) {
-    if (_checking || _isLockedOut || _pin.length >= 6) return;
+    final maxLength = _pinLength ?? 6;
+    if (_checking || _isLockedOut || _pin.length >= maxLength) return;
     setState(() {
       _pin += digit;
       _error = null;
     });
-    if (_pin.length == 6) {
+    final targetLength = _pinLength ?? 6;
+    if (_pin.length == targetLength) {
       _submitPin();
     }
   }
@@ -481,7 +486,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                         height: 50,
                         child: ElevatedButton(
                           onPressed:
-                              (_checking || lockedOut || _pin.length < 4)
+                              (_checking || lockedOut || _pin.length < (_pinLength ?? 4))
                               ? null
                               : _submitPin,
                           style: ElevatedButton.styleFrom(
@@ -551,7 +556,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 
   Widget _pinDots() {
-    final visibleLength = _pin.length < 4 ? 4 : _pin.length;
+    final visibleLength = _pinLength ?? (_pin.length < 4 ? 4 : _pin.length);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(visibleLength, (index) {

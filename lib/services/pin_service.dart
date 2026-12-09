@@ -46,6 +46,7 @@ class PinService {
   static const _pinHashKey = 'user_pin_hash_v2';
   static const _pinSaltKey = 'user_pin_salt';
   static const _pinIterationsKey = 'user_pin_iterations';
+  static const _pinLengthKey = 'user_pin_length';
   static const _legacyPinHashKey = 'user_pin_hash';
   static const _failedAttemptsKey = 'pin_failed_attempts';
   static const _lockedUntilKey = 'pin_locked_until';
@@ -74,6 +75,13 @@ class PinService {
     return legacy != null && legacy.isNotEmpty;
   }
 
+  Future<int?> pinLength() async {
+    final raw = await _storage.read(key: _pinLengthKey);
+    final value = int.tryParse(raw ?? '');
+    if (value == 4 || value == 6) return value;
+    return null;
+  }
+
   Future<void> setPin(String pin) async {
     final salt = _randomBytes(_saltLength);
     final iterations = _defaultIterations;
@@ -86,6 +94,7 @@ class PinService {
     await _storage.write(key: _pinSaltKey, value: base64Encode(salt));
     await _storage.write(key: _pinIterationsKey, value: '$iterations');
     await _storage.write(key: _pinHashKey, value: base64Encode(hash));
+    await _storage.write(key: _pinLengthKey, value: '${pin.length}');
     await _storage.delete(key: _legacyPinHashKey);
     await _resetAttempts();
   }
@@ -199,6 +208,7 @@ class PinService {
     await _storage.delete(key: _pinHashKey);
     await _storage.delete(key: _pinSaltKey);
     await _storage.delete(key: _pinIterationsKey);
+    await _storage.delete(key: _pinLengthKey);
     await _storage.delete(key: _legacyPinHashKey);
     await _resetAttempts();
   }

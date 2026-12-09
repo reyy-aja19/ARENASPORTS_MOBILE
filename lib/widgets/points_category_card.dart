@@ -51,7 +51,14 @@ class PointsCategoryCard extends StatelessWidget {
                   selected: isSelected,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => onCategoryChanged(category.$1),
+                    onTap: () {
+                      // Tap filter aktif untuk membatalkan pilihan (kembali ke Semua).
+                      if (isSelected && category.$1 != 'Semua') {
+                        onCategoryChanged('Semua');
+                      } else {
+                        onCategoryChanged(category.$1);
+                      }
+                    },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                       child: Column(

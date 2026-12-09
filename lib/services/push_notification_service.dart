@@ -28,6 +28,13 @@ class PushNotificationService {
   static String? _lastRegisteredToken;
   static int? _lastRegisteredUserId;
 
+  static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
+    'arenasports_channel',
+    'ARENASPORTS',
+    description: 'Notifikasi booking, pembayaran, event, dan informasi.',
+    importance: Importance.high,
+  );
+
   static Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
@@ -42,9 +49,19 @@ class PushNotificationService {
     await _local.initialize(settings);
 
     await _requestPermission();
+    await _ensureChannel();
 
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     FirebaseMessaging.onMessage.listen(showRemoteNotification);
+
+    // Handle tap when app opened from background/terminated by notification
+    FirebaseMessaging.onMessageOpenedApp.listen((message) {
+      debugPrint('FCM opened app: ${message.data}');
+    });
+    final initial = await FirebaseMessaging.instance.getInitialMessage();
+    if (initial != null) {
+      debugPrint('FCM initial message: ${initial.data}');
+    }
 
     FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
       _lastToken = token;
@@ -64,7 +81,14 @@ class PushNotificationService {
     const iosSettings = DarwinInitializationSettings();
     const settings = InitializationSettings(android: androidSettings, iOS: iosSettings);
     await _local.initialize(settings);
+    await _ensureChannel();
     _initialized = true;
+  }
+
+  static Future<void> _ensureChannel() async {
+    final androidImpl = _local.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await androidImpl?.createNotificationChannel(_channel);
   }
 
   static Future<void> _requestPermission() async {

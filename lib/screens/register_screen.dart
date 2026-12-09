@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../services/api_client.dart';
@@ -29,9 +28,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final String password = _passwordController.text.trim();
     final String confirm = _confirmController.text.trim();
 
-    if (name.isEmpty || email.isEmpty || phone.isEmpty || password.isEmpty) {
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
       _showSnackBar(
-        "Semua kolom (termasuk nomor HP) wajib diisi!",
+        "Nama, email, dan password wajib diisi!",
         Colors.orange,
       );
       return;
@@ -194,7 +193,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           const SizedBox(height: 14),
           _styledField(
-            label: 'Nomor HP',
+            label: 'Nomor HP (opsional)',
             controller: _phoneController,
             icon: Icons.phone_android_rounded,
             keyboardType: TextInputType.phone,
@@ -231,8 +230,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           const SizedBox(height: 14),
           _googleButton(),
-          const SizedBox(height: 10),
-          _whatsAppButton(),
           const SizedBox(height: 26),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -346,33 +343,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _whatsAppButton() {
-    return OutlinedButton(
-      onPressed: _isLoading ? null : _handleWhatsAppRegister,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(double.infinity, 52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        side: BorderSide(color: Colors.green.shade300),
-        backgroundColor: Colors.white,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const FaIcon(FontAwesomeIcons.whatsapp, color: Color(0xFF25D366), size: 24),
-          const SizedBox(width: 10),
-          const Text(
-            'Daftar Dengan WhatsApp',
-            style: TextStyle(
-              color: Colors.black87,
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   // --- DAFTAR GOOGLE ---
   Future<void> _handleGoogleRegister() async {
     setState(() => _isLoading = true);
@@ -405,94 +375,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _showSnackBar(e.message, Colors.red);
     } catch (e) {
       _showSnackBar("Gagal Daftar Google: $e", Colors.red);
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  // --- DAFTAR VIA WHATSAPP (untuk tujuan register) ---
-  Future<void> _handleWhatsAppRegister() async {
-    // 1. Minta nomor HP
-    final phoneController = TextEditingController();
-    final phone = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Daftar dengan WhatsApp'),
-        content: TextField(
-          controller: phoneController,
-          keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(
-            labelText: 'Nomor WhatsApp',
-            hintText: '081234567890',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, phoneController.text.trim()),
-            child: const Text('Kirim OTP'),
-          ),
-        ],
-      ),
-    );
-    phoneController.dispose();
-    if (phone == null || phone.isEmpty) return;
-
-    // 2. Minta OTP WhatsApp (untuk tujuan register)
-    setState(() => _isLoading = true);
-    final data = await AuthApi.requestWhatsAppOtp(
-      phone: phone,
-      purpose: 'register',
-      name: _nameController.text.trim(),
-    );
-    final otpToken = data['otp_token']?.toString();
-    if (otpToken == null || otpToken.isEmpty) {
-      _showSnackBar('Kode OTP gagal dibuat oleh server.', Colors.red);
-      if (mounted) setState(() => _isLoading = false);
-      return;
-    }
-
-    // 4. Masukkan kode OTP
-    if (!mounted) return;
-    final otpController = TextEditingController();
-    final otp = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Verifikasi OTP'),
-        content: TextField(
-          controller: otpController,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          decoration: const InputDecoration(labelText: 'Kode OTP 6 digit'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, otpController.text.trim()),
-            child: const Text('Verifikasi'),
-          ),
-        ],
-      ),
-    );
-    otpController.dispose();
-    if (otp == null || otp.isEmpty) {
-      if (mounted) setState(() => _isLoading = false);
-      return;
-    }
-
-    try {
-      await AuthApi.verifyWhatsAppOtp(otpToken: otpToken, otp: otp);
-      if (mounted) Navigator.pushReplacementNamed(context, '/success_auth');
-    } on ApiException catch (e) {
-      _showSnackBar(e.message, Colors.red);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

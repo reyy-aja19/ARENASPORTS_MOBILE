@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +7,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../constants/reward_rules.dart';
+import '../services/session_service.dart';
 import '../widgets/skeleton_loading.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -39,6 +41,8 @@ class _PaymentScreenState extends State<PaymentScreen>
   bool _isLoading = true;
   bool _isFetchingStatus = false;
   bool _paymentCompleted = false;
+  bool _waitingConfirmation = false;
+  String _waitingMessage = 'Memeriksa status pembayaran...';
   Timer? _statusPollTimer;
 
   @override
@@ -84,7 +88,9 @@ class _PaymentScreenState extends State<PaymentScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _setWaiting('Memeriksa status pembayaran...');
       _checkPaymentStatus(silent: true);
+      _startStatusPolling();
     }
   }
 
@@ -96,6 +102,7 @@ class _PaymentScreenState extends State<PaymentScreen>
 
     // Deep link kembali ke aplikasi dari bridge web.
     if (scheme == 'arenasports') {
+      _setWaiting('Memeriksa status pembayaran...');
       _checkPaymentStatus(silent: true);
       _startStatusPolling();
       return NavigationDecision.prevent;
@@ -104,21 +111,40 @@ class _PaymentScreenState extends State<PaymentScreen>
     // Skema non-web (dana://, intent://, gojek://, shopeeid://, tel:, dll)
     // harus dibuka di aplikasi eksternal/browser, bukan di WebView.
     if (scheme.isNotEmpty && scheme != 'http' && scheme != 'https' && scheme != 'about' && scheme != 'blob' && scheme != 'data') {
+      _setWaiting('Menunggu konfirmasi dari aplikasi pembayaran...');
       await _launchExternal(rawUrl);
       _startStatusPolling();
       return NavigationDecision.prevent;
     }
 
+    final looksFinish = lower.contains('/finish');
     final looksPaid =
         lower.contains('status_code=200') ||
         lower.contains('transaction_status=settlement') ||
         lower.contains('transaction_status=capture') ||
-        lower.contains('/finish');
+        looksFinish;
     if (looksPaid) {
+      if (looksFinish) {
+        _setWaiting('Memeriksa status pembayaran...');
+      }
       _checkPaymentStatus(silent: true);
+      _startStatusPolling();
+    }
+
+    // Hindari menampilkan halaman bridge "sedang diproses" Midtrans di WebView.
+    if (looksFinish) {
+      return NavigationDecision.prevent;
     }
 
     return NavigationDecision.navigate;
+  }
+
+  void _setWaiting(String message) {
+    if (!mounted || _paymentCompleted) return;
+    setState(() {
+      _waitingConfirmation = true;
+      _waitingMessage = message;
+    });
   }
 
   Future<void> _launchExternal(String rawUrl) async {
@@ -190,11 +216,40 @@ class _PaymentScreenState extends State<PaymentScreen>
         return;
       }
 
+      final statusText = status.payment?.status ?? 'Menunggu';
+      final isExpired = const {'expired', 'kadaluarsa', 'expire'}
+          .contains(statusText.toLowerCase());
+      if (isExpired) {
+        _statusPollTimer?.cancel();
+        if (mounted) {
+          setState(() {
+            _waitingConfirmation = true;
+            _waitingMessage = 'Pembayaran kedaluwarsa. Silakan buat pembayaran baru.';
+          });
+          if (!silent) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Pembayaran kedaluwarsa. Silakan buat pembayaran baru.'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        }
+        return;
+      }
+
+      if (mounted && _waitingConfirmation) {
+        setState(() {
+          _waitingMessage = 'Pembayaran belum terkonfirmasi ($statusText). '
+              'Jika sudah bayar, tunggu sebentar lalu cek lagi.';
+        });
+      }
+
       if (!silent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Pembayaran belum selesai (${status.payment?.status ?? 'Menunggu'}). '
+              'Pembayaran belum selesai ($statusText). '
               'Selesaikan pembayaran lalu tunggu sebentar.',
             ),
             behavior: SnackBarBehavior.floating,
@@ -247,6 +302,68 @@ class _PaymentScreenState extends State<PaymentScreen>
                   child: SkeletonListPage(itemCount: 4, itemHeight: 90, hasHeader: true),
                 ),
               ),
+            if (_waitingConfirmation)
+              Positioned.fill(
+                child: Container(
+                  color: const Color(0xFFF5F8F6),
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(
+                            width: 72,
+                            height: 72,
+                            child: CircularProgressIndicator(
+                              color: Color(0xFF00A32A),
+                              strokeWidth: 5,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          const Text(
+                            'Memeriksa Pembayaran',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF163B29),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _waitingMessage,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+                          ),
+                          const SizedBox(height: 24),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: _isFetchingStatus
+                                  ? null
+                                  : () => _checkPaymentStatus(silent: false),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Cek Status Pembayaran'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF00A32A),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('Kembali'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -281,6 +398,8 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
   @override
   void initState() {
     super.initState();
+    // Trigger refresh poin/reward agar saldo +5 poin (dari backend) terambil.
+    SessionService.dataRevision.value++;
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1250),
@@ -387,7 +506,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${widget.date} • ${widget.time}',
+                        '${widget.date} â€¢ ${widget.time}',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey.shade600),
                       ),
@@ -398,6 +517,28 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                           color: Color(0xFF00A32A),
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF7EE),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFBFE5CB)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.stars_rounded, color: Color(0xFF00A32A), size: 20),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                '+${RewardRules.kBookingRewardPoints} Poin ditambahkan ke akun Anda',
+                                style: const TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700, fontSize: 12.5),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

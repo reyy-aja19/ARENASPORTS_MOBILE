@@ -2,11 +2,14 @@
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/match_model.dart';
+import '../services/location_service.dart';
 import '../services/match_api.dart';
 import '../services/session_service.dart';
+import '../utils/currency_format.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/guest_access_overlay.dart';
@@ -31,6 +34,14 @@ class _MatchScreenState extends State<MatchScreen> {
   Set<int> _joinedMatchIds = {};
   Set<int> _createdMatchIds = {};
   String _selectedEventType = 'open_match';
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedSport = 'Semua';
+  String _statusFilter = 'all'; // all|open|almost|full|closed
+  String _typeFilter = 'all'; // all|santai|kompetitif / event status
+  String _dateFilter = 'all'; // all|today|week
+  String _sortBy = 'nearest'; // nearest|latest
+  Position? _userPosition;
   Timer? _clockTimer;
 
   @override
@@ -38,6 +49,7 @@ class _MatchScreenState extends State<MatchScreen> {
     super.initState();
     futureMatches = Future.value([]);
     _loadSession();
+    _loadUserLocation();
     MatchApi.dataRevision.addListener(_onMatchDataChanged);
     // Perbarui label waktu/status secara lokal tanpa memanggil API.
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -45,10 +57,21 @@ class _MatchScreenState extends State<MatchScreen> {
     });
   }
 
+  Future<void> _loadUserLocation() async {
+    try {
+      final pos = await LocationService.currentPosition();
+      if (!mounted) return;
+      setState(() => _userPosition = pos);
+    } catch (_) {
+      // Lokasi opsional; list tetap tampil tanpa urutan jarak.
+    }
+  }
+
   @override
   void dispose() {
     MatchApi.dataRevision.removeListener(_onMatchDataChanged);
     _clockTimer?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -138,13 +161,128 @@ class _MatchScreenState extends State<MatchScreen> {
     return end != null && DateTime.now().isAfter(end);
   }
 
+  Future<void> _openFilterSheet() async {
+    String tempStatus = _statusFilter;
+    String tempType = _typeFilter;
+    String tempDate = _dateFilter;
+    String tempSort = _sortBy;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setModal) {
+        Widget section(String title, List<MapEntry<String,String>> options, String current, void Function(String) onPick) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B))),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: options.map((o) {
+              final selected = current == o.key;
+              return ChoiceChip(label: Text(o.value), selected: selected, onSelected: (_) => setModal(() => onPick(o.key)),
+                selectedColor: const Color(0xFF00A32A), showCheckmark: false,
+                labelStyle: TextStyle(color: selected ? Colors.white : const Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.w600),
+                backgroundColor: Colors.white, side: BorderSide(color: selected ? const Color(0xFF00A32A) : const Color(0xFFE2E8F0)));
+            }).toList()),
+            const SizedBox(height: 14),
+          ]);
+        }
+
+        final isOpen = _selectedEventType == 'open_match';
+        return Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(999)))),
+            const SizedBox(height: 14),
+            const Text('Filter', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
+            const SizedBox(height: 14),
+            section('Urutkan', const [MapEntry('nearest','Terdekat'), MapEntry('latest','Waktu Terdekat')], tempSort, (v)=> tempSort=v),
+            section('Tanggal', const [MapEntry('all','Semua'), MapEntry('today','Hari Ini'), MapEntry('week','7 Hari')], tempDate, (v)=> tempDate=v),
+            if (isOpen) section('Status', const [MapEntry('all','Semua'), MapEntry('open','Mencari Pemain'), MapEntry('almost','Hampir Penuh'), MapEntry('full','Penuh'), MapEntry('closed','Sudah Dimulai')], tempStatus, (v)=> tempStatus=v),
+            if (isOpen) section('Tipe Pertandingan', const [MapEntry('all','Semua'), MapEntry('santai','Santai'), MapEntry('kompetitif','Kompetitif')], tempType, (v)=> tempType=v),
+            if (!isOpen) section('Status Pendaftaran', const [MapEntry('all','Semua'), MapEntry('open','Buka'), MapEntry('closed','Tutup/Selesai')], tempStatus, (v)=> tempStatus=v),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: (){ setModal((){ tempStatus='all'; tempType='all'; tempDate='all'; }); }, child: const Text('Reset'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)), onPressed: (){ setState((){ _statusFilter=tempStatus; _typeFilter=tempType; _dateFilter=tempDate; _sortBy=tempSort; }); Navigator.pop(ctx); }, child: const Text('Terapkan'))),
+            ]),
+          ]),
+        );
+      }),
+    );
+  }
+
+  double? _distanceKmFor(MatchModel match) {
+    final pos = _userPosition;
+    if (pos == null || match.venueLatitude == null || match.venueLongitude == null) return null;
+    final meters = Geolocator.distanceBetween(pos.latitude, pos.longitude, match.venueLatitude!, match.venueLongitude!);
+    return meters / 1000.0;
+  }
+
   List<MatchModel> _filteredEvents(List<MatchModel> matches) {
-    return matches.where((match) {
+    final q = _searchQuery.trim().toLowerCase();
+    final now = DateTime.now();
+    final filtered = matches.where((match) {
       if (match.eventType != _selectedEventType) return false;
-      // Open Match hilang setelah waktu booking berakhir
       if (match.eventType == 'open_match' && _eventEnded(match)) return false;
+      if (_selectedSport != 'Semua' && match.jenis.toLowerCase() != _selectedSport.toLowerCase()) return false;
+      if (q.isNotEmpty) {
+        final hay = '${match.title} ${match.venueName} ${match.fieldName} ${match.jenis} ${match.tanggal} ${match.venueAddress}'.toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+
+      // date filter
+      if (_dateFilter != 'all') {
+        final dt = _eventDateTime(match.tanggal, match.startTime.isNotEmpty ? match.startTime : '00:00');
+        if (dt == null) return false;
+        if (_dateFilter == 'today') {
+          if (!(dt.year == now.year && dt.month == now.month && dt.day == now.day)) return false;
+        } else if (_dateFilter == 'week') {
+          final end = now.add(const Duration(days: 7));
+          if (dt.isBefore(DateTime(now.year, now.month, now.day)) || dt.isAfter(end)) return false;
+        }
+      }
+
+      if (_selectedEventType == 'open_match') {
+        final full = match.jumlahBergabung >= match.jumlahPemain;
+        final started = _eventStarted(match);
+        final remaining = (match.jumlahPemain - match.jumlahBergabung).clamp(0, 999);
+        final almost = !full && !started && remaining <= 2 && match.jumlahPemain > 0;
+        if (_statusFilter == 'open' && (full || started)) return false;
+        if (_statusFilter == 'almost' && !almost) return false;
+        if (_statusFilter == 'full' && !full) return false;
+        if (_statusFilter == 'closed' && !started && !full) return false;
+        final mode = match.modeLabel.toLowerCase();
+        if (_typeFilter == 'santai' && !(mode.contains('santai') || mode.contains('fun'))) return false;
+        if (_typeFilter == 'kompetitif' && !(mode.contains('kompetitif') || mode.contains('competitive') || mode.contains('turnamen'))) return false;
+      } else {
+        // event filters
+        final status = match.statusLabel.toLowerCase();
+        if (_statusFilter == 'open' && !(status.contains('buka') || status.contains('open') || status.contains('aktif'))) return false;
+        if (_statusFilter == 'closed' && !(status.contains('tutup') || status.contains('selesai') || status.contains('closed'))) return false;
+      }
       return true;
     }).toList();
+
+    filtered.sort((a, b) {
+      if (_sortBy == 'nearest') {
+        final da = _distanceKmFor(a);
+        final db = _distanceKmFor(b);
+        if (da != null && db != null) return da.compareTo(db);
+        if (da != null) return -1;
+        if (db != null) return 1;
+      }
+      final dta = _eventDateTime(a.tanggal, a.startTime.isNotEmpty ? a.startTime : '00:00');
+      final dtb = _eventDateTime(b.tanggal, b.startTime.isNotEmpty ? b.startTime : '00:00');
+      if (dta != null && dtb != null) return dta.compareTo(dtb);
+      if (dta != null) return -1;
+      if (dtb != null) return 1;
+      return a.id.compareTo(b.id);
+    });
+    return filtered;
+  }
+
+  List<String> _sportOptions(List<MatchModel> matches) {
+    // Filter cabang olahraga dibatasi sesuai kebutuhan saat ini.
+    return const ['Semua', 'Futsal', 'Badminton'];
   }
 
   Widget _buildEventTabs() {
@@ -161,7 +299,7 @@ class _MatchScreenState extends State<MatchScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: InkWell(
-                onTap: () => setState(() => _selectedEventType = tab.$1),
+                onTap: () => setState(() { _selectedEventType = tab.$1; _selectedSport = 'Semua'; _statusFilter='all'; _typeFilter='all'; _dateFilter='all'; }),
                 borderRadius: BorderRadius.circular(14),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
@@ -513,42 +651,72 @@ class _MatchScreenState extends State<MatchScreen> {
         ],
       ),
       body: _isCheckingSession
-          ? const SkeletonListPage(itemCount: 5, itemHeight: 120)
+          ? const EventListSkeleton(itemCount: 3)
           : GuestAccessOverlay(
               isGuest: _isGuest,
               message: 'Login untuk melihat dan bergabung ke Event.',
               child: Column(
                 children: [
                   _buildEventTabs(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 52,
+                            child: TextField(
+                              controller: _searchController,
+                              onChanged: (v) => setState(() => _searchQuery = v),
+                              decoration: InputDecoration(
+                                hintText: 'Cari nama, venue, atau lokasi...',
+                                prefixIcon: const Icon(Icons.search, color: Color(0xFF00A32A)),
+                                filled: true,
+                                fillColor: Colors.white,
+                                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
+                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF00A32A), width: 1.2)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        InkWell(
+                          onTap: _openFilterSheet,
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFFE5E7EB)),
+                            ),
+                            child: const Icon(Icons.tune_rounded, color: Color(0xFF00A32A)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   Expanded(
                     child: FutureBuilder<List<MatchModel>>(
                       future: futureMatches,
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
-                          return const SkeletonListPage(
-                            itemCount: 4,
-                            itemHeight: 120,
-                            hasHeader: false,
-                          );
+                          return const EventListSkeleton(itemCount: 3);
                         }
-
                         if (snapshot.hasError) {
                           return Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.error_outline,
-                                  size: 50,
-                                  color: Colors.red,
-                                ),
+                                const Icon(Icons.error_outline, size: 50, color: Colors.red),
                                 const SizedBox(height: 10),
                                 Text("Waduh! ${snapshot.error}"),
-                                TextButton(
-                                  onPressed: () => _refreshData(force: true),
-                                  child: const Text("Coba Lagi"),
-                                ),
+                                TextButton(onPressed: () => _refreshData(force: true), child: const Text("Coba Lagi")),
                               ],
                             ),
                           );
@@ -680,7 +848,7 @@ class _MatchScreenState extends State<MatchScreen> {
     final regBadge = isCreator ? 'Penyelenggara' : (isJoined ? 'Sudah terdaftar' : (isFull ? 'Kuota penuh' : 'Terbuka'));
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -935,17 +1103,32 @@ class _MatchScreenState extends State<MatchScreen> {
                             ),
                           ),
                   ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
+    ),
+  ),
+);
+  }
+
+  Widget _overlayBadge(String text, Color bg, {Color textColor = Colors.white}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Text(text, style: TextStyle(color: textColor, fontSize: 10.5, fontWeight: FontWeight.w700)),
     );
   }
 
+  Widget _iconLine(IconData icon, String text) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: 15, color: const Color(0xFF64748B)),
+      const SizedBox(width: 6),
+      Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.3))),
+    ]);
+  }
 
   Widget _eventInfoRow(IconData icon, String text) {
     return Row(

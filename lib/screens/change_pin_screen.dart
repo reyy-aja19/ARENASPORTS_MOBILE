@@ -100,9 +100,13 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
     setState(() => _saving = true);
     try {
       await PinService.instance.setPin(newPin);
+      await AppLockService.instance.refresh();
       if (!mounted) return;
       _show(_hasPin ? 'PIN berhasil diubah.' : 'PIN berhasil dibuat.', Colors.green);
       Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      _show('Gagal menyimpan PIN: $e', Colors.red);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

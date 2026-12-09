@@ -98,6 +98,13 @@ class BookingCreation {
   final bool requiresPayment;
 }
 
+class ExtensionCreation {
+  const ExtensionCreation({required this.extension, required this.requiresPayment});
+
+  final BookingExtensionModel extension;
+  final bool requiresPayment;
+}
+
 class PaymentStatus {
   const PaymentStatus({
     required this.payment,
@@ -143,9 +150,15 @@ class RewardsData {
     required this.points,
     required this.rewards,
     required this.redemptions,
+    this.totalSpentPoints = 0,
+    this.totalRedeemed = 0,
+    this.pointBalances = const [],
   });
 
   final int points;
+  final int totalSpentPoints;
+  final int totalRedeemed;
+  final List<Map<String, dynamic>> pointBalances;
   final List<Map<String, dynamic>> rewards;
   final List<Map<String, dynamic>> redemptions;
 }
@@ -277,6 +290,7 @@ class ApiService {
     required String startTime,
     required int hours,
     required String paymentMethod,
+    int? discountVoucherId,
   }) async {
     final data = await ApiClient.instance.post(
       '/bookings',
@@ -286,6 +300,7 @@ class ApiService {
         'start_time': startTime,
         'hours': hours,
         'payment_method': paymentMethod,
+        if (discountVoucherId != null) 'discount_voucher_id': discountVoucherId,
       },
     );
     final map = _map(data);
@@ -328,15 +343,23 @@ class ApiService {
     );
   }
 
-  Future<BookingExtensionModel> requestExtension(
+  Future<ExtensionCreation> requestExtension(
     int bookingId, {
     required int hours,
+    int? playtimeVoucherId,
   }) async {
     final data = await ApiClient.instance.post(
       '/bookings/$bookingId/extension',
-      body: {'hours': hours},
+      body: {
+        'hours': hours,
+        if (playtimeVoucherId != null) 'playtime_voucher_id': playtimeVoucherId,
+      },
     );
-    return BookingExtensionModel.fromJson(_map(_map(data)['extension']));
+    final map = _map(data);
+    return ExtensionCreation(
+      extension: BookingExtensionModel.fromJson(_map(map['extension'])),
+      requiresPayment: map['requires_payment'] == true,
+    );
   }
 
   Future<TicketData> ticket(int bookingId) async {
@@ -390,6 +413,9 @@ class ApiService {
     final map = _map(data);
     return RewardsData(
       points: _int(map['points']),
+      totalSpentPoints: _int(map['total_spent_points']),
+      totalRedeemed: _int(map['total_redeemed']),
+      pointBalances: _mapList(map['point_balances']),
       rewards: _mapList(map['rewards']),
       redemptions: _mapList(map['redemptions']),
     );

@@ -1,15 +1,16 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
-import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
 import '../utils/auth_guard.dart';
+import '../constants/reward_rules.dart';
 import '../widgets/top_banner.dart';
 import 'payment_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final int lapanganId;
   final String namaLapangan;
+  final int? venueId;
   final String tanggal;
   final String jam;
   final String jamMulai;
@@ -20,6 +21,7 @@ class CheckoutScreen extends StatefulWidget {
     super.key,
     required this.lapanganId,
     required this.namaLapangan,
+    this.venueId,
     required this.tanggal,
     required this.jam,
     required this.jamMulai,
@@ -36,16 +38,87 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // 'Midtrans' = pembayaran online via Midtrans, 'Cash' = bayar di tempat.
   String paymentMethod = 'Midtrans';
+  List<Map<String, dynamic>> _discountVouchers = const [];
+  int? _selectedVoucherId;
+  bool _loadingVouchers = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDiscountVouchers();
+  }
+
+  Future<void> _loadDiscountVouchers() async {
+    try {
+      final data = await ApiService.instance.rewards();
+      if (!mounted) return;
+      final vouchers = data.redemptions.where((r) {
+        final type = (r['reward_type'] ?? r['reward']?['type'] ?? '').toString();
+        final used = r['is_used'] == true || r['used_at'] != null;
+        final expired = r['is_expired'] == true || (r['status'] ?? '').toString().toLowerCase() == 'kedaluwarsa';
+        final canUse = r['can_use'] == true;
+        final venueId = (r['venue_id'] as num?)?.toInt();
+        final isGlobal = venueId == null || venueId == 0;
+        final venueOk = isGlobal || (widget.venueId != null && venueId == widget.venueId);
+        return type == 'discount_voucher' && !used && !expired && canUse && venueOk;
+      }).toList();
+      setState(() {
+        _discountVouchers = vouchers;
+        _loadingVouchers = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingVouchers = false);
+    }
+  }
+
+  int get _originalTotal {
+    final digits = widget.harga.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
+  }
+
+  Map<String, dynamic>? get _selectedVoucher {
+    if (_selectedVoucherId == null) return null;
+    for (final v in _discountVouchers) {
+      if ((v['id'] as num?)?.toInt() == _selectedVoucherId) return v;
+    }
+    return null;
+  }
+
+  int get _discountAmount {
+    final v = _selectedVoucher;
+    if (v == null) return 0;
+    final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
+    if (percent <= 0) return 0;
+    return (_originalTotal * percent / 100).floor();
+  }
+
+  int get _finalTotal {
+    final total = _originalTotal - _discountAmount;
+    return total < 0 ? 0 : total;
+  }
+
+  String _formatRupiah(int value) {
+    final s = value.toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      final pos = s.length - i;
+      buf.write(s[i]);
+      if (pos > 1 && pos % 3 == 1) buf.write('.');
+    }
+    return 'Rp $buf';
+  }
 
   String get _jamTampil => widget.jam
       .split(',')
       .map((t) => t.trim())
       .where((t) => t.isNotEmpty)
-      .join('  •  ');
+      .join('  â€¢  ');
 
   int get _durasiJam => widget.durasiJam;
 
   Future<void> _handlePayment() async {
+    if (_isLoading) return;
     if (!await requireAuthenticatedUser(context) || !mounted) return;
     setState(() => _isLoading = true);
 
@@ -56,12 +129,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         startTime: widget.jamMulai,
         hours: widget.durasiJam,
         paymentMethod: paymentMethod,
+        discountVoucherId: _selectedVoucherId,
       );
 
       if (!mounted) return;
       final booking = creation.booking;
 
-      if (paymentMethod == 'Midtrans' && creation.requiresPayment) {
+      if (creation.requiresPayment && booking.paymentMethod.toLowerCase() == 'midtrans') {
         final snap = await ApiService.instance.checkoutBooking(booking.id);
         if (!mounted) return;
 
@@ -84,7 +158,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (paid == true) {
           PushNotificationService.showLocalNotification(
             title: 'Pembayaran Berhasil',
-            body: '${widget.namaLapangan} • ${widget.tanggal} • ${widget.jam}',
+            body: '${widget.namaLapangan} â€¢ ${widget.tanggal} â€¢ ${widget.jam}',
           );
           Navigator.pushAndRemoveUntil(
             context,
@@ -108,23 +182,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
 
-      final isCash = paymentMethod == 'Cash';
+      final isCash = booking.paymentMethod.toLowerCase() == 'cash';
+      final isVoucher = booking.paymentMethod.toLowerCase() == 'voucher';
+      final detail = ' -  - ';
       showTopBanner(
         context,
-        title: isCash ? 'Booking Berhasil' : 'Booking Dibuat',
+        title: (isCash || isVoucher) ? 'Booking Berhasil' : 'Booking Dibuat',
         message: isCash
-            ? '${widget.namaLapangan} • ${widget.tanggal} • ${widget.jam}\n'
-                  'Bayar di tempat saat datang ke venue.'
-            : '${widget.namaLapangan} • ${widget.tanggal} • ${widget.jam}',
+            ? '\nBayar di tempat saat datang ke venue.'
+            : isVoucher
+                ? '\nVoucher diskon berhasil digunakan.'
+                : detail,
         icon: Icons.check_circle_rounded,
       );
       PushNotificationService.showLocalNotification(
-        title: isCash ? 'Booking Berhasil' : 'Booking Dibuat',
-        body: '${widget.namaLapangan} • ${widget.tanggal} • ${widget.jam}',
+        title: (isCash || isVoucher) ? 'Booking Berhasil' : 'Booking Dibuat',
+        body: detail,
       );
       _goToHistory();
-    } on ApiException catch (e) {
-      if (mounted) _showSnackBar(e.message, Colors.red);
     } catch (e) {
       if (mounted) _showSnackBar('Booking gagal: $e', Colors.red);
     } finally {
@@ -232,13 +307,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                           ),
                         ),
-                        Text(
-                          widget.harga,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF00A32A),
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (_discountAmount > 0)
+                              Text(
+                                _formatRupiah(_originalTotal),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                            Text(
+                              _formatRupiah(_finalTotal),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF00A32A),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -246,6 +335,74 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ],
               ),
             ),
+
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF7EE),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFBFE5CB)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.stars_rounded, color: Color(0xFF00A32A), size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Anda akan mendapatkan +${RewardRules.kBookingRewardPoints} Poin dari transaksi booking ini setelah pembayaran berhasil.',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            _sectionTitle('Voucher Diskon', Icons.confirmation_number_outlined),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: _loadingVouchers
+                  ? const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Center(child: CircularProgressIndicator(color: Color(0xFF00A32A))),
+                    )
+                  : _discountVouchers.isEmpty
+                      ? Text('Belum ada voucher diskon yang bisa dipakai.', style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
+                      : DropdownButtonFormField<int?>(
+                          value: _selectedVoucherId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                          hint: const Text('Pilih voucher diskon'),
+                          items: [
+                            const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
+                            ..._discountVouchers.map((v) {
+                              final id = (v['id'] as num?)?.toInt();
+                              final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
+                              final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
+                              final venue = (v['venue'] ?? 'Semua venue').toString();
+                              return DropdownMenuItem<int?>(
+                                value: id,
+                                child: Text('$title ($percent%) - $venue', overflow: TextOverflow.ellipsis),
+                              );
+                            }),
+                          ],
+                          onChanged: (value) => setState(() => _selectedVoucherId = value),
+                        ),
+            ),
+            if (_discountAmount > 0) ...[
+              const SizedBox(height: 8),
+              Text('Diskon: -${_formatRupiah(_discountAmount)}', style: const TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w600)),
+            ],
 
             const SizedBox(height: 24),
 

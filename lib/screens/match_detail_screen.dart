@@ -1,15 +1,14 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
-import '../config/api_config.dart';
 import '../models/match_model.dart';
 import '../services/match_api.dart';
 import '../services/session_service.dart';
 import '../utils/currency_format.dart';
+import '../widgets/app_network_image.dart';
 import 'chat_screen.dart';
 
 class MatchDetailScreen extends StatefulWidget {
@@ -28,14 +27,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   bool _isGuest = true;
   Set<int> _joinedMatchIds = {};
   Set<int> _createdMatchIds = {};
-  WebViewController? _mapController;
 
   @override
   void initState() {
     super.initState();
     _match = widget.match;
     _loadSession();
-    _initMap();
     _refreshDetail();
   }
 
@@ -45,69 +42,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     setState(() => _isGuest = guest);
   }
 
-  String? _mapEmbedUrl() {
-    final fromApi = (_match.googleMapsEmbedUrl ?? '').trim();
-    if (fromApi.isNotEmpty) return fromApi;
-
-    final latitude = _match.venueLatitude;
-    final longitude = _match.venueLongitude;
-    if (latitude != null && longitude != null) {
-      return 'https://www.google.com/maps?q=$latitude,$longitude&z=16&output=embed';
-    }
-
-    final address = _match.venueAddress.trim();
-    if (address.isNotEmpty) {
-      return 'https://www.google.com/maps?q=${Uri.encodeComponent(address)}&output=embed';
-    }
-
-    return null;
-  }
-
-  String _escapeHtml(String value) {
-    return value
-        .replaceAll('&', '&amp;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
-  }
-
-  void _initMap() {
-    final embed = _mapEmbedUrl();
-    if (embed == null || embed.isEmpty) {
-      _mapController = null;
-      return;
-    }
-
-    // Google Maps menolak URL embed bila dimuat sebagai dokumen utama WebView
-    // ("The Google Maps Embed API must be used in an iframe"). Bungkus peta
-    // dalam iframe agar tetap bisa tampil di dalam WebView aplikasi.
-    final html = '''
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #eef4f1; }
-    iframe { display: block; width: 100%; height: 100%; border: 0; }
-  </style>
-</head>
-<body>
-  <iframe src="${_escapeHtml(embed)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-</body>
-</html>
-''';
-
-    try {
-      _mapController = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0xFFEEF4F1))
-        ..loadHtmlString(html, baseUrl: '${ApiConfig.serverBaseUrl}/');
-    } catch (_) {
-      _mapController = null;
-    }
-  }
 
   Future<void> _refreshDetail() async {
     if (!_match.isOpenMatch) return;
@@ -121,7 +55,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         _createdMatchIds = fresh.isHost ? {..._createdMatchIds, fresh.id} : _createdMatchIds;
         _loading = false;
       });
-      _initMap();
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -150,6 +83,21 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   bool _eventEnded(MatchModel event) {
     final end = _eventDateTime(event.tanggal, event.endTime.isNotEmpty ? event.endTime : event.startTime);
     return end != null && DateTime.now().isAfter(end);
+  }
+
+  String? _mapsUrl(MatchModel match) {
+    final googleUrl = (match.googleMapsUrl ?? '').trim();
+    if (googleUrl.isNotEmpty) return googleUrl;
+    final lat = match.venueLatitude;
+    final lng = match.venueLongitude;
+    if (lat != null && lng != null) {
+      return 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
+    }
+    final address = match.venueAddress.trim();
+    if (address.isNotEmpty) {
+      return 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}';
+    }
+    return null;
   }
 
   Future<void> _openExternal(String? url) async {
@@ -378,7 +326,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                       )),
               ],
             ]),
-            if ((match.venueAddress).trim().isNotEmpty || _mapController != null || (match.googleMapsUrl ?? '').isNotEmpty) ...[
+            if ((match.venueAddress).trim().isNotEmpty || (match.venueLatitude != null && match.venueLongitude != null) || (match.googleMapsUrl ?? '').isNotEmpty) ...[
               const SizedBox(height: 12),
               _sectionCard('Lokasi', Icons.map_outlined, [
                 if (match.venueAddress.trim().isNotEmpty)
@@ -386,27 +334,53 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(match.venueAddress, style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
                   ),
-                if (_mapController != null)
+                if (match.venueLatitude != null && match.venueLongitude != null)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: SizedBox(
-                      height: 260,
-                      child: WebViewWidget(
-                        controller: _mapController!,
-                        // Biarkan WebView memenangkan gesture drag/pinch dari
-                        // ListView induk agar peta bisa digeser dan di-zoom.
-                        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-                          Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
-                        },
+                      height: 220,
+                      child: Stack(
+                        children: [
+                          FlutterMap(
+                            options: MapOptions(
+                              initialCenter: LatLng(match.venueLatitude!, match.venueLongitude!),
+                              initialZoom: 15,
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.arenasports.mobile',
+                              ),
+                              MarkerLayer(markers: [
+                                Marker(
+                                  point: LatLng(match.venueLatitude!, match.venueLongitude!),
+                                  width: 40,
+                                  height: 40,
+                                  child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 40),
+                                ),
+                              ]),
+                              const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
+                            ],
+                          ),
+                          if (_mapsUrl(match) != null)
+                            Positioned.fill(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => _openExternal(_mapsUrl(match)),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   )
                 else
                   Text('Peta tidak tersedia.', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                 const SizedBox(height: 10),
-                if ((match.googleMapsUrl ?? '').isNotEmpty)
+                if (_mapsUrl(match) != null)
                   OutlinedButton.icon(
-                    onPressed: () => _openExternal(match.googleMapsUrl),
+                    onPressed: () => _openExternal(_mapsUrl(match)),
                     icon: const Icon(Icons.directions_outlined),
                     label: const Text('Buka Maps'),
                   ),
@@ -417,43 +391,65 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x12000000), blurRadius: 10, offset: Offset(0, -2))]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               if (showJoin)
-                FilledButton.icon(
-                  onPressed: _acting ? null : _handleJoin,
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)),
-                  icon: const Icon(Icons.group_add_outlined),
-                  label: Text(_acting ? 'Memproses...' : 'Gabung'),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton.icon(
+                    onPressed: _acting ? null : _handleJoin,
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    icon: const Icon(Icons.group_add_outlined),
+                    label: Text(_acting ? 'Memproses...' : 'Gabung Sekarang', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
                 ),
               if (showRegister)
-                FilledButton.icon(
-                  onPressed: _acting ? null : _handleEventRegister,
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)),
-                  icon: const Icon(Icons.app_registration_rounded),
-                  label: Text(_acting ? 'Memproses...' : 'Daftar'),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton.icon(
+                    onPressed: _acting ? null : _handleEventRegister,
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    icon: const Icon(Icons.app_registration_rounded),
+                    label: Text(_acting ? 'Memproses...' : 'Daftar Sekarang', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
                 ),
-              if (match.isOpenMatch && (joined || isHost))
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(matchId: match.id, matchTitle: match.title))),
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  label: const Text('Grup Chat'),
+              if (match.isOpenMatch && (joined || isHost)) ...[
+                if (showJoin) const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(matchId: match.id, matchTitle: match.title))),
+                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF00A32A), side: const BorderSide(color: Color(0xFF00A32A)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Masuk Grup Chat', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
                 ),
-              if (match.isTournament && (match.contactWhatsapp.isNotEmpty || match.contactPhone.isNotEmpty))
-                OutlinedButton.icon(
-                  onPressed: () {
-                    final phone = match.contactWhatsapp.isNotEmpty ? match.contactWhatsapp : match.contactPhone;
-                    final normalized = phone.replaceAll(RegExp(r'[^0-9]'), '');
-                    final wa = normalized.startsWith('0') ? '62${normalized.substring(1)}' : normalized;
-                    _openExternal('https://wa.me/$wa');
-                  },
-                  icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
-                  label: const Text('Hubungi Penyelenggara'),
+              ],
+              if (match.isTournament && (match.contactWhatsapp.isNotEmpty || match.contactPhone.isNotEmpty)) ...[
+                if (showRegister) const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final phone = match.contactWhatsapp.isNotEmpty ? match.contactWhatsapp : match.contactPhone;
+                      final normalized = phone.replaceAll(RegExp(r'[^0-9]'), '');
+                      final wa = normalized.startsWith('0') ? '62${normalized.substring(1)}' : normalized;
+                      _openExternal('https://wa.me/$wa');
+                    },
+                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E), side: const BorderSide(color: Color(0xFF128C7E)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
+                    label: const Text('Hubungi Penyelenggara', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
                 ),
+              ],
             ],
           ),
         ),
@@ -464,8 +460,9 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   Widget _heroCard(MatchModel match, bool started, bool ended, bool joined) {
     final statusColor = ended || started ? Colors.grey : (match.isFull ? Colors.orange : const Color(0xFF00A32A));
     final statusText = ended ? 'Selesai' : (started ? 'Berlangsung' : (match.isFull ? 'Penuh' : (match.statusLabel.isNotEmpty ? match.statusLabel : 'Open')));
+    final total = match.jumlahPemain <= 0 ? 1 : match.jumlahPemain;
+    final progress = (match.jumlahBergabung / total).clamp(0.0, 1.0);
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -474,24 +471,65 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _badge(match.isTournament ? 'TURNAMEN' : 'OPEN MATCH', match.isTournament ? const Color(0xFFF59E0B) : const Color(0xFF00A32A)),
-              _badge(match.modeLabel, const Color(0xFF2563EB)),
-              _badge(statusText, statusColor),
-              if (joined) _badge('Sudah Gabung', const Color(0xFF0F766E)),
-            ],
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            child: Stack(
+              children: [
+                AppNetworkImage(match.imageUrl, width: double.infinity, height: 190, fit: BoxFit.cover,
+                  errorWidget: Container(height: 190, color: const Color(0xFFEAF7EE), child: const Center(child: Icon(Icons.sports_soccer, color: Color(0xFF00A32A), size: 48)))),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(0.05), Colors.black.withOpacity(0.35)]),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 12, top: 12,
+                  child: Wrap(spacing: 8, runSpacing: 8, children: [
+                    _badge(match.isTournament ? 'TURNAMEN' : 'OPEN MATCH', match.isTournament ? const Color(0xFFF59E0B) : const Color(0xFF00A32A)),
+                    _badge(statusText, statusColor),
+                  ]),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Text(match.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
-          const SizedBox(height: 6),
-          Text('${match.venueName} • ${match.fieldName}', style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
-          if (_loading) ...[
-            const SizedBox(height: 10),
-            const LinearProgressIndicator(minHeight: 2),
-          ],
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                _badge(match.modeLabel, const Color(0xFF2563EB)),
+                if (joined) _badge('Sudah Bergabung', const Color(0xFF0F766E)),
+              ]),
+              const SizedBox(height: 10),
+              Text(match.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
+              const SizedBox(height: 6),
+              Text('${match.venueName} • ${match.fieldName}', style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(999), child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: const Color(0xFFEAF2EC), color: const Color(0xFF00A32A)))),
+                const SizedBox(width: 10),
+                Text('${match.jumlahBergabung}/${match.jumlahPemain} ${match.capacityLabel}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+              ]),
+              if (match.isTournament && match.prize.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFDE68A))),
+                  child: Row(children: [
+                    const Icon(Icons.emoji_events_rounded, color: Color(0xFFD97706)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Total Hadiah: ${match.prize}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF92400E)))),
+                  ]),
+                ),
+              ],
+              if (_loading) ...[
+                const SizedBox(height: 10),
+                const LinearProgressIndicator(minHeight: 2),
+              ],
+            ]),
+          ),
         ],
       ),
     );
