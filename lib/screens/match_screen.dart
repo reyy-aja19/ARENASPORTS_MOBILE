@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -6,13 +6,13 @@ import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/match_model.dart';
+import '../services/api_client.dart';
 import '../services/location_service.dart';
 import '../services/match_api.dart';
 import '../services/session_service.dart';
-import '../utils/currency_format.dart';
+import '../utils/auth_guard.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
-import '../widgets/guest_access_overlay.dart';
 import '../widgets/skeleton_loading.dart';
 import 'chat_screen.dart';
 import 'create_match_screen.dart';
@@ -43,17 +43,18 @@ class _MatchScreenState extends State<MatchScreen> {
   String _sortBy = 'nearest'; // nearest|latest
   Position? _userPosition;
   Timer? _clockTimer;
+  String? _feedError;
 
   @override
   void initState() {
     super.initState();
-    futureMatches = Future.value([]);
-    _loadSession();
+    futureMatches = _bootstrapFeed();
     _loadUserLocation();
     MatchApi.dataRevision.addListener(_onMatchDataChanged);
+    SessionService.authRevision.addListener(_onSessionChanged);
     // Perbarui label waktu/status secara lokal tanpa memanggil API.
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted && !_isGuest) setState(() {});
+      if (mounted) setState(() {});
     });
   }
 
@@ -70,25 +71,64 @@ class _MatchScreenState extends State<MatchScreen> {
   @override
   void dispose() {
     MatchApi.dataRevision.removeListener(_onMatchDataChanged);
+    SessionService.authRevision.removeListener(_onSessionChanged);
     _clockTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
   void _onMatchDataChanged() {
-    if (!mounted || _isGuest) return;
-    _reloadMatchData();
+    if (!mounted) return;
+    _reloadMatchData(force: true);
   }
 
-  Future<void> _loadSession() async {
-    final isGuest = !await SessionService.isLoggedIn();
-
+  void _onSessionChanged() {
     if (!mounted) return;
+    _syncSessionAndReload();
+  }
+
+  Future<List<MatchModel>> _bootstrapFeed() async {
+    final isGuest = !await SessionService.isLoggedIn();
+    if (mounted) {
+      setState(() {
+        _isGuest = isGuest;
+        _isCheckingSession = false;
+      });
+    }
+    try {
+      final matches = await _fetchMatches();
+      return matches;
+    } catch (e) {
+      if (mounted) {
+        setState(() => _feedError = _feedErrorMessage(e));
+      }
+      return const <MatchModel>[];
+    }
+  }
+
+  String _feedErrorMessage(Object error) {
+    if (error is ApiException) return error.message;
+    return 'Gagal memuat event: $error';
+  }
+
+  Future<void> _retryFeed() async {
+    if (!mounted) return;
+    setState(() {
+      _feedError = null;
+      _isCheckingSession = true;
+      futureMatches = _bootstrapFeed();
+    });
+  }
+
+  Future<void> _syncSessionAndReload() async {
+    final isGuest = !await SessionService.isLoggedIn();
+    if (!mounted) return;
+
     setState(() {
       _isGuest = isGuest;
       _isCheckingSession = false;
-      if (!isGuest) futureMatches = _fetchMatches();
     });
+    await _reloadMatchData(force: true);
   }
 
   Future<List<MatchModel>> _fetchMatches() async {
@@ -109,10 +149,12 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   Future<void> _reloadMatchData({bool force = false}) async {
-    if (_isGuest || _isRefreshing) return;
+    if (_isRefreshing) return;
     final now = DateTime.now();
     final last = _lastRefreshAt;
-    if (!force && last != null && now.difference(last) < const Duration(seconds: 5)) {
+    if (!force &&
+        last != null &&
+        now.difference(last) < const Duration(seconds: 5)) {
       return;
     }
     _isRefreshing = true;
@@ -121,17 +163,19 @@ class _MatchScreenState extends State<MatchScreen> {
       final matches = await _fetchMatches();
       if (!mounted) return;
       setState(() {
+        _feedError = null;
         futureMatches = Future.value(matches);
       });
-    } catch (_) {
-      // Keep current UI state on transient refresh errors.
+    } catch (e) {
+      if (mounted) {
+        setState(() => _feedError = _feedErrorMessage(e));
+      }
     } finally {
       _isRefreshing = false;
     }
   }
 
   void _refreshData({bool force = false}) {
-    if (_isGuest) return;
     _reloadMatchData(force: force);
   }
 
@@ -157,7 +201,10 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   bool _eventEnded(MatchModel event) {
-    final end = _eventDateTime(event.tanggal, event.endTime.isNotEmpty ? event.endTime : event.startTime);
+    final end = _eventDateTime(
+      event.tanggal,
+      event.endTime.isNotEmpty ? event.endTime : event.startTime,
+    );
     return end != null && DateTime.now().isAfter(end);
   }
 
@@ -169,51 +216,201 @@ class _MatchScreenState extends State<MatchScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setModal) {
-        Widget section(String title, List<MapEntry<String,String>> options, String current, void Function(String) onPick) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B))),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: options.map((o) {
-              final selected = current == o.key;
-              return ChoiceChip(label: Text(o.value), selected: selected, onSelected: (_) => setModal(() => onPick(o.key)),
-                selectedColor: const Color(0xFF00A32A), showCheckmark: false,
-                labelStyle: TextStyle(color: selected ? Colors.white : const Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.w600),
-                backgroundColor: Colors.white, side: BorderSide(color: selected ? const Color(0xFF00A32A) : const Color(0xFFE2E8F0)));
-            }).toList()),
-            const SizedBox(height: 14),
-          ]);
-        }
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          Widget section(
+            String title,
+            List<MapEntry<String, String>> options,
+            String current,
+            void Function(String) onPick,
+          ) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: Color(0xFF1E2A2B),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: options.map((o) {
+                    final selected = current == o.key;
+                    return ChoiceChip(
+                      label: Text(o.value),
+                      selected: selected,
+                      onSelected: (_) => setModal(() => onPick(o.key)),
+                      selectedColor: const Color(0xFF00A32A),
+                      showCheckmark: false,
+                      labelStyle: TextStyle(
+                        color: selected
+                            ? Colors.white
+                            : const Color(0xFF475569),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: selected
+                            ? const Color(0xFF00A32A)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+              ],
+            );
+          }
 
-        final isOpen = _selectedEventType == 'open_match';
-        return Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(999)))),
-            const SizedBox(height: 14),
-            const Text('Filter', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
-            const SizedBox(height: 14),
-            section('Urutkan', const [MapEntry('nearest','Terdekat'), MapEntry('latest','Waktu Terdekat')], tempSort, (v)=> tempSort=v),
-            section('Tanggal', const [MapEntry('all','Semua'), MapEntry('today','Hari Ini'), MapEntry('week','7 Hari')], tempDate, (v)=> tempDate=v),
-            if (isOpen) section('Status', const [MapEntry('all','Semua'), MapEntry('open','Mencari Pemain'), MapEntry('almost','Hampir Penuh'), MapEntry('full','Penuh'), MapEntry('closed','Sudah Dimulai')], tempStatus, (v)=> tempStatus=v),
-            if (isOpen) section('Tipe Pertandingan', const [MapEntry('all','Semua'), MapEntry('santai','Santai'), MapEntry('kompetitif','Kompetitif')], tempType, (v)=> tempType=v),
-            if (!isOpen) section('Status Pendaftaran', const [MapEntry('all','Semua'), MapEntry('open','Buka'), MapEntry('closed','Tutup/Selesai')], tempStatus, (v)=> tempStatus=v),
-            Row(children: [
-              Expanded(child: OutlinedButton(onPressed: (){ setModal((){ tempStatus='all'; tempType='all'; tempDate='all'; }); }, child: const Text('Reset'))),
-              const SizedBox(width: 10),
-              Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)), onPressed: (){ setState((){ _statusFilter=tempStatus; _typeFilter=tempType; _dateFilter=tempDate; _sortBy=tempSort; }); Navigator.pop(ctx); }, child: const Text('Terapkan'))),
-            ]),
-          ]),
-        );
-      }),
+          final isOpen = _selectedEventType == 'open_match';
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.of(ctx).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Filter',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E2A2B),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                section(
+                  'Urutkan',
+                  const [
+                    MapEntry('nearest', 'Terdekat'),
+                    MapEntry('latest', 'Waktu Terdekat'),
+                  ],
+                  tempSort,
+                  (v) => tempSort = v,
+                ),
+                section(
+                  'Tanggal',
+                  const [
+                    MapEntry('all', 'Semua'),
+                    MapEntry('today', 'Hari Ini'),
+                    MapEntry('week', '7 Hari'),
+                  ],
+                  tempDate,
+                  (v) => tempDate = v,
+                ),
+                if (isOpen)
+                  section(
+                    'Status',
+                    const [
+                      MapEntry('all', 'Semua'),
+                      MapEntry('open', 'Mencari Pemain'),
+                      MapEntry('almost', 'Hampir Penuh'),
+                      MapEntry('full', 'Penuh'),
+                      MapEntry('closed', 'Sudah Dimulai'),
+                    ],
+                    tempStatus,
+                    (v) => tempStatus = v,
+                  ),
+                if (isOpen)
+                  section(
+                    'Tipe Pertandingan',
+                    const [
+                      MapEntry('all', 'Semua'),
+                      MapEntry('santai', 'Santai'),
+                      MapEntry('kompetitif', 'Kompetitif'),
+                    ],
+                    tempType,
+                    (v) => tempType = v,
+                  ),
+                if (!isOpen)
+                  section(
+                    'Status Pendaftaran',
+                    const [
+                      MapEntry('all', 'Semua'),
+                      MapEntry('open', 'Buka'),
+                      MapEntry('closed', 'Tutup/Selesai'),
+                    ],
+                    tempStatus,
+                    (v) => tempStatus = v,
+                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setModal(() {
+                            tempStatus = 'all';
+                            tempType = 'all';
+                            tempDate = 'all';
+                          });
+                        },
+                        child: const Text('Reset'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF00A32A),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _statusFilter = tempStatus;
+                            _typeFilter = tempType;
+                            _dateFilter = tempDate;
+                            _sortBy = tempSort;
+                          });
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('Terapkan'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
   double? _distanceKmFor(MatchModel match) {
     final pos = _userPosition;
-    if (pos == null || match.venueLatitude == null || match.venueLongitude == null) return null;
-    final meters = Geolocator.distanceBetween(pos.latitude, pos.longitude, match.venueLatitude!, match.venueLongitude!);
+    if (pos == null ||
+        match.venueLatitude == null ||
+        match.venueLongitude == null)
+      return null;
+    final meters = Geolocator.distanceBetween(
+      pos.latitude,
+      pos.longitude,
+      match.venueLatitude!,
+      match.venueLongitude!,
+    );
     return meters / 1000.0;
   }
 
@@ -223,41 +420,71 @@ class _MatchScreenState extends State<MatchScreen> {
     final filtered = matches.where((match) {
       if (match.eventType != _selectedEventType) return false;
       if (match.eventType == 'open_match' && _eventEnded(match)) return false;
-      if (_selectedSport != 'Semua' && match.jenis.toLowerCase() != _selectedSport.toLowerCase()) return false;
+      if (_selectedSport != 'Semua' &&
+          match.jenis.toLowerCase() != _selectedSport.toLowerCase())
+        return false;
       if (q.isNotEmpty) {
-        final hay = '${match.title} ${match.venueName} ${match.fieldName} ${match.jenis} ${match.tanggal} ${match.venueAddress}'.toLowerCase();
+        final hay =
+            '${match.title} ${match.venueName} ${match.fieldName} ${match.jenis} ${match.tanggal} ${match.venueAddress}'
+                .toLowerCase();
         if (!hay.contains(q)) return false;
       }
 
       // date filter
       if (_dateFilter != 'all') {
-        final dt = _eventDateTime(match.tanggal, match.startTime.isNotEmpty ? match.startTime : '00:00');
+        final dt = _eventDateTime(
+          match.tanggal,
+          match.startTime.isNotEmpty ? match.startTime : '00:00',
+        );
         if (dt == null) return false;
         if (_dateFilter == 'today') {
-          if (!(dt.year == now.year && dt.month == now.month && dt.day == now.day)) return false;
+          if (!(dt.year == now.year &&
+              dt.month == now.month &&
+              dt.day == now.day))
+            return false;
         } else if (_dateFilter == 'week') {
           final end = now.add(const Duration(days: 7));
-          if (dt.isBefore(DateTime(now.year, now.month, now.day)) || dt.isAfter(end)) return false;
+          if (dt.isBefore(DateTime(now.year, now.month, now.day)) ||
+              dt.isAfter(end))
+            return false;
         }
       }
 
       if (_selectedEventType == 'open_match') {
         final full = match.jumlahBergabung >= match.jumlahPemain;
         final started = _eventStarted(match);
-        final remaining = (match.jumlahPemain - match.jumlahBergabung).clamp(0, 999);
-        final almost = !full && !started && remaining <= 2 && match.jumlahPemain > 0;
+        final remaining = (match.jumlahPemain - match.jumlahBergabung).clamp(
+          0,
+          999,
+        );
+        final almost =
+            !full && !started && remaining <= 2 && match.jumlahPemain > 0;
         if (_statusFilter == 'open' && (full || started)) return false;
         if (_statusFilter == 'almost' && !almost) return false;
         if (_statusFilter == 'full' && !full) return false;
         if (_statusFilter == 'closed' && !started && !full) return false;
         final mode = match.modeLabel.toLowerCase();
-        if (_typeFilter == 'santai' && !(mode.contains('santai') || mode.contains('fun'))) return false;
-        if (_typeFilter == 'kompetitif' && !(mode.contains('kompetitif') || mode.contains('competitive') || mode.contains('turnamen'))) return false;
+        if (_typeFilter == 'santai' &&
+            !(mode.contains('santai') || mode.contains('fun')))
+          return false;
+        if (_typeFilter == 'kompetitif' &&
+            !(mode.contains('kompetitif') ||
+                mode.contains('competitive') ||
+                mode.contains('turnamen')))
+          return false;
       } else {
         // event filters
         final status = match.statusLabel.toLowerCase();
-        if (_statusFilter == 'open' && !(status.contains('buka') || status.contains('open') || status.contains('aktif'))) return false;
-        if (_statusFilter == 'closed' && !(status.contains('tutup') || status.contains('selesai') || status.contains('closed'))) return false;
+        if (_statusFilter == 'open' &&
+            !(status.contains('buka') ||
+                status.contains('open') ||
+                status.contains('aktif')))
+          return false;
+        if (_statusFilter == 'closed' &&
+            !(status.contains('tutup') ||
+                status.contains('selesai') ||
+                status.contains('closed')))
+          return false;
       }
       return true;
     }).toList();
@@ -270,8 +497,14 @@ class _MatchScreenState extends State<MatchScreen> {
         if (da != null) return -1;
         if (db != null) return 1;
       }
-      final dta = _eventDateTime(a.tanggal, a.startTime.isNotEmpty ? a.startTime : '00:00');
-      final dtb = _eventDateTime(b.tanggal, b.startTime.isNotEmpty ? b.startTime : '00:00');
+      final dta = _eventDateTime(
+        a.tanggal,
+        a.startTime.isNotEmpty ? a.startTime : '00:00',
+      );
+      final dtb = _eventDateTime(
+        b.tanggal,
+        b.startTime.isNotEmpty ? b.startTime : '00:00',
+      );
       if (dta != null && dtb != null) return dta.compareTo(dtb);
       if (dta != null) return -1;
       if (dtb != null) return 1;
@@ -299,7 +532,13 @@ class _MatchScreenState extends State<MatchScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: InkWell(
-                onTap: () => setState(() { _selectedEventType = tab.$1; _selectedSport = 'Semua'; _statusFilter='all'; _typeFilter='all'; _dateFilter='all'; }),
+                onTap: () => setState(() {
+                  _selectedEventType = tab.$1;
+                  _selectedSport = 'Semua';
+                  _statusFilter = 'all';
+                  _typeFilter = 'all';
+                  _dateFilter = 'all';
+                }),
                 borderRadius: BorderRadius.circular(14),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
@@ -350,11 +589,35 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   Future<void> _showMatchDetail(MatchModel matchArg) async {
+    if (!await requireAuthenticatedUser(
+      context,
+      message: 'Login untuk melihat detail event dan bergabung.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => MatchDetailScreen(match: matchArg)),
     );
     if (mounted) _refreshData(force: true);
+  }
+
+  Future<void> _handleJoinOrRegister(MatchModel match) async {
+    if (!await requireAuthenticatedUser(
+      context,
+      message: match.isTournament
+          ? 'Login untuk mendaftarkan tim ke turnamen ini.'
+          : 'Login untuk bergabung ke Open Match ini.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    if (match.isTournament) {
+      await _handleEventRegister(match);
+    } else {
+      await _handleJoin(match);
+    }
   }
 
   Future<void> _handleEventRegister(MatchModel match) async {
@@ -369,48 +632,141 @@ class _MatchScreenState extends State<MatchScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setModal) {
-        return Padding(
-          padding: EdgeInsets.only(left: 20, right: 20, top: 16, bottom: MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Container(width: 42, height: 4, margin: const EdgeInsets.only(bottom: 14), decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(99)))),
-              Text('Daftar ${match.title}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              Text('Data tim disimpan, lalu kamu diarahkan ke WhatsApp penyelenggara.', style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
-              const SizedBox(height: 14),
-              TextField(controller: teamCtrl, decoration: const InputDecoration(labelText: 'Nama Tim', border: OutlineInputBorder())),
-              const SizedBox(height: 10),
-              TextField(controller: captainCtrl, decoration: const InputDecoration(labelText: 'Nama Ketua Tim', border: OutlineInputBorder())),
-              const SizedBox(height: 10),
-              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp Ketua', border: OutlineInputBorder())),
-              const SizedBox(height: 10),
-              TextField(controller: memberCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah Anggota', border: OutlineInputBorder())),
-              const SizedBox(height: 10),
-              TextField(controller: notesCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Catatan (opsional)', border: OutlineInputBorder())),
-              CheckboxListTile(contentPadding: EdgeInsets.zero, value: agree, onChanged: (v) => setModal(() => agree = v ?? false),
-                title: const Text('Saya setuju data tim dibagikan ke penyelenggara dan lanjut konfirmasi via WhatsApp.', style: TextStyle(fontSize: 12))),
-              const SizedBox(height: 8),
-              SizedBox(width: double.infinity, height: 48, child: ElevatedButton(
-                onPressed: () {
-                  if (teamCtrl.text.trim().isEmpty || captainCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama tim, ketua, dan WhatsApp wajib diisi.')));
-                    return;
-                  }
-                  if (!agree) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Setujui ketentuan pendaftaran terlebih dahulu.')));
-                    return;
-                  }
-                  Navigator.pop(ctx, true);
-                },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF168653), foregroundColor: Colors.white),
-                child: const Text('Simpan & Lanjut WhatsApp'),
-              )),
-            ]),
-          ),
-        );
-      }),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 16,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Daftar ${match.title}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Data tim disimpan, lalu kamu diarahkan ke WhatsApp penyelenggara.',
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: teamCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Tim',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: captainCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Ketua Tim',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'WhatsApp Ketua',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: memberCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Jumlah Anggota',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: notesCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Catatan (opsional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: agree,
+                    onChanged: (v) => setModal(() => agree = v ?? false),
+                    title: const Text(
+                      'Saya setuju data tim dibagikan ke penyelenggara dan lanjut konfirmasi via WhatsApp.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        if (teamCtrl.text.trim().isEmpty ||
+                            captainCtrl.text.trim().isEmpty ||
+                            phoneCtrl.text.trim().isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Nama tim, ketua, dan WhatsApp wajib diisi.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        if (!agree) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Setujui ketentuan pendaftaran terlebih dahulu.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        Navigator.pop(ctx, true);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF168653),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Simpan & Lanjut WhatsApp'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
 
     if (submitted != true || !mounted) return;
@@ -427,7 +783,12 @@ class _MatchScreenState extends State<MatchScreen> {
     if (!mounted) return;
 
     final ok = result['success'] == true;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result['message']?.toString() ?? ''), backgroundColor: ok ? Colors.green : Colors.red));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result['message']?.toString() ?? ''),
+        backgroundColor: ok ? Colors.green : Colors.red,
+      ),
+    );
     if (ok) {
       final wa = result['whatsapp_url']?.toString();
       if (wa != null && wa.isNotEmpty) {
@@ -476,7 +837,10 @@ class _MatchScreenState extends State<MatchScreen> {
               ),
               Text(
                 'Gabung ${match.title}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -510,13 +874,17 @@ class _MatchScreenState extends State<MatchScreen> {
                     final count = int.tryParse(memberCtrl.text.trim()) ?? 0;
                     if (name.isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Nama tim/kelompok wajib diisi.')),
+                        const SnackBar(
+                          content: Text('Nama tim/kelompok wajib diisi.'),
+                        ),
                       );
                       return;
                     }
                     if (count < 1) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Jumlah anggota tidak valid.')),
+                        const SnackBar(
+                          content: Text('Jumlah anggota tidak valid.'),
+                        ),
                       );
                       return;
                     }
@@ -589,7 +957,10 @@ class _MatchScreenState extends State<MatchScreen> {
                 },
                 child: const Text(
                   'Masuk Grup Chat',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -599,7 +970,8 @@ class _MatchScreenState extends State<MatchScreen> {
         ),
       );
     } else {
-      final message = result['message']?.toString() ?? 'Gagal bergabung ke match.';
+      final message =
+          result['message']?.toString() ?? 'Gagal bergabung ke match.';
       final alreadyJoined = message.toLowerCase().contains('sudah bergabung');
       if (alreadyJoined) {
         setState(() => _joinedMatchIds = {..._joinedMatchIds, match.id});
@@ -636,7 +1008,9 @@ class _MatchScreenState extends State<MatchScreen> {
                 onPressed: () async {
                   final created = await Navigator.push<bool>(
                     context,
-                    MaterialPageRoute(builder: (_) => const CreateMatchScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const CreateMatchScreen(),
+                    ),
                   );
                   if (created == true && mounted) _refreshData(force: true);
                 },
@@ -652,108 +1026,136 @@ class _MatchScreenState extends State<MatchScreen> {
       ),
       body: _isCheckingSession
           ? const EventListSkeleton(itemCount: 3)
-          : GuestAccessOverlay(
-              isGuest: _isGuest,
-              message: 'Login untuk melihat dan bergabung ke Event.',
-              child: Column(
-                children: [
-                  _buildEventTabs(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 52,
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: (v) => setState(() => _searchQuery = v),
-                              decoration: InputDecoration(
-                                hintText: 'Cari nama, venue, atau lokasi...',
-                                prefixIcon: const Icon(Icons.search, color: Color(0xFF00A32A)),
-                                filled: true,
-                                fillColor: Colors.white,
-                                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E7EB))),
-                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF00A32A), width: 1.2)),
+          : Column(
+              children: [
+                _buildEventTabs(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (v) => setState(() => _searchQuery = v),
+                            decoration: InputDecoration(
+                              hintText: 'Cari nama, venue, atau lokasi...',
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                color: Color(0xFF00A32A),
+                              ),
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFE5E7EB),
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFE5E7EB),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF00A32A),
+                                  width: 1.2,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        InkWell(
-                          onTap: _openFilterSheet,
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFE5E7EB)),
-                            ),
-                            child: const Icon(Icons.tune_rounded, color: Color(0xFF00A32A)),
+                      ),
+                      const SizedBox(width: 12),
+                      InkWell(
+                        onTap: _openFilterSheet,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                          ),
+                          child: const Icon(
+                            Icons.tune_rounded,
+                            color: Color(0xFF00A32A),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: FutureBuilder<List<MatchModel>>(
-                      future: futureMatches,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const EventListSkeleton(itemCount: 3);
-                        }
-                        if (snapshot.hasError) {
-                          return Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.error_outline, size: 50, color: Colors.red),
-                                const SizedBox(height: 10),
-                                Text("Waduh! ${snapshot.error}"),
-                                TextButton(onPressed: () => _refreshData(force: true), child: const Text("Coba Lagi")),
-                              ],
-                            ),
-                          );
-                        }
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: FutureBuilder<List<MatchModel>>(
+                    future: futureMatches,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const EventListSkeleton(itemCount: 3);
+                      }
+                      if (snapshot.hasError || _feedError != null) {
+                        final message =
+                            _feedError ??
+                            _feedErrorMessage(snapshot.error ?? '');
+                        return Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 50,
+                                color: Colors.red,
+                              ),
+                              const SizedBox(height: 10),
+                              Text("Waduh! $message"),
+                              TextButton(
+                                onPressed: _retryFeed,
+                                child: const Text("Coba Lagi"),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
 
-                        final matches = _filteredEvents(snapshot.data ?? []);
-                        if (matches.isEmpty) {
-                          return RefreshIndicator(
-                            color: const Color(0xFF00A32A),
-                            onRefresh: () async => _refreshData(force: true),
-                            child: ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-                              children: [
-                                _buildEmptyEventState(),
-                              ],
-                            ),
-                          );
-                        }
-
+                      final matches = _filteredEvents(snapshot.data ?? []);
+                      if (matches.isEmpty) {
                         return RefreshIndicator(
                           color: const Color(0xFF00A32A),
                           onRefresh: () async => _refreshData(force: true),
-                          child: ListView.builder(
+                          child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(15),
-                            itemCount: matches.length,
-                            itemBuilder: (context, index) {
-                              return _matchCard(matches[index]);
-                            },
+                            padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                            children: [_buildEmptyEventState()],
                           ),
                         );
-                      },
-                    ),
+                      }
+
+                      return RefreshIndicator(
+                        color: const Color(0xFF00A32A),
+                        onRefresh: () async => _refreshData(force: true),
+                        child: ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(15),
+                          itemCount: matches.length,
+                          itemBuilder: (context, index) {
+                            return _matchCard(matches[index]);
+                          },
+                        ),
+                      );
+                    },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
@@ -780,7 +1182,10 @@ class _MatchScreenState extends State<MatchScreen> {
           Container(
             width: 96,
             height: 96,
-            decoration: const BoxDecoration(color: Color(0xFFEAF7EE), shape: BoxShape.circle),
+            decoration: const BoxDecoration(
+              color: Color(0xFFEAF7EE),
+              shape: BoxShape.circle,
+            ),
             child: Icon(
               isOpenMatch ? Icons.groups_rounded : Icons.emoji_events_rounded,
               color: const Color(0xFF00A32A),
@@ -791,7 +1196,11 @@ class _MatchScreenState extends State<MatchScreen> {
           Text(
             isOpenMatch ? 'Belum ada Open Match' : 'Belum ada Turnamen',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B)),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1E2A2B),
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -799,7 +1208,11 @@ class _MatchScreenState extends State<MatchScreen> {
                 ? 'Buat open match dari booking yang sudah lunas atau tarik ke bawah untuk menyegarkan.'
                 : 'Turnamen dari admin akan muncul di sini. Tarik ke bawah untuk menyegarkan.',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF64748B)),
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: Color(0xFF64748B),
+            ),
           ),
           if (isOpenMatch && !_isGuest) ...[
             const SizedBox(height: 20),
@@ -809,7 +1222,9 @@ class _MatchScreenState extends State<MatchScreen> {
                 onPressed: () async {
                   final created = await Navigator.push<bool>(
                     context,
-                    MaterialPageRoute(builder: (_) => const CreateMatchScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const CreateMatchScreen(),
+                    ),
                   );
                   if (created == true && mounted) _refreshData(force: true);
                 },
@@ -820,7 +1235,9 @@ class _MatchScreenState extends State<MatchScreen> {
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   textStyle: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -833,19 +1250,35 @@ class _MatchScreenState extends State<MatchScreen> {
 
   Widget _matchCard(MatchModel match) {
     final isFull = match.jumlahBergabung >= match.jumlahPemain;
-    final isJoined = match.joined || match.isRegistered || _joinedMatchIds.contains(match.id);
+    final isJoined =
+        match.joined ||
+        match.isRegistered ||
+        _joinedMatchIds.contains(match.id);
     final isCreator = match.isHost || _createdMatchIds.contains(match.id);
     final isStarted = _eventStarted(match);
-    final dateText = match.tanggal.length >= 10 ? match.tanggal.substring(0, 10) : match.tanggal;
+    final dateText = match.tanggal.length >= 10
+        ? match.tanggal.substring(0, 10)
+        : match.tanggal;
     final timeText = '${match.startTime} - ${match.endTime}';
     final locationText = match.fieldName.isNotEmpty
         ? match.fieldName
-        : (match.venueName.isNotEmpty ? match.venueName : 'Lokasi belum ditentukan');
+        : (match.venueName.isNotEmpty
+              ? match.venueName
+              : 'Lokasi belum ditentukan');
     final priceText = match.isTournament
-        ? (match.registrationFee == 0 ? 'Gratis' : 'Rp ${match.registrationFee}')
-        : (match.isFree ? 'Gratis' : (match.biayaPerPemain == null ? 'Biaya dibagi' : 'Rp ${match.biayaPerPemain}/pemain'));
-    final quotaText = '${match.jumlahBergabung}/${match.jumlahPemain} ${match.capacityLabel}';
-    final regBadge = isCreator ? 'Penyelenggara' : (isJoined ? 'Sudah terdaftar' : (isFull ? 'Kuota penuh' : 'Terbuka'));
+        ? (match.registrationFee == 0
+              ? 'Gratis'
+              : 'Rp ${match.registrationFee}')
+        : (match.isFree
+              ? 'Gratis'
+              : (match.biayaPerPemain == null
+                    ? 'Biaya dibagi'
+                    : 'Rp ${match.biayaPerPemain}/pemain'));
+    final quotaText =
+        '${match.jumlahBergabung}/${match.jumlahPemain} ${match.capacityLabel}';
+    final regBadge = isCreator
+        ? 'Penyelenggara'
+        : (isJoined ? 'Sudah terdaftar' : (isFull ? 'Kuota penuh' : 'Terbuka'));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -886,16 +1319,28 @@ class _MatchScreenState extends State<MatchScreen> {
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [Colors.black.withValues(alpha: 0.08), Colors.black.withValues(alpha: 0.28)],
+                              colors: [
+                                Colors.black.withValues(alpha: 0.08),
+                                Colors.black.withValues(alpha: 0.28),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                      Positioned(left: 12, top: 12, child: _eventTypeBadge(match.eventType)),
+                      Positioned(
+                        left: 12,
+                        top: 12,
+                        child: _eventTypeBadge(match.eventType),
+                      ),
                       Positioned(
                         right: 12,
                         top: 12,
-                        child: _registrationBadge(regBadge, isJoined: isJoined, isCreator: isCreator, isFull: isFull),
+                        child: _registrationBadge(
+                          regBadge,
+                          isJoined: isJoined,
+                          isCreator: isCreator,
+                          isFull: isFull,
+                        ),
                       ),
                     ],
                   ),
@@ -909,10 +1354,16 @@ class _MatchScreenState extends State<MatchScreen> {
                           children: [
                             _eventTypeBadge(match.eventType),
                             const Spacer(),
-                            _registrationBadge(regBadge, isJoined: isJoined, isCreator: isCreator, isFull: isFull),
+                            _registrationBadge(
+                              regBadge,
+                              isJoined: isJoined,
+                              isCreator: isCreator,
+                              isFull: isFull,
+                            ),
                           ],
                         ),
-                      if ((match.imageUrl ?? '').isEmpty) const SizedBox(height: 10),
+                      if ((match.imageUrl ?? '').isEmpty)
+                        const SizedBox(height: 10),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -922,7 +1373,11 @@ class _MatchScreenState extends State<MatchScreen> {
                               children: [
                                 Text(
                                   match.title,
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF1E293B)),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                    color: Color(0xFF1E293B),
+                                  ),
                                 ),
                                 const SizedBox(height: 6),
                                 Wrap(
@@ -930,17 +1385,26 @@ class _MatchScreenState extends State<MatchScreen> {
                                   runSpacing: 6,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    if (match.isOpenMatch) _modeBadge(match.modeLabel),
+                                    if (match.isOpenMatch)
+                                      _modeBadge(match.modeLabel),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
-                                          match.isTournament ? Icons.verified_user_outlined : Icons.person_outline,
+                                          match.isTournament
+                                              ? Icons.verified_user_outlined
+                                              : Icons.person_outline,
                                           size: 14,
                                           color: Colors.blueGrey,
                                         ),
                                         const SizedBox(width: 4),
-                                        Text(match.organizer, style: const TextStyle(color: Colors.blueGrey, fontSize: 12)),
+                                        Text(
+                                          match.organizer,
+                                          style: const TextStyle(
+                                            color: Colors.blueGrey,
+                                            fontSize: 12,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -953,7 +1417,10 @@ class _MatchScreenState extends State<MatchScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      _eventInfoRow(Icons.calendar_month_outlined, '$dateText • $timeText'),
+                      _eventInfoRow(
+                        Icons.calendar_month_outlined,
+                        '$dateText • $timeText',
+                      ),
                       const SizedBox(height: 6),
                       _eventInfoRow(Icons.location_on_outlined, locationText),
                       const SizedBox(height: 6),
@@ -965,169 +1432,219 @@ class _MatchScreenState extends State<MatchScreen> {
                         _eventInfoRow(Icons.emoji_events_outlined, match.prize),
                       ],
                       const Divider(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: (isFull || isJoined || isCreator || isStarted)
-                          ? null
-                          : () => match.isTournament ? _handleEventRegister(match) : _handleJoin(match),
-                      icon: Icon(
-                        isCreator
-                            ? Icons.workspace_premium_rounded
-                            : (isJoined
-                                  ? Icons.check_circle_outline
-                                  : (isStarted
-                                        ? Icons.block_rounded
-                                        : Icons.group_add_outlined)),
-                        size: 18,
-                      ),
-                      label: Text(
-                        isCreator
-                            ? 'ANDA PEMBUAT MATCH'
-                            : (isJoined
-                                  ? (match.isTournament ? 'SUDAH TERDAFTAR' : 'SUDAH BERGABUNG')
-                                  : (isStarted
-                                        ? (match.isTournament ? 'TURNAMEN SUDAH DIMULAI' : 'MATCH SUDAH DIMULAI')
-                                        : (isFull
-                                              ? (match.isTournament ? 'KUOTA PENUH' : 'MATCH PENUH')
-                                              : (match.isTournament ? 'DAFTAR TURNAMEN' : 'BERGABUNG DI MATCH')))),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00A32A),
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: (isJoined || isCreator)
-                            ? const Color(0xFF9E9E9E)
-                            : Colors.grey.shade300,
-                        disabledForegroundColor: (isJoined || isCreator)
-                            ? Colors.white
-                            : Colors.grey.shade600,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed:
+                              (isFull || isJoined || isCreator || isStarted)
+                              ? null
+                              : () => _handleJoinOrRegister(match),
+                          icon: Icon(
+                            isCreator
+                                ? Icons.workspace_premium_rounded
+                                : (isJoined
+                                      ? Icons.check_circle_outline
+                                      : (isStarted
+                                            ? Icons.block_rounded
+                                            : Icons.group_add_outlined)),
+                            size: 18,
+                          ),
+                          label: Text(
+                            isCreator
+                                ? 'ANDA PEMBUAT MATCH'
+                                : (isJoined
+                                      ? (match.isTournament
+                                            ? 'SUDAH TERDAFTAR'
+                                            : 'SUDAH BERGABUNG')
+                                      : (isStarted
+                                            ? (match.isTournament
+                                                  ? 'TURNAMEN SUDAH DIMULAI'
+                                                  : 'MATCH SUDAH DIMULAI')
+                                            : (isFull
+                                                  ? (match.isTournament
+                                                        ? 'KUOTA PENUH'
+                                                        : 'MATCH PENUH')
+                                                  : (match.isTournament
+                                                        ? 'DAFTAR TURNAMEN'
+                                                        : 'BERGABUNG DI MATCH')))),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF00A32A),
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: (isJoined || isCreator)
+                                ? const Color(0xFF9E9E9E)
+                                : Colors.grey.shade300,
+                            disabledForegroundColor: (isJoined || isCreator)
+                                ? Colors.white
+                                : Colors.grey.shade600,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            elevation: 0,
+                          ),
                         ),
-                        elevation: 0,
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showMatchDetail(match),
-                      icon: const Icon(Icons.info_outline, size: 18),
-                      label: const Text('Detail & Lokasi'),
-                      style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF168653), side: const BorderSide(color: Color(0xFF168653))),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: match.isTournament
-                        ? ElevatedButton.icon(
-                            onPressed: () async {
-                              final waUrl = match.contactWhatsapp.isNotEmpty
-                                  ? 'https://wa.me/${match.contactWhatsapp}'
-                                  : '';
-                              if (waUrl.isEmpty) {
-                                showAppInfoDialog(
-                                  context,
-                                  title: 'WhatsApp Tidak Tersedia',
-                                  message:
-                                      'Nomor WhatsApp penyelenggara belum tersedia untuk turnamen ini.',
-                                  icon: Icons.info_outline_rounded,
-                                  accent: const Color(0xFFF59E0B),
-                                );
-                                return;
-                              }
-                              await _openExternal(waUrl);
-                            },
-                            icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
-                            label: const Text(
-                              'HUBUNGI PENYELENGGARA',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF25D366),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                          )
-                        : ElevatedButton.icon(
-                            onPressed: () {
-                              final canAccessChat = isJoined || isCreator || match.chatAvailable;
-                              if (!canAccessChat) {
-                                showAppInfoDialog(
-                                  context,
-                                  title: 'Belum Bergabung',
-                                  message:
-                                      'Gabung ke open match "${match.title}" dulu untuk masuk grup chat.',
-                                  icon: Icons.lock_outline_rounded,
-                                  accent: const Color(0xFFF59E0B),
-                                );
-                                return;
-                              }
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => ChatScreen(
-                                    matchId: match.id,
-                                    matchTitle: match.title,
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _showMatchDetail(match),
+                          icon: const Icon(Icons.info_outline, size: 18),
+                          label: const Text('Detail & Lokasi'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF168653),
+                            side: const BorderSide(color: Color(0xFF168653)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: match.isTournament
+                            ? ElevatedButton.icon(
+                                onPressed: () async {
+                                  final waUrl = match.contactWhatsapp.isNotEmpty
+                                      ? 'https://wa.me/${match.contactWhatsapp}'
+                                      : '';
+                                  if (waUrl.isEmpty) {
+                                    showAppInfoDialog(
+                                      context,
+                                      title: 'WhatsApp Tidak Tersedia',
+                                      message:
+                                          'Nomor WhatsApp penyelenggara belum tersedia untuk turnamen ini.',
+                                      icon: Icons.info_outline_rounded,
+                                      accent: const Color(0xFFF59E0B),
+                                    );
+                                    return;
+                                  }
+                                  await _openExternal(waUrl);
+                                },
+                                icon: const FaIcon(
+                                  FontAwesomeIcons.whatsapp,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'HUBUNGI PENYELENGGARA',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF25D366),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
-                              );
-                            },
-                            icon: Icon(
-                              (isJoined || isCreator || match.chatAvailable)
-                                  ? Icons.forum_outlined
-                                  : Icons.lock_outline,
-                              size: 18,
-                            ),
-                            label: Text(
-                              (isJoined || isCreator || match.chatAvailable)
-                                  ? 'MASUK GRUP CHAT'
-                                  : 'MASUK GRUP CHAT (BERGABUNG DULU)',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor:
+                              )
+                            : ElevatedButton.icon(
+                                onPressed: () {
+                                  final canAccessChat =
+                                      isJoined ||
+                                      isCreator ||
+                                      match.chatAvailable;
+                                  if (!canAccessChat) {
+                                    showAppInfoDialog(
+                                      context,
+                                      title: 'Belum Bergabung',
+                                      message:
+                                          'Gabung ke open match "${match.title}" dulu untuk masuk grup chat.',
+                                      icon: Icons.lock_outline_rounded,
+                                      accent: const Color(0xFFF59E0B),
+                                    );
+                                    return;
+                                  }
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ChatScreen(
+                                        matchId: match.id,
+                                        matchTitle: match.title,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: Icon(
                                   (isJoined || isCreator || match.chatAvailable)
+                                      ? Icons.forum_outlined
+                                      : Icons.lock_outline,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  (isJoined || isCreator || match.chatAvailable)
+                                      ? 'MASUK GRUP CHAT'
+                                      : 'MASUK GRUP CHAT (BERGABUNG DULU)',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      (isJoined ||
+                                          isCreator ||
+                                          match.chatAvailable)
                                       ? Colors.blue.shade700
                                       : Colors.grey.shade400,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
   }
 
-  Widget _overlayBadge(String text, Color bg, {Color textColor = Colors.white}) {
+  Widget _overlayBadge(
+    String text,
+    Color bg, {
+    Color textColor = Colors.white,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Text(text, style: TextStyle(color: textColor, fontSize: 10.5, fontWeight: FontWeight.w700)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: textColor,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 
   Widget _iconLine(IconData icon, String text) {
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, size: 15, color: const Color(0xFF64748B)),
-      const SizedBox(width: 6),
-      Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.3))),
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 15, color: const Color(0xFF64748B)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF475569),
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _eventInfoRow(IconData icon, String text) {
@@ -1139,14 +1656,23 @@ class _MatchScreenState extends State<MatchScreen> {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.35),
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF475569),
+              height: 1.35,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _registrationBadge(String label, {required bool isJoined, required bool isCreator, required bool isFull}) {
+  Widget _registrationBadge(
+    String label, {
+    required bool isJoined,
+    required bool isCreator,
+    required bool isFull,
+  }) {
     final Color bg;
     final Color fg;
     if (isCreator) {
@@ -1168,14 +1694,29 @@ class _MatchScreenState extends State<MatchScreen> {
         color: bg,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: fg.withValues(alpha: 0.18)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Text(label, style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w800)),
+      child: Text(
+        label,
+        style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w800),
+      ),
     );
   }
 
   Widget _buildStatusBadge(bool isFull, bool isStarted, MatchModel match) {
-    final statusLabel = isStarted ? 'MULAI' : (isFull ? 'PENUH' : (match.statusLabel.isNotEmpty ? match.statusLabel.toUpperCase() : 'OPEN'));
+    final statusLabel = isStarted
+        ? 'MULAI'
+        : (isFull
+              ? 'PENUH'
+              : (match.statusLabel.isNotEmpty
+                    ? match.statusLabel.toUpperCase()
+                    : 'OPEN'));
     final color = isStarted || isFull ? Colors.orange : const Color(0xFF00A32A);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,

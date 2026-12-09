@@ -104,7 +104,7 @@ class ApiClient {
     bool auth = true,
   }) async {
     final request = http.MultipartRequest(method, _uri(path, null));
-    await _applyAuth(request.headers, auth: auth);
+    final requestToken = await _applyAuth(request.headers, auth: auth);
 
     _appendFields(request.fields, fields);
     request.files.addAll(files);
@@ -113,7 +113,7 @@ class ApiClient {
       final streamed = await request.send().timeout(ApiConfig.requestTimeout);
       final response = await http.Response.fromStream(streamed);
       _logRequest(method, path, response.statusCode);
-      return _decode(response, auth: auth);
+      return _decode(response, auth: auth, requestToken: requestToken);
     } on TimeoutException {
       _logRequest(method, path, -1);
       throw const ApiException('Koneksi ke server timeout. Coba lagi.');
@@ -194,7 +194,7 @@ class ApiClient {
       request.body = jsonEncode(body);
     }
 
-    await _applyAuth(request.headers, auth: auth);
+    final requestToken = await _applyAuth(request.headers, auth: auth);
 
     try {
       final streamed = await _http
@@ -202,7 +202,7 @@ class ApiClient {
           .timeout(ApiConfig.requestTimeout);
       final response = await http.Response.fromStream(streamed);
       _logRequest(method, path, response.statusCode);
-      return _decode(response, auth: auth);
+      return _decode(response, auth: auth, requestToken: requestToken);
     } on TimeoutException {
       _logRequest(method, path, -1);
       throw const ApiException('Koneksi ke server timeout. Coba lagi.');
@@ -215,15 +215,17 @@ class ApiClient {
     }
   }
 
-  Future<void> _applyAuth(
+  Future<String?> _applyAuth(
     Map<String, String> headers, {
     required bool auth,
   }) async {
-    if (!auth) return;
+    if (!auth) return null;
     final token = await SessionService.token();
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
+      return token;
     }
+    return null;
   }
 
   void _throwIfRateLimited() {
@@ -284,7 +286,11 @@ class ApiClient {
         : uri.replace(queryParameters: {...uri.queryParameters, ...query});
   }
 
-  dynamic _decode(http.Response response, {required bool auth}) {
+  dynamic _decode(
+    http.Response response, {
+    required bool auth,
+    String? requestToken,
+  }) {
     if (response.statusCode == 429) {
       _recordRateLimit(response);
     }
@@ -296,8 +302,8 @@ class ApiClient {
       decoded = null;
     }
 
-    if (response.statusCode == 401 && auth) {
-      unawaited(SessionService.clear());
+    if (response.statusCode == 401 && auth && requestToken != null) {
+      unawaited(_clearSessionIfTokenMatches(requestToken));
     }
 
     if (decoded is Map<String, dynamic>) {
@@ -332,6 +338,15 @@ class ApiClient {
           ? _parseRetryAfter(response.headers['retry-after'])
           : null,
     );
+  }
+
+  /// Hapus sesi hanya bila token yang ditolak server masih token aktif.
+  /// Ini mencegah respons 401 lama menghapus sesi baru setelah login ulang.
+  Future<void> _clearSessionIfTokenMatches(String requestToken) async {
+    final currentToken = await SessionService.token();
+    if (currentToken == requestToken) {
+      await SessionService.clear();
+    }
   }
 
   String _tooManyRequestsMessage(http.Response response) {

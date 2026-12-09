@@ -14,7 +14,7 @@ class _SuccessAuthScreenState extends State<SuccessAuthScreen> {
     // Otomatis pindah ke home setelah 3 detik
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) {
-        Navigator.pushReplacementNamed(context, '/home');
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       }
     });
   }

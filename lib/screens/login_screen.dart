@@ -88,6 +88,18 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// Kembali ke layar pemanggil agar state guest langsung diperbarui, atau
+  /// buka home baru bila login dibuka sebagai satu-satunya route.
+  void _finishAuth() {
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop(true);
+    } else {
+      navigator.pushNamedAndRemoveUntil('/home', (route) => false);
+    }
+  }
+
   // --- LOGIN EMAIL / NOMOR HP ---
   Future<void> _handleLoginManual() async {
     final email = _emailController.text.trim();
@@ -133,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
         password: password,
       );
       if (mounted) {
-        Navigator.pushReplacementNamed(context, '/home');
+        _finishAuth();
       }
     } on ApiException catch (e) {
       _showSnackBar(e.message, Colors.red);
@@ -178,7 +190,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await AuthApi.loginWithGoogle(idToken);
 
       if (mounted) {
-        Navigator.pushReplacementNamed(context, '/home');
+        _finishAuth();
       }
     } on ApiException catch (e) {
       _showSnackBar(e.message, Colors.red);
@@ -339,7 +351,7 @@ class _LoginScreenState extends State<LoginScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _styledField(
-          label: 'Email @gmail.com / No. HP',
+          label: 'Email / No. HP',
           controller: _emailController,
           icon: Icons.alternate_email_rounded,
           keyboardType: TextInputType.emailAddress,

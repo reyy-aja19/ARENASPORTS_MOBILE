@@ -151,9 +151,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         longitude: _longitude,
       );
 
-      final reply = (data['reply'] ?? data['answer'] ?? data['message'] ?? data['response'])
-          ?.toString()
-          .trim();
+      final reply =
+          (data['reply'] ??
+                  data['answer'] ??
+                  data['message'] ??
+                  data['response'])
+              ?.toString()
+              .trim();
       final courtsRaw = data['courts'] ?? data['venues'] ?? data['data'];
       final courts = (courtsRaw is List ? courtsRaw : const [])
           .whereType<Map>()
@@ -228,15 +232,18 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             const ArenoLogo(size: 36, animate: true),
             const SizedBox(width: 10),
-            const Text(
-              'Areno - Asisten Virtual',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+            const Expanded(
+              child: Text(
+                'Areno - Asisten Virtual',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],

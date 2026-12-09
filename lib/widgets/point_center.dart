@@ -33,6 +33,7 @@ class _PointCenterState extends State<PointCenter> {
   bool _isProcessingRedeem = false;
   int? _processingRewardId;
   bool _isInitializing = false;
+  bool _reloadRequested = false;
   int _tabIndex = 0;
   String _rewardFilter = 'all'; // all | item | voucher
   String _voucherFilter = 'active'; // active | used | expired
@@ -40,16 +41,34 @@ class _PointCenterState extends State<PointCenter> {
   @override
   void initState() {
     super.initState();
+    SessionService.authRevision.addListener(_onAuthChanged);
     _initializeScreen();
   }
 
+  @override
+  void dispose() {
+    SessionService.authRevision.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (mounted) _initializeScreen();
+  }
+
   Future<void> _initializeScreen() async {
-    if (_isInitializing) return;
+    if (_isInitializing) {
+      _reloadRequested = true;
+      return;
+    }
     _isInitializing = true;
     try {
       await _loadRewards();
     } finally {
       _isInitializing = false;
+      if (_reloadRequested && mounted) {
+        _reloadRequested = false;
+        await _initializeScreen();
+      }
     }
   }
 

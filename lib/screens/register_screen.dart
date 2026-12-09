@@ -190,7 +190,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           const SizedBox(height: 14),
           _styledField(
-            label: 'Email (@gmail.com)',
+            label: 'Email',
             controller: _emailController,
             icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
@@ -374,7 +374,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         throw const ApiException('Token Google tidak tersedia.');
       }
       await AuthApi.loginWithGoogle(idToken);
-      if (mounted) Navigator.pushReplacementNamed(context, '/home');
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      }
     } on ApiException catch (e) {
       _showSnackBar(e.message, Colors.red);
     } catch (e) {
