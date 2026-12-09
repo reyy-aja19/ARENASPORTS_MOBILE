@@ -13,6 +13,7 @@ import '../services/session_service.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/points_category_card.dart';
+import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
 import 'nearby_venues_screen.dart';
 import 'notification_screen.dart';
@@ -459,12 +460,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 8),
               if (isLoadingVenues)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-                  ),
-                )
+                const HomeVenuesSkeleton()
               else if (venuesError != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(

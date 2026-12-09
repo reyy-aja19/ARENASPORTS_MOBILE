@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
 import '../utils/booking_receipt_pdf.dart';
+import '../widgets/skeleton_loading.dart';
 
 /// Tiket digital booking: menampilkan kode booking yang dipindai admin venue.
 class TicketScreen extends StatefulWidget {
@@ -46,9 +47,7 @@ class _TicketScreenState extends State<TicketScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-            );
+            return const DetailPageSkeleton();
           }
           if (snapshot.hasError) {
             final error = snapshot.error;

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../widgets/photo_gallery_screen.dart';
+import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -214,9 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return Scaffold(
         backgroundColor: const Color(0xFFF5F7F8),
         appBar: AppBar(title: const Text('Edit Profil')),
-        body: const Center(
-          child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-        ),
+        body: const ProfileSkeleton(),
       );
     }
 

@@ -11,6 +11,7 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/skeleton_loading.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'detail_screen.dart';
 
@@ -197,9 +198,11 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
               _buildSectionHeader(),
               const SizedBox(height: 12),
               if (_loadingVenues)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(child: CircularProgressIndicator(color: _green)),
+                const SkeletonListPage(
+                  itemCount: 4,
+                  itemHeight: 110,
+                  hasHeader: false,
+                  padding: EdgeInsets.symmetric(vertical: 8),
                 )
               else if (_venuesError != null)
                 _buildVenuesError()

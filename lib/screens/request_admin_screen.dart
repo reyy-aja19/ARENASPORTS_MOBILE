@@ -8,6 +8,7 @@ import '../constants/indonesia_regions.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
+import '../widgets/skeleton_loading.dart';
 import '../services/venue_application_draft_service.dart';
 
 class RequestAdminScreen extends StatefulWidget {
@@ -517,7 +518,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
   }
 
   Widget _buildBody() {
-    if (_isLoading) return const Center(child: CircularProgressIndicator(color: _green));
+    if (_isLoading) return const SkeletonListPage(itemCount: 4, itemHeight: 100);
     if (_error != null && _application == null) {
       return Center(
         child: Padding(

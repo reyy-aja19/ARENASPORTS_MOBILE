@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../widgets/skeleton_loading.dart';
 import '../utils/auth_guard.dart';
 import 'checkout_screen.dart';
 
@@ -228,8 +229,29 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           ),
           Expanded(
             child: _isLoadingSlots
-                ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF00A32A)),
+                ? const AppSkeleton(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              SkeletonBox(width: 96, height: 44, borderRadius: 12),
+                              SkeletonBox(width: 96, height: 44, borderRadius: 12),
+                              SkeletonBox(width: 96, height: 44, borderRadius: 12),
+                              SkeletonBox(width: 96, height: 44, borderRadius: 12),
+                              SkeletonBox(width: 96, height: 44, borderRadius: 12),
+                              SkeletonBox(width: 96, height: 44, borderRadius: 12),
+                            ],
+                          ),
+                          SizedBox(height: 24),
+                          SkeletonBox(width: double.infinity, height: 56, borderRadius: 14),
+                        ],
+                      ),
+                    ),
                   )
                 : _error != null
                 ? Center(

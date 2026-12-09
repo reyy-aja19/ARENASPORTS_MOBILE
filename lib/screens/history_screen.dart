@@ -12,6 +12,7 @@ import '../utils/booking_receipt_pdf.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/guest_access_overlay.dart';
+import '../widgets/skeleton_loading.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'payment_screen.dart';
 import 'ticket_screen.dart';
@@ -163,15 +164,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         title: const Text("Booking Saya"),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
-        actions: [
-          IconButton(
-            onPressed: _isGuest ? null : () => _refreshData(force: true),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
       ),
       body: _isCheckingSession
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonListPage(itemCount: 5, itemHeight: 110)
           : GuestAccessOverlay(
               isGuest: _isGuest,
               message: 'Login untuk melihat booking kamu.',
@@ -179,7 +176,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 future: _historyFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const SkeletonListPage(itemCount: 5, itemHeight: 110);
                   }
                   if (snapshot.hasError) {
                     final error = snapshot.error;
@@ -210,53 +207,70 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   return Column(
                     children: [
                       SizedBox(
-                        height: 52,
+                        height: 58,
                         child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                           scrollDirection: Axis.horizontal,
                           itemBuilder: (_, i) {
                             final f = filters[i];
                             final selected = _statusFilter == f.$1;
-                            return ChoiceChip(
-                              label: Text(f.$2),
-                              selected: selected,
-                              onSelected: (_) =>
-                                  setState(() => _statusFilter = f.$1),
-                              selectedColor: const Color(0xFF00A32A),
-                              labelStyle: TextStyle(
-                                color: selected ? Colors.white : Colors.black87,
-                                fontWeight: FontWeight.w600,
+                            return AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: selected
+                                    ? [
+                                        BoxShadow(
+                                          color: const Color(0xFF00A32A).withValues(alpha: 0.22),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ]
+                                    : const [],
                               ),
-                              backgroundColor: Colors.white,
-                              side: BorderSide(
-                                color: selected
-                                    ? const Color(0xFF00A32A)
-                                    : Colors.grey.shade300,
+                              child: ChoiceChip(
+                                label: Text(f.$2),
+                                selected: selected,
+                                showCheckmark: false,
+                                onSelected: (_) => setState(() => _statusFilter = f.$1),
+                                selectedColor: const Color(0xFF00A32A),
+                                labelStyle: TextStyle(
+                                  color: selected ? Colors.white : const Color(0xFF475569),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                                backgroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                side: BorderSide(
+                                  color: selected ? const Color(0xFF00A32A) : const Color(0xFFE2E8F0),
+                                ),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                               ),
                             );
                           },
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
                           itemCount: filters.length,
                         ),
                       ),
                       Expanded(
-                        child: filtered.isEmpty
-                            ? Center(
-                                child: Text(
-                                  all.isEmpty
-                                      ? "Belum ada data booking, booking sekarang!!"
-                                      : "Tidak ada booking dengan status ini.",
-                                ),
-                              )
-                            : RefreshIndicator(
-                                onRefresh: () => _refreshData(force: true),
-                                child: ListView.builder(
+                        child: RefreshIndicator(
+                          color: const Color(0xFF00A32A),
+                          onRefresh: () => _refreshData(force: true),
+                          child: filtered.isEmpty
+                              ? ListView(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.fromLTRB(24, 56, 24, 24),
+                                  children: [
+                                    _buildEmptyBookingState(hasAnyBooking: all.isNotEmpty),
+                                  ],
+                                )
+                              : ListView.builder(
+                                  physics: const AlwaysScrollableScrollPhysics(),
                                   padding: const EdgeInsets.all(16),
                                   itemCount: filtered.length,
-                                  itemBuilder: (context, i) =>
-                                      _historyCard(filtered[i]),
+                                  itemBuilder: (context, i) => _historyCard(filtered[i]),
                                 ),
-                              ),
+                        ),
                       ),
                     ],
                   );
@@ -285,6 +299,85 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  Widget _buildEmptyBookingState({required bool hasAnyBooking}) {
+    final title = hasAnyBooking ? 'Tidak ada booking di filter ini' : 'Belum ada booking';
+    final subtitle = hasAnyBooking
+        ? 'Coba pilih status lain untuk melihat riwayat booking kamu.'
+        : 'Yuk mulai booking lapangan favoritmu dan main bareng teman.';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFEAF2EC)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F2D22).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 96,
+            height: 96,
+            decoration: const BoxDecoration(
+              color: Color(0xFFEAF7EE),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.sports_soccer_rounded, color: Color(0xFF00A32A), size: 44),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B)),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 20),
+          if (!hasAnyBooking)
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false),
+                icon: const Icon(Icons.search_rounded, size: 18),
+                label: const Text('Cari Lapangan / Booking Sekarang'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00A32A),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _statusFilter = 'semua'),
+              icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
+              label: const Text('Lihat Semua Booking'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF00A32A),
+                side: const BorderSide(color: Color(0xFF00A32A)),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _historyCard(BookingModel booking) {
     final statusColor = _statusColor(booking);
     final status = booking.effectiveStatus.toLowerCase();
@@ -302,12 +395,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F2D22).withValues(alpha: 0.05),
-            blurRadius: 16,
+            color: const Color(0xFF0F2D22).withValues(alpha: 0.06),
+            blurRadius: 18,
             offset: const Offset(0, 6),
           ),
         ],

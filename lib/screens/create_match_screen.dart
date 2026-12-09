@@ -5,6 +5,7 @@ import '../models/booking_model.dart';
 import '../services/api_client.dart';
 import '../services/match_api.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/skeleton_loading.dart';
 
 class CreateMatchScreen extends StatefulWidget {
   final BookingModel? booking;
@@ -285,7 +286,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         foregroundColor: Colors.black,
       ),
       body: (_isLoadingBookings && widget.booking == null)
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF00A32A)))
+          ? const SkeletonListPage(itemCount: 4, itemHeight: 96, hasHeader: true)
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Form(

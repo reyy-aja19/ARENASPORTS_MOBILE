@@ -4,6 +4,7 @@ import '../models/notification_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
+import '../widgets/skeleton_loading.dart';
 import '../widgets/top_banner.dart';
 
 class NotificationScreen extends StatefulWidget {
@@ -202,7 +203,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonListPage(itemCount: 6, itemHeight: 88)
           : RefreshIndicator(
               onRefresh: _load,
               child: _notifications.isEmpty

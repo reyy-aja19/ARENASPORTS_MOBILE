@@ -66,6 +66,7 @@ dependencies:
   flutter_secure_storage: ^9.2.4
   pdf: ^3.11.3
   printing: ^5.14.2
+  shimmer: ^3.0.0
 
 dependency_overrides:
   archive: ^4.7.1

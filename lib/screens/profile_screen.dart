@@ -8,6 +8,7 @@ import '../services/pin_service.dart';
 import '../services/session_service.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/photo_gallery_screen.dart';
+import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -501,9 +502,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: const Color(0xFFF8F9FA),
       body: SafeArea(
         child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-              )
+            ? const ProfileSkeleton()
             : _isGuest
             ? _buildGuestProfile()
             : userData == null && _loadError != null

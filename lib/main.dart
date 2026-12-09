@@ -22,6 +22,7 @@ import 'screens/chatbot_screen.dart';
 import 'screens/success_auth_screen.dart';
 import 'widgets/areno_chatbot_button.dart';
 import 'widgets/app_lock_gate.dart';
+import 'widgets/keep_alive_page.dart';
 import 'app_navigator.dart';
 import 'firebase_options.dart';
 import 'services/deep_link_service.dart';
@@ -147,24 +148,81 @@ class MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  int _index = 2; // Default ke Home (index ke-2)
+  static const int _initialIndex = 2; // Default ke Home
+  static const Duration _pageSwitchDuration = Duration(milliseconds: 320);
+  static const Curve _pageSwitchCurve = Curves.easeOutCubic;
+
+  int _index = _initialIndex;
+  int? _navTargetIndex;
+  late final PageController _pageController;
   late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: _initialIndex);
     _pages = [
-      const HistoryScreen(),
-      const MatchScreen(),
-      HomeScreen(onProfileTap: _goToProfile),
-      const PointScreen(),
-      const ProfileScreen(),
+      const KeepAlivePage(child: HistoryScreen()),
+      const KeepAlivePage(child: MatchScreen()),
+      KeepAlivePage(child: HomeScreen(onProfileTap: _goToProfile)),
+      const KeepAlivePage(child: PointScreen()),
+      const KeepAlivePage(child: ProfileScreen()),
     ];
   }
 
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   void _goToProfile() {
+    _onNavTap(4);
+  }
+
+  void _onNavTap(int index) {
+    if (!mounted || index == _index) return;
+    setState(() => _index = index);
+    _navTargetIndex = index;
+
+    // Jarak jauh: lompat langsung agar tidak ada flicker highlight
+    // saat melewati halaman perantara.
+    final distance = (_pageController.page?.round() ?? _index) - index;
+    if (distance.abs() > 1) {
+      _pageController.jumpToPage(index);
+      _navTargetIndex = null;
+      return;
+    }
+
+    _pageController
+        .animateToPage(
+          index,
+          duration: _pageSwitchDuration,
+          curve: _pageSwitchCurve,
+        )
+        .whenComplete(() {
+      if (!mounted) return;
+      if (_navTargetIndex == index) {
+        setState(() => _navTargetIndex = null);
+      }
+    });
+  }
+
+  void _onPageChanged(int index) {
     if (!mounted) return;
-    setState(() => _index = 4);
+    // Abaikan event perantara dari animasi tap; swipe manual tetap sinkron.
+    if (_navTargetIndex != null && index != _navTargetIndex) return;
+    if (_navTargetIndex == index) _navTargetIndex = null;
+    if (index == _index) return;
+    setState(() => _index = index);
+  }
+
+  bool _handlePageScrollNotification(ScrollNotification notification) {
+    // Jika user mulai swipe manual, lepaskan lock target animasi tap.
+    if (notification is ScrollStartNotification && notification.dragDetails != null) {
+      _navTargetIndex = null;
+    }
+    return false;
   }
 
   @override
@@ -172,7 +230,15 @@ class _MainNavigationState extends State<MainNavigation> {
     return Scaffold(
       body: Stack(
         children: [
-          IndexedStack(index: _index, children: _pages),
+          NotificationListener<ScrollNotification>(
+            onNotification: _handlePageScrollNotification,
+            child: PageView(
+              controller: _pageController,
+              physics: const PageScrollPhysics(),
+              onPageChanged: _onPageChanged,
+              children: _pages,
+            ),
+          ),
           Positioned(
             bottom:
                 kBottomNavigationBarHeight +
@@ -215,81 +281,86 @@ class _MainNavigationState extends State<MainNavigation> {
 
   Widget _buildNavItem(int index, IconData icon, IconData activeIcon, String label, {bool isCenter = false}) {
     final isSelected = _index == index;
+    final color = isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8);
+
+    Widget labelWidget = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          color: isCenter && isSelected ? const Color(0xFF00A32A) : color,
+        ),
+      ),
+    );
+
     if (isCenter) {
-      return GestureDetector(
-        onTap: () => setState(() => _index = index),
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF00C853), Color(0xFF00A32A)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF00A32A).withOpacity(0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _onNavTap(index),
+          behavior: HitTestBehavior.opaque,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF00C853), Color(0xFF00A32A)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                ],
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF00A32A).withOpacity(0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  isSelected ? activeIcon : icon,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
-              child: Icon(
-                isSelected ? activeIcon : icon,
-                color: Colors.white,
-                size: 24,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? const Color(0xFF00A32A) : const Color(0xFF64748B),
-              ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              labelWidget,
+            ],
+          ),
         ),
       );
     }
 
-    return InkWell(
-      onTap: () => setState(() => _index = index),
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFFE8F8ED) : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
+    return Expanded(
+      child: InkWell(
+        onTap: () => _onNavTap(index),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFFE8F8ED) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isSelected ? activeIcon : icon,
+                  color: isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8),
+                  size: 24,
+                ),
               ),
-              child: Icon(
-                isSelected ? activeIcon : icon,
-                color: isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8),
-                size: 24,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8),
-              ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              labelWidget,
+            ],
+          ),
         ),
       ),
     );

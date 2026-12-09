@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/match_api.dart';
 import '../services/session_service.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/skeleton_loading.dart';
 
 class ChatScreen extends StatefulWidget {
   final int matchId;
@@ -178,9 +179,7 @@ class _ChatScreenState extends State<ChatScreen> {
         centerTitle: true,
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-            )
+          ? const SkeletonListPage(itemCount: 6, itemHeight: 72, hasHeader: false)
           : Column(
               children: [
                 Expanded(

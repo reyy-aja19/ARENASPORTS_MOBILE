@@ -6,6 +6,7 @@ import '../services/session_service.dart';
 import '../utils/auth_guard.dart';
 import 'app_dialog.dart';
 import 'app_network_image.dart';
+import 'skeleton_loading.dart';
 
 /// Konten poin dan reward berbasis API Laravel.
 class PointCenter extends StatefulWidget {
@@ -260,9 +261,17 @@ class _PointCenterState extends State<PointCenter> {
           _buildLoginPrompt()
         else if (_isLoading)
           const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(
-              child: CircularProgressIndicator(color: Color(0xFF00A32A)),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: AppSkeleton(
+              child: Column(
+                children: [
+                  SkeletonBox(width: double.infinity, height: 88, borderRadius: 16),
+                  SizedBox(height: 12),
+                  SkeletonBox(width: double.infinity, height: 88, borderRadius: 16),
+                  SizedBox(height: 12),
+                  SkeletonBox(width: double.infinity, height: 88, borderRadius: 16),
+                ],
+              ),
             ),
           )
         else if (_rewardsError != null)

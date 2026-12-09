@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/skeleton_loading.dart';
 import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'court_detail_screen.dart';
@@ -70,9 +71,7 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF00A32A)),
-        ),
+        body: DetailPageSkeleton(),
       );
     }
 

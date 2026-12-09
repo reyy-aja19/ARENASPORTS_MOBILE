@@ -7,6 +7,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../widgets/skeleton_loading.dart';
 
 class PaymentScreen extends StatefulWidget {
   final int paymentId;
@@ -174,7 +175,15 @@ class _PaymentScreenState extends State<PaymentScreen>
       final status = await ApiService.instance.paymentStatus(widget.paymentId);
       if (!mounted || _paymentCompleted) return;
 
-      if (status.isPaid) {
+      // Backend lama menghitung `is_paid` dari status booking induk, sehingga
+      // pembayaran perpanjangan dianggap lunas begitu booking awal sudah lunas.
+      // Untuk pembayaran perpanjangan, pakai status payment itu sendiri.
+      final isExtensionPayment = status.payment?.bookingExtensionId != null;
+      final isPaid = isExtensionPayment
+          ? (status.payment?.isPaid ?? false)
+          : status.isPaid;
+
+      if (isPaid) {
         _paymentCompleted = true;
         _statusPollTimer?.cancel();
         if (mounted) Navigator.pop(context, true);
@@ -232,8 +241,11 @@ class _PaymentScreenState extends State<PaymentScreen>
           children: [
             WebViewWidget(controller: _controller),
             if (_isLoading)
-              const Center(
-                child: CircularProgressIndicator(color: Color(0xFF00A32A)),
+              const Positioned.fill(
+                child: ColoredBox(
+                  color: Color(0xFFF8F9FA),
+                  child: SkeletonListPage(itemCount: 4, itemHeight: 90, hasHeader: true),
+                ),
               ),
           ],
         ),
