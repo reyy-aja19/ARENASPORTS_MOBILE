@@ -370,7 +370,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 )
                               : ListView.builder(
                                   physics: const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.all(16),
+                                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                                   itemCount: filtered.length,
                                   itemBuilder: (context, i) => _historyCard(filtered[i]),
                                 ),
@@ -737,7 +737,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Perpanjangan: ${booking.extensions.map((e) => '${e.hours} jam (${e.status})').join(', ')}',
+                            _formatExtensionSummary(booking),
+                            softWrap: true,
                             style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF92400E),
@@ -761,6 +762,34 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ],
       ),
     );
+  }
+
+  String _formatExtensionSummary(BookingModel booking) {
+    final extensions = booking.extensions;
+    if (extensions.isEmpty) return 'Perpanjangan: -';
+
+    // Kelompokkan total jam berdasarkan status (case-insensitive) agar tidak berulang.
+    final groupedHours = <String, int>{};
+    final displayLabel = <String, String>{};
+    for (final e in extensions) {
+      final raw = e.status.trim();
+      final key = raw.toLowerCase();
+      groupedHours[key] = (groupedHours[key] ?? 0) + e.hours;
+      displayLabel[key] = raw.isEmpty ? 'Menunggu' : raw;
+    }
+
+    if (groupedHours.length == 1) {
+      final key = groupedHours.keys.first;
+      final totalHours = groupedHours[key] ?? 0;
+      final label = displayLabel[key] ?? 'Lunas';
+      return 'Perpanjangan: Total $totalHours jam ($label)';
+    }
+
+    final parts = groupedHours.entries.map((entry) {
+      final label = displayLabel[entry.key] ?? entry.key;
+      return '${entry.value} jam ($label)';
+    }).join(', ');
+    return 'Perpanjangan: $parts';
   }
 
   String _paymentStatusKey(BookingModel booking) {

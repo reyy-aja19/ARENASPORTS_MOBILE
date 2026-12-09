@@ -297,6 +297,8 @@ class _MainNavigationState extends State<MainNavigation> {
     );
 
     if (isCenter) {
+      final iconColor = isSelected ? Colors.white : const Color(0xFF94A3B8);
+      final homeLabelColor = isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8);
       return Expanded(
         child: GestureDetector(
           onTap: () => _onNavTap(index),
@@ -304,31 +306,51 @@ class _MainNavigationState extends State<MainNavigation> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF00C853), Color(0xFF00A32A)],
+                  gradient: LinearGradient(
+                    colors: isSelected
+                        ? const [Color(0xFF00C853), Color(0xFF00A32A)]
+                        : const [Colors.white, Colors.white],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isSelected ? Colors.transparent : const Color(0xFFD7DEE5),
+                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF00A32A).withOpacity(0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      color: isSelected
+                          ? const Color(0xFF00A32A).withOpacity(0.35)
+                          : Colors.black.withOpacity(0.04),
+                      blurRadius: isSelected ? 10 : 4,
+                      offset: Offset(0, isSelected ? 4 : 2),
                     ),
                   ],
                 ),
                 child: Icon(
                   isSelected ? activeIcon : icon,
-                  color: Colors.white,
+                  color: iconColor,
                   size: 24,
                 ),
               ),
               const SizedBox(height: 2),
-              labelWidget,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: homeLabelColor,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
