@@ -28,6 +28,8 @@ class _PointCenterState extends State<PointCenter> {
   List<Map<String, dynamic>> _pointBalances = const [];
   String? _rewardsError;
   bool _isLoading = true;
+  bool _isRefreshing = false;
+  bool _hasLoadedOnce = false;
   bool _isProcessingRedeem = false;
   int? _processingRewardId;
   bool _isInitializing = false;
@@ -38,20 +40,7 @@ class _PointCenterState extends State<PointCenter> {
   @override
   void initState() {
     super.initState();
-    SessionService.authRevision.addListener(_onSessionChanged);
-    SessionService.dataRevision.addListener(_onSessionChanged);
     _initializeScreen();
-  }
-
-  @override
-  void dispose() {
-    SessionService.authRevision.removeListener(_onSessionChanged);
-    SessionService.dataRevision.removeListener(_onSessionChanged);
-    super.dispose();
-  }
-
-  void _onSessionChanged() {
-    if (mounted) _initializeScreen();
   }
 
   Future<void> _initializeScreen() async {
@@ -74,6 +63,8 @@ class _PointCenterState extends State<PointCenter> {
         _userPoints = 0;
         _rewardsError = 'Login untuk melihat dan menukar reward.';
         _isLoading = false;
+        _isRefreshing = false;
+        _hasLoadedOnce = true;
       });
       return;
     }
@@ -81,7 +72,11 @@ class _PointCenterState extends State<PointCenter> {
     setState(() {
       _isGuest = false;
       _rewardsError = null;
-      _isLoading = true;
+      if (_hasLoadedOnce) {
+        _isRefreshing = true;
+      } else {
+        _isLoading = true;
+      }
     });
 
     final cachedPoints = await SessionService.points();
@@ -101,6 +96,8 @@ class _PointCenterState extends State<PointCenter> {
         _redemptions = data.redemptions;
         _rewardsError = null;
         _isLoading = false;
+        _isRefreshing = false;
+        _hasLoadedOnce = true;
       });
       await SessionService.updateUser({'points': data.points});
     } catch (e) {
@@ -110,6 +107,8 @@ class _PointCenterState extends State<PointCenter> {
             ? e.message
             : 'Gagal memuat reward: $e';
         _isLoading = false;
+        _isRefreshing = false;
+        _hasLoadedOnce = true;
       });
     }
   }
@@ -336,22 +335,45 @@ class _PointCenterState extends State<PointCenter> {
           children: [
             _buildPointsSummary(),
             const SizedBox(height: 14),
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment<int>(value: 0, label: Text('Tukar Poin')),
-                ButtonSegment<int>(value: 1, label: Text('Voucher Saya')),
-                ButtonSegment<int>(value: 2, label: Text('Riwayat')),
+            Row(
+              children: [
+                Expanded(
+                  child: SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment<int>(value: 0, label: Text('Tukar Poin')),
+                      ButtonSegment<int>(value: 1, label: Text('Voucher Saya')),
+                      ButtonSegment<int>(value: 2, label: Text('Riwayat')),
+                    ],
+                    selected: {_tabIndex},
+                    onSelectionChanged: (v) => setState(() => _tabIndex = v.first),
+                    showSelectedIcon: false,
+                    style: ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      side: const WidgetStatePropertyAll(BorderSide(color: Color(0xFFDCE7DF))),
+                      backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFFEAF7EE) : Colors.white),
+                      foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFF007A2A) : const Color(0xFF475569)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: IconButton(
+                    onPressed: _isRefreshing ? null : _initializeScreen,
+                    tooltip: 'Refresh',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFFDCE7DF)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: _isRefreshing
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00A32A)))
+                        : const Icon(Icons.refresh, color: Color(0xFF007A2A), size: 20),
+                  ),
+                ),
               ],
-              selected: {_tabIndex},
-              onSelectionChanged: (v) => setState(() => _tabIndex = v.first),
-              showSelectedIcon: false,
-              style: ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                side: const WidgetStatePropertyAll(BorderSide(color: Color(0xFFDCE7DF))),
-                backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFFEAF7EE) : Colors.white),
-                foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFF007A2A) : const Color(0xFF475569)),
-              ),
             ),
         const SizedBox(height: 14),
         if (_isGuest)
