@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../app_navigator.dart';
 import '../firebase_options.dart';
 import 'api_service.dart';
 import 'session_service.dart';
@@ -12,12 +15,19 @@ import 'session_service.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
   } catch (_) {
     await Firebase.initializeApp();
   }
   await PushNotificationService.ensureInitializedForBackground();
-  await PushNotificationService.showRemoteNotification(message);
+  // Saat background/terminated, payload FCM yang berisi "notification" sudah ditampilkan
+  // otomatis oleh OS Android. Jangan tampilkan ulang untuk menghindari notifikasi ganda.
+  final hasNotificationPayload = message.notification != null;
+  if (!hasNotificationPayload) {
+    await PushNotificationService.showRemoteNotification(message);
+  }
 }
 
 class PushNotificationService {
@@ -27,6 +37,9 @@ class PushNotificationService {
   static String? _lastToken;
   static String? _lastRegisteredToken;
   static int? _lastRegisteredUserId;
+  static final Set<String> _shownMessageIds = <String>{};
+  static String? _lastNavigationKey;
+  static DateTime? _lastNavigationAt;
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'arenasports_channel',
@@ -39,28 +52,49 @@ class PushNotificationService {
     if (_initialized) return;
     _initialized = true;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
       requestSoundPermission: true,
     );
-    const settings = InitializationSettings(android: androidSettings, iOS: iosSettings);
-    await _local.initialize(settings);
+    const settings = InitializationSettings(
+      android: androidSettings,
+      iOS: iosSettings,
+    );
+    await _local.initialize(
+      settings,
+      onDidReceiveNotificationResponse: (response) {
+        _handleNotificationTapPayload(response.payload);
+      },
+    );
 
     await _requestPermission();
     await _ensureChannel();
 
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    FirebaseMessaging.onMessage.listen(showRemoteNotification);
+    FirebaseMessaging.onMessage.listen((message) async {
+      // Foreground: tampilkan local notif sekali per messageId.
+      final id = message.messageId;
+      if (id != null && _shownMessageIds.contains(id)) return;
+      if (id != null) {
+        _shownMessageIds.add(id);
+        if (_shownMessageIds.length > 200) {
+          _shownMessageIds.remove(_shownMessageIds.first);
+        }
+      }
+      await showRemoteNotification(message);
+    });
 
     // Handle tap when app opened from background/terminated by notification
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      debugPrint('FCM opened app: ${message.data}');
+      handleMessageNavigation(message.data);
     });
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial != null) {
-      debugPrint('FCM initial message: ${initial.data}');
+      handleMessageNavigation(initial.data);
     }
 
     FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
@@ -77,23 +111,32 @@ class PushNotificationService {
 
   static Future<void> ensureInitializedForBackground() async {
     if (_initialized) return;
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const iosSettings = DarwinInitializationSettings();
-    const settings = InitializationSettings(android: androidSettings, iOS: iosSettings);
+    const settings = InitializationSettings(
+      android: androidSettings,
+      iOS: iosSettings,
+    );
     await _local.initialize(settings);
     await _ensureChannel();
     _initialized = true;
   }
 
   static Future<void> _ensureChannel() async {
-    final androidImpl = _local.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidImpl = _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await androidImpl?.createNotificationChannel(_channel);
   }
 
   static Future<void> _requestPermission() async {
-    final androidImpl = _local.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final androidImpl = _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await androidImpl?.requestNotificationsPermission();
 
     await FirebaseMessaging.instance.requestPermission(
@@ -117,7 +160,10 @@ class PushNotificationService {
       icon: '@mipmap/ic_launcher',
     );
     const iosDetails = DarwinNotificationDetails();
-    const details = NotificationDetails(android: androidDetails, iOS: iosDetails);
+    const details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
 
     await _local.show(
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
@@ -130,18 +176,134 @@ class PushNotificationService {
 
   static Future<void> showRemoteNotification(RemoteMessage message) async {
     final notification = message.notification;
-    final title = notification?.title ?? message.data['title']?.toString() ?? 'ARENASPORTS';
-    final body = notification?.body ?? message.data['body']?.toString() ?? message.data['message']?.toString() ?? '';
-    final payload = message.data['url']?.toString();
+    final title =
+        notification?.title ??
+        message.data['title']?.toString() ??
+        'ARENASPORTS';
+    final body =
+        notification?.body ??
+        message.data['body']?.toString() ??
+        message.data['message']?.toString() ??
+        '';
+    final payload = jsonEncode(
+      message.data.map((k, v) => MapEntry(k.toString(), v?.toString())),
+    );
     await showLocalNotification(title: title, body: body, payload: payload);
+  }
+
+  static void _handleNotificationTapPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map) {
+        handleMessageNavigation(Map<String, dynamic>.from(decoded));
+        return;
+      }
+    } catch (_) {}
+    // Fallback: payload lama berupa URL string.
+    handleMessageNavigation({'url': payload});
+  }
+
+  /// Arahkan user ke halaman yang sesuai berdasarkan payload FCM.
+  /// Prioritas payload: `action` -> `type` -> `url`.
+  static void handleMessageNavigation(Map<String, dynamic> data) {
+    final action = (data['action'] ?? '').toString().trim().toLowerCase();
+    final type = (data['type'] ?? '').toString().trim().toLowerCase();
+    final url = (data['url'] ?? '').toString().trim();
+    final urlLower = url.toLowerCase();
+    final referenceId =
+        (data['reference_id'] ??
+                data['booking_id'] ??
+                data['payment_id'] ??
+                data['extension_id'] ??
+                data['open_match_id'] ??
+                data['event_id'] ??
+                data['reward_id'] ??
+                data['redemption_id'] ??
+                '')
+            .toString()
+            .trim();
+    final bookingId = (data['booking_id'] ?? '').toString().trim();
+
+    final nav = appNavigatorKey.currentState;
+    if (nav == null) return;
+
+    // Cegah navigasi ganda saat notifikasi di-tap berulang dalam waktu singkat.
+    final key = '$action|$type|$referenceId|$urlLower';
+    final now = DateTime.now();
+    if (_lastNavigationKey == key &&
+        _lastNavigationAt != null &&
+        now.difference(_lastNavigationAt!) < const Duration(seconds: 1)) {
+      return;
+    }
+    _lastNavigationKey = key;
+    _lastNavigationAt = now;
+
+    final haystack = <String>[
+      if (action.isNotEmpty) action,
+      if (type.isNotEmpty) type,
+      if (urlLower.isNotEmpty) urlLower,
+    ];
+    bool matches(List<String> keywords) =>
+        haystack.any((value) => keywords.any(value.contains));
+    bool urlMatches(List<String> keywords) => keywords.any(urlLower.contains);
+
+    // Booking, pembayaran, dan perpanjangan -> riwayat booking.
+    if (matches(const [
+          'booking',
+          'payment',
+          'pembayaran',
+          'extension',
+          'perpanjangan',
+        ]) ||
+        urlMatches(const ['/bookings', '/pembayaran', '/booking'])) {
+      nav.pushNamed(
+        '/history',
+        arguments: {
+          if (bookingId.isNotEmpty) 'initialBookingId': bookingId,
+          if (action.isNotEmpty) 'action': action,
+        },
+      );
+      return;
+    }
+
+    // Open match, event, reward/poin, dan venue -> beranda.
+    if (matches(const [
+          'open_match',
+          'openmatch',
+          'event',
+          'reward',
+          'redemption',
+          'point',
+          'poin',
+          'venue',
+        ]) ||
+        urlMatches(const [
+          'open-match',
+          'openmatch',
+          'event',
+          'reward',
+          'poin',
+          '/venue',
+        ])) {
+      nav.pushNamed('/home');
+      return;
+    }
+
+    // Default: buka home.
+    nav.pushNamed('/home');
   }
 
   static Future<void> registerTokenIfPossible() async {
     final userId = await SessionService.userId();
-    final token = _lastToken ?? await FirebaseMessaging.instance.getToken().catchError((_) => null);
+    final token =
+        _lastToken ??
+        await FirebaseMessaging.instance.getToken().catchError((_) => null);
     _lastToken = token;
     if (userId == null || token == null || token.isEmpty) return;
-    if (_lastRegisteredUserId == userId && _lastRegisteredToken == token) return;
+    if (_lastRegisteredUserId == userId && _lastRegisteredToken == token) {
+      return;
+    }
 
     try {
       await ApiService.instance.registerDeviceToken(
@@ -157,7 +319,9 @@ class PushNotificationService {
   }
 
   static Future<void> unregisterCurrentToken() async {
-    final token = _lastToken ?? await FirebaseMessaging.instance.getToken().catchError((_) => null);
+    final token =
+        _lastToken ??
+        await FirebaseMessaging.instance.getToken().catchError((_) => null);
     if (token == null || token.isEmpty) return;
     await ApiService.instance.unregisterDeviceToken(token);
     if (_lastRegisteredToken == token) {

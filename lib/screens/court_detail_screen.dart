@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -717,7 +717,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${_dayTypeLabel(rule)} â€¢ ${rule.startTime} - ${rule.endTime}',
+                            '${_dayTypeLabel(rule)} • ${rule.startTime} - ${rule.endTime}',
                             style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
                           ),
                         ],

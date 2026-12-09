@@ -188,57 +188,74 @@ class _AppLockScreenState extends State<AppLockScreen> {
     if (!mounted) return;
 
     if (identifier.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Data akun tidak ditemukan. Silakan keluar lalu login ulang untuk membuat PIN baru.',
+          ),
+        ),
+      );
       await _confirmLogout();
       return;
     }
 
     final passwordController = TextEditingController();
+    var obscure = true;
     final password = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Lupa PIN'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Verifikasi dengan password akun Anda untuk membuat PIN baru. '
-              'Data biometrik akan dinonaktifkan saat PIN direset.',
-            ),
-            const SizedBox(height: 14),
-            Text(
-              identifier,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Password akun',
-                border: OutlineInputBorder(),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Lupa PIN'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Verifikasi dengan password akun Anda untuk membuat PIN baru. '
+                'Data biometrik akan dinonaktifkan saat PIN direset.',
               ),
+              const SizedBox(height: 14),
+              Text(
+                identifier,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: passwordController,
+                obscureText: obscure,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) =>
+                    Navigator.pop(dialogContext, passwordController.text),
+                decoration: InputDecoration(
+                  labelText: 'Password akun',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      obscure ? Icons.visibility_off : Icons.visibility,
+                    ),
+                    onPressed: () => setDialogState(() => obscure = !obscure),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, '__logout__'),
+              child: const Text('Keluar & login ulang'),
+            ),
+            ElevatedButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, passwordController.text),
+              child: const Text('Verifikasi'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext, '__logout__');
-            },
-            child: const Text('Keluar & login ulang'),
-          ),
-          ElevatedButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, passwordController.text),
-            child: const Text('Verifikasi'),
-          ),
-        ],
       ),
     );
     passwordController.dispose();
@@ -247,21 +264,33 @@ class _AppLockScreenState extends State<AppLockScreen> {
       await _confirmLogout();
       return;
     }
-    if (password == null || password.isEmpty) return;
+    final trimmedPassword = password?.trim() ?? '';
+    if (trimmedPassword.isEmpty) return;
 
     setState(() => _checking = true);
     try {
-      await AuthApi.login(identifier: identifier, password: password);
+      await AuthApi.login(identifier: identifier, password: trimmedPassword);
       await _pinService.clearAll();
       if (!mounted) return;
 
       final newPin = await _askNewPin();
       if (newPin == null) {
+        await _pinService.setLockEnabled(false);
         AppLockService.instance.unlock();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Reset PIN dibatalkan. Kunci aplikasi dinonaktifkan. Anda bisa membuat PIN baru di Pengaturan.',
+            ),
+          ),
+        );
         return;
       }
       await _pinService.setPin(newPin);
       await _pinService.setLockEnabled(true);
+      await _pinService.setBiometricEnabled(false);
+      await AppLockService.instance.refresh();
       AppLockService.instance.unlock();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -323,10 +352,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                 ),
                 if (dialogError != null) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    dialogError!,
-                    style: const TextStyle(color: Colors.red),
-                  ),
+                  Text(dialogError!, style: const TextStyle(color: Colors.red)),
                 ],
               ],
             ),
@@ -340,9 +366,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                   final pin = pinController.text.trim();
                   final confirm = confirmController.text.trim();
                   if (pin.length < 4 || pin.length > 6) {
-                    setDialogState(
-                      () => dialogError = 'PIN harus 4-6 digit.',
-                    );
+                    setDialogState(() => dialogError = 'PIN harus 4-6 digit.');
                     return;
                   }
                   if (pin != confirm) {
@@ -486,7 +510,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
                         height: 50,
                         child: ElevatedButton(
                           onPressed:
-                              (_checking || lockedOut || _pin.length < (_pinLength ?? 4))
+                              (_checking ||
+                                  lockedOut ||
+                                  _pin.length < (_pinLength ?? 4))
                               ? null
                               : _submitPin,
                           style: ElevatedButton.styleFrom(
@@ -518,9 +544,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       if (_biometricEnabled && _biometricAvailable) ...[
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
-                          onPressed: _checking
-                              ? null
-                              : _unlockWithBiometrics,
+                          onPressed: _checking ? null : _unlockWithBiometrics,
                           icon: const Icon(Icons.fingerprint_rounded),
                           label: const Text('Buka dengan Biometrik'),
                           style: OutlinedButton.styleFrom(
@@ -630,9 +654,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.white.withValues(alpha: enabled ? 0.08 : 0.03),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
             ),
             child: Text(
               digit,

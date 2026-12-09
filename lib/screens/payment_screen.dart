@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -42,6 +42,7 @@ class _PaymentScreenState extends State<PaymentScreen>
   bool _isFetchingStatus = false;
   bool _paymentCompleted = false;
   bool _waitingConfirmation = false;
+  bool _returnedFromExternal = false;
   String _waitingMessage = 'Memeriksa status pembayaran...';
   Timer? _statusPollTimer;
 
@@ -87,32 +88,53 @@ class _PaymentScreenState extends State<PaymentScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _setWaiting('Memeriksa status pembayaran...');
-      _checkPaymentStatus(silent: true);
-      _startStatusPolling();
+    if (state != AppLifecycleState.resumed) return;
+    // Kembali dari aplikasi pembayaran (DANA/GoPay/dll): langsung tampilkan
+    // animasi sukses, lalu status tetap disinkronkan ke backend.
+    if (_returnedFromExternal) {
+      _completeOptimistically();
+      return;
     }
+    _setWaiting('Memeriksa status pembayaran...');
+    _checkPaymentStatus(silent: true);
+    _startStatusPolling();
   }
 
-  Future<NavigationDecision> _handleNavigationRequest(NavigationRequest request) async {
+  /// Menutup halaman pembayaran dengan hasil sukses agar pemanggil menampilkan
+  /// animasi pembayaran sukses tanpa menunggu status "pending".
+  void _completeOptimistically() {
+    if (!mounted || _paymentCompleted) return;
+    _paymentCompleted = true;
+    _returnedFromExternal = false;
+    _statusPollTimer?.cancel();
+    Navigator.pop(context, true);
+  }
+
+  Future<NavigationDecision> _handleNavigationRequest(
+    NavigationRequest request,
+  ) async {
     final rawUrl = request.url;
     final uri = Uri.tryParse(rawUrl);
     final scheme = (uri?.scheme ?? '').toLowerCase();
     final lower = rawUrl.toLowerCase();
 
-    // Deep link kembali ke aplikasi dari bridge web.
+    // Deep link kembali ke aplikasi dari bridge web / e-wallet.
     if (scheme == 'arenasports') {
-      _setWaiting('Memeriksa status pembayaran...');
-      _checkPaymentStatus(silent: true);
-      _startStatusPolling();
+      _completeOptimistically();
       return NavigationDecision.prevent;
     }
 
     // Skema non-web (dana://, intent://, gojek://, shopeeid://, tel:, dll)
     // harus dibuka di aplikasi eksternal/browser, bukan di WebView.
-    if (scheme.isNotEmpty && scheme != 'http' && scheme != 'https' && scheme != 'about' && scheme != 'blob' && scheme != 'data') {
+    if (scheme.isNotEmpty &&
+        scheme != 'http' &&
+        scheme != 'https' &&
+        scheme != 'about' &&
+        scheme != 'blob' &&
+        scheme != 'data') {
       _setWaiting('Menunggu konfirmasi dari aplikasi pembayaran...');
-      await _launchExternal(rawUrl);
+      final launched = await _launchExternal(rawUrl);
+      _returnedFromExternal = launched;
       _startStatusPolling();
       return NavigationDecision.prevent;
     }
@@ -125,7 +147,8 @@ class _PaymentScreenState extends State<PaymentScreen>
         looksFinish;
     if (looksPaid) {
       if (looksFinish) {
-        _setWaiting('Memeriksa status pembayaran...');
+        _completeOptimistically();
+        return NavigationDecision.prevent;
       }
       _checkPaymentStatus(silent: true);
       _startStatusPolling();
@@ -147,14 +170,13 @@ class _PaymentScreenState extends State<PaymentScreen>
     });
   }
 
-  Future<void> _launchExternal(String rawUrl) async {
+  Future<bool> _launchExternal(String rawUrl) async {
     final uri = Uri.tryParse(rawUrl);
-    if (uri == null) return;
+    if (uri == null) return false;
 
     try {
       if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-        return;
+        return await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (_) {}
 
@@ -165,15 +187,21 @@ class _PaymentScreenState extends State<PaymentScreen>
         final fallbackUri = Uri.tryParse(fallback);
         if (fallbackUri != null) {
           try {
-            await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
+            return await launchUrl(
+              fallbackUri,
+              mode: LaunchMode.externalApplication,
+            );
           } catch (_) {}
         }
       }
     }
+    return false;
   }
 
   String? _extractIntentFallbackUrl(String intentUrl) {
-    final match = RegExp(r'S\.browser_fallback_url=([^;]+)').firstMatch(intentUrl);
+    final match = RegExp(
+      r'S\.browser_fallback_url=([^;]+)',
+    ).firstMatch(intentUrl);
     final encoded = match?.group(1);
     if (encoded == null || encoded.isEmpty) return null;
     return Uri.decodeComponent(encoded);
@@ -217,19 +245,25 @@ class _PaymentScreenState extends State<PaymentScreen>
       }
 
       final statusText = status.payment?.status ?? 'Menunggu';
-      final isExpired = const {'expired', 'kadaluarsa', 'expire'}
-          .contains(statusText.toLowerCase());
+      final isExpired = const {
+        'expired',
+        'kadaluarsa',
+        'expire',
+      }.contains(statusText.toLowerCase());
       if (isExpired) {
         _statusPollTimer?.cancel();
         if (mounted) {
           setState(() {
             _waitingConfirmation = true;
-            _waitingMessage = 'Pembayaran kedaluwarsa. Silakan buat pembayaran baru.';
+            _waitingMessage =
+                'Pembayaran kedaluwarsa. Silakan buat pembayaran baru.';
           });
           if (!silent) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Pembayaran kedaluwarsa. Silakan buat pembayaran baru.'),
+                content: Text(
+                  'Pembayaran kedaluwarsa. Silakan buat pembayaran baru.',
+                ),
                 behavior: SnackBarBehavior.floating,
               ),
             );
@@ -240,7 +274,8 @@ class _PaymentScreenState extends State<PaymentScreen>
 
       if (mounted && _waitingConfirmation) {
         setState(() {
-          _waitingMessage = 'Pembayaran belum terkonfirmasi ($statusText). '
+          _waitingMessage =
+              'Pembayaran belum terkonfirmasi ($statusText). '
               'Jika sudah bayar, tunggu sebentar lalu cek lagi.';
         });
       }
@@ -299,7 +334,11 @@ class _PaymentScreenState extends State<PaymentScreen>
               const Positioned.fill(
                 child: ColoredBox(
                   color: Color(0xFFF8F9FA),
-                  child: SkeletonListPage(itemCount: 4, itemHeight: 90, hasHeader: true),
+                  child: SkeletonListPage(
+                    itemCount: 4,
+                    itemHeight: 90,
+                    hasHeader: true,
+                  ),
                 ),
               ),
             if (_waitingConfirmation)
@@ -335,7 +374,10 @@ class _PaymentScreenState extends State<PaymentScreen>
                           Text(
                             _waitingMessage,
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+                            style: TextStyle(
+                              color: Colors.grey.shade700,
+                              height: 1.5,
+                            ),
                           ),
                           const SizedBox(height: 24),
                           SizedBox(
@@ -349,7 +391,9 @@ class _PaymentScreenState extends State<PaymentScreen>
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF00A32A),
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                               ),
                             ),
                           ),
@@ -506,7 +550,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${widget.date} â€¢ ${widget.time}',
+                        '${widget.date} • ${widget.time}',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey.shade600),
                       ),
@@ -521,7 +565,10 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                       ),
                       const SizedBox(height: 18),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFEAF7EE),
                           borderRadius: BorderRadius.circular(12),
@@ -530,12 +577,20 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.stars_rounded, color: Color(0xFF00A32A), size: 20),
+                            const Icon(
+                              Icons.stars_rounded,
+                              color: Color(0xFF00A32A),
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
                                 '+${RewardRules.kBookingRewardPoints} Poin ditambahkan ke akun Anda',
-                                style: const TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700, fontSize: 12.5),
+                                style: const TextStyle(
+                                  color: Color(0xFF166534),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                ),
                               ),
                             ),
                           ],

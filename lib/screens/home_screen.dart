@@ -1,8 +1,9 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'detail_screen.dart';
 import '../models/field_model.dart';
 import '../models/notification_model.dart';
@@ -32,15 +33,23 @@ class _HomeScreenState extends State<HomeScreen> {
     'assets/images/carousel/venue2.jpg',
     'assets/images/carousel/venue3.jpg',
   ];
+  static const String _defaultSort = 'default';
+  static const String _prefSortKey = 'home_sort_by';
+  static const String _prefCategoryKey = 'home_selected_category';
+  static const String _prefSearchKey = 'home_search_query';
+  static const int _recommendationLimit = 5;
 
   List<FieldModel> allFields = [];
   List<FieldModel> filteredFields = [];
   List<FieldModel> recommendedVenues = [];
   String selectedCategory = "Semua";
   String searchQuery = '';
-  String _sortBy = 'nearest';
+  String _sortBy = _defaultSort;
   Timer? _searchDebounce;
-  final PageController _carouselController = PageController(viewportFraction: 0.92);
+  final TextEditingController _searchController = TextEditingController();
+  final PageController _carouselController = PageController(
+    viewportFraction: 0.92,
+  );
   int _carouselIndex = 0;
   Timer? _carouselTimer;
   Position? userPosition;
@@ -60,17 +69,24 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     futureNotifications = _loadNotifications();
-    _loadLoginState();
-    _loadUserName();
-    _loadVenues();
-    _loadCurrentLocation();
+    _bootstrap();
     SessionService.dataRevision.addListener(_onSessionChanged);
     _startCarouselAutoPlay();
+  }
+
+  Future<void> _bootstrap() async {
+    await _restoreFilters();
+    if (!mounted) return;
+    await _loadLoginState();
+    await _loadUserName();
+    await _loadVenues();
+    await _loadCurrentLocation();
   }
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchController.dispose();
     _carouselTimer?.cancel();
     _carouselController.dispose();
     SessionService.dataRevision.removeListener(_onSessionChanged);
@@ -136,11 +152,51 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = await SessionService.currentUser();
     if (!mounted) return;
     final name = (user?['name'] ?? '').toString().trim();
-    final photo = (user?['profile_photo_url'] ?? user?['avatar'] ?? '').toString().trim();
+    final photo = (user?['profile_photo_url'] ?? user?['avatar'] ?? '')
+        .toString()
+        .trim();
     setState(() {
       _userName = name;
       _userPhotoUrl = photo.isEmpty ? null : photo;
     });
+  }
+
+  Future<void> _restoreFilters() async {
+    final prefs = await SharedPreferences.getInstance();
+    final sort = prefs.getString(_prefSortKey);
+    final category = prefs.getString(_prefCategoryKey);
+    final query = prefs.getString(_prefSearchKey);
+    if (!mounted) return;
+    setState(() {
+      if (sort != null &&
+          const [
+            'default',
+            'nearest',
+            'cheapest',
+            'expensive',
+            'name',
+          ].contains(sort)) {
+        _sortBy = sort;
+      }
+      if (category != null && category.isNotEmpty) {
+        selectedCategory = category;
+      }
+      if (query != null) {
+        searchQuery = query;
+        _searchController.text = query;
+        _searchController.selection = TextSelection.collapsed(
+          offset: _searchController.text.length,
+        );
+      }
+      if (allFields.isNotEmpty) _applyFilters();
+    });
+  }
+
+  Future<void> _persistFilters() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefSortKey, _sortBy);
+    await prefs.setString(_prefCategoryKey, selectedCategory);
+    await prefs.setString(_prefSearchKey, searchQuery);
   }
 
   Future<List<NotificationModel>> _loadNotifications() async {
@@ -202,8 +258,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _promptEnableLocation(String message) async {
     if (!mounted) return;
     final lower = message.toLowerCase();
-    final serviceOff = lower.contains('layanan lokasi') || lower.contains('gps');
-    final deniedForever = lower.contains('ditolak permanen') || lower.contains('pengaturan');
+    final serviceOff =
+        lower.contains('layanan lokasi') || lower.contains('gps');
+    final deniedForever =
+        lower.contains('ditolak permanen') || lower.contains('pengaturan');
     if (!serviceOff && !deniedForever) return;
 
     final actionLabel = deniedForever ? 'Buka Pengaturan' : 'Nyalakan Lokasi';
@@ -271,36 +329,44 @@ class _HomeScreenState extends State<HomeScreen> {
       return matchesCategory && matchesQuery;
     }).toList();
 
-    final effectiveSort =
-        (_sortBy == 'nearest' && userPosition == null) ? 'cheapest' : _sortBy;
+    if (_sortBy != 'default') {
+      fields.sort((a, b) {
+        int compareDistance() {
+          final da = _distanceTo(a);
+          final db = _distanceTo(b);
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return da.compareTo(db);
+        }
 
-    fields.sort((a, b) {
-      int compareDistance() {
-        final da = _distanceTo(a);
-        final db = _distanceTo(b);
-        if (da == null && db == null) return 0;
-        if (da == null) return 1;
-        if (db == null) return -1;
-        return da.compareTo(db);
-      }
+        int compareName() =>
+            a.name.toLowerCase().compareTo(b.name.toLowerCase());
 
-      switch (effectiveSort) {
-        case 'cheapest':
-          final cmp = _priceValue(a).compareTo(_priceValue(b));
-          return cmp != 0 ? cmp : compareDistance();
-        case 'expensive':
-          final cmp = _priceValue(b).compareTo(_priceValue(a));
-          return cmp != 0 ? cmp : compareDistance();
-        case 'name':
-          final cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-          return cmp != 0 ? cmp : compareDistance();
-        case 'nearest':
-        default:
-          final cmp = compareDistance();
-          if (cmp != 0) return cmp;
-          return _priceValue(a).compareTo(_priceValue(b));
-      }
-    });
+        switch (_sortBy) {
+          case 'default':
+            // Urutan bawaan dari backend (daftar venue default).
+            return 0;
+          case 'cheapest':
+            final cmp = _priceValue(a).compareTo(_priceValue(b));
+            return cmp != 0 ? cmp : compareDistance();
+          case 'expensive':
+            final cmp = _priceValue(b).compareTo(_priceValue(a));
+            return cmp != 0 ? cmp : compareDistance();
+          case 'name':
+            final cmp = compareName();
+            return cmp != 0 ? cmp : compareDistance();
+          case 'nearest':
+          default:
+            final cmp = compareDistance();
+            if (cmp != 0) return cmp;
+            final nameCmp = compareName();
+            return nameCmp != 0
+                ? nameCmp
+                : _priceValue(a).compareTo(_priceValue(b));
+        }
+      });
+    }
 
     filteredFields = fields;
     _applyRecommendations();
@@ -310,7 +376,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final category = selectedCategory.toLowerCase();
     final candidates = allFields.where((field) {
       final sports = field.sports.map((s) => s.toLowerCase()).toList();
-      final matchesCategory = category == 'semua' ||
+      final matchesCategory =
+          category == 'semua' ||
           sports.contains(category) ||
           field.type.toLowerCase().contains(category);
       return matchesCategory && field.isOperational;
@@ -373,7 +440,33 @@ class _HomeScreenState extends State<HomeScreen> {
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
 
-    recommendedVenues = candidates.take(6).toList();
+    recommendedVenues = candidates.take(_recommendationLimit).toList();
+  }
+
+  String _recommendationReason(FieldModel field) {
+    final distance = _distanceTo(field);
+    final trusted = field.reviewCount >= 3 && field.rating > 0;
+    if (distance != null && distance <= 3000) {
+      final km = (distance / 1000).toStringAsFixed(distance < 1000 ? 1 : 1);
+      return 'Terdekat dari lokasimu (±$km km)';
+    }
+    if (trusted && field.rating >= 4.5) {
+      return 'Rating tinggi ${field.rating.toStringAsFixed(1)} (${field.reviewCount} ulasan)';
+    }
+    if (field.reviewCount >= 5) {
+      return 'Populer — ${field.reviewCount} ulasan pengguna';
+    }
+    if (selectedCategory != 'Semua') {
+      return 'Cocok untuk olahraga $selectedCategory';
+    }
+    if (field.sports.isNotEmpty) {
+      return 'Cocok untuk ${field.sports.first}';
+    }
+    if (distance != null) {
+      final km = (distance / 1000).toStringAsFixed(1);
+      return 'Dekat dari lokasimu (±$km km)';
+    }
+    return 'Pilihan populer di ArenaSports';
   }
 
   void _openNearbyVenues() {
@@ -399,6 +492,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _sortLabel() {
     switch (_sortBy) {
+      case 'default':
+        return 'Daftar Venue';
       case 'cheapest':
         return 'Venue Termurah';
       case 'expensive':
@@ -407,12 +502,16 @@ class _HomeScreenState extends State<HomeScreen> {
         return 'Venue A-Z';
       case 'nearest':
       default:
-        return userPosition == null ? 'Semua Venue' : 'Venue Terdekat';
+        return userPosition == null
+            ? 'Venue Terdekat (butuh lokasi)'
+            : 'Venue Terdekat';
     }
   }
 
   String _sortSubtitle() {
     switch (_sortBy) {
+      case 'default':
+        return 'Temukan lapangan favoritmu';
       case 'cheapest':
         return 'Diurutkan dari harga terendah';
       case 'expensive':
@@ -422,8 +521,40 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'nearest':
       default:
         return userPosition == null
-            ? 'Temukan lapangan favoritmu'
+            ? 'Aktifkan lokasi untuk melihat urutan terdekat'
             : 'Diurutkan dari lokasi kamu';
+    }
+  }
+
+  void _resetSortToDefault() {
+    setState(() {
+      _sortBy = _defaultSort;
+      _applyFilters();
+    });
+    _persistFilters();
+  }
+
+  Future<void> _handleSortSelected(String value) async {
+    setState(() {
+      _sortBy = value;
+      _applyFilters();
+    });
+    await _persistFilters();
+    if (value == 'nearest' && userPosition == null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Lokasi diperlukan untuk menampilkan venue terdekat. Aktifkan GPS/lokasi perangkat.',
+          ),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'Nyalakan',
+            onPressed: () => _loadCurrentLocation(userInitiated: true),
+          ),
+        ),
+      );
+      // also open prompt when possible
+      _loadCurrentLocation(userInitiated: true);
     }
   }
 
@@ -509,8 +640,6 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           setState(() {
-            selectedCategory = 'Semua';
-            searchQuery = '';
             futureNotifications = _loadNotifications();
           });
           await Future.wait([_loadVenues(), _loadCurrentLocation()]);
@@ -535,6 +664,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       _carouselIndex = 0;
                       _applyFilters();
                     });
+                    _persistFilters();
                     if (_carouselController.hasClients) {
                       _carouselController.jumpToPage(0);
                     }
@@ -565,7 +695,8 @@ class _HomeScreenState extends State<HomeScreen> {
               else ...[
                 _buildVenueCarousel(),
                 const SizedBox(height: 20),
-                if (searchQuery.trim().isEmpty && recommendedVenues.isNotEmpty) ...[
+                if (searchQuery.trim().isEmpty &&
+                    recommendedVenues.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
@@ -584,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Temukan venue yang mungkin cocok untukmu.',
+                          'Dipilih berdasarkan rating, popularitas, jarak, dan olahraga pilihanmu.',
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 12,
@@ -594,7 +725,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   SizedBox(
-                    height: 250,
+                    height: 280,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -603,14 +734,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       itemBuilder: (context, index) {
                         final field = recommendedVenues[index];
                         return SizedBox(
-                          width: 170,
+                          width: 180,
                           child: VenueCard(
                             field: field,
                             distanceMeters: _distanceTo(field),
+                            reason: _recommendationReason(field),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => DetailScreen(field: field),
+                                builder: (context) =>
+                                    DetailScreen(field: field),
                               ),
                             ),
                           ),
@@ -637,22 +770,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                                                              Text(
-                                  _sortLabel(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                    color: Color(0xFF1E2A2B),
-                                  ),
+                              Text(
+                                _sortLabel(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                  color: Color(0xFF1E2A2B),
                                 ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  _sortSubtitle(),
-                                  style: TextStyle(
-                                    color: Colors.grey.shade600,
-                                    fontSize: 12,
-                                  ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _sortSubtitle(),
+                                style: TextStyle(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 12,
                                 ),
+                              ),
                             ],
                           ),
                         ),
@@ -701,7 +834,9 @@ class _HomeScreenState extends State<HomeScreen> {
             distanceMeters: _distanceTo(field),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => DetailScreen(field: field)),
+              MaterialPageRoute(
+                builder: (context) => DetailScreen(field: field),
+              ),
             ),
           );
         },
@@ -771,7 +906,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ? 'Mendeteksi lokasi...'
                                         : 'Lokasi tidak tersedia')
                                   : (userLocationName ??
-                                      'Koordinat ${userPosition!.latitude.toStringAsFixed(4)}, ${userPosition!.longitude.toStringAsFixed(4)}'),
+                                        'Koordinat ${userPosition!.latitude.toStringAsFixed(4)}, ${userPosition!.longitude.toStringAsFixed(4)}'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -856,7 +991,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: UserAvatar(
                       url: _userPhotoUrl,
                       radius: 19,
-                      initials: _userName.trim().isNotEmpty ? _userName.trim()[0].toUpperCase() : 'U',
+                      initials: _userName.trim().isNotEmpty
+                          ? _userName.trim()[0].toUpperCase()
+                          : 'U',
                       backgroundColor: Colors.white24,
                       foregroundColor: Colors.white,
                       borderColor: Colors.white30,
@@ -916,14 +1053,19 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: TextField(
+                  controller: _searchController,
                   onChanged: (value) {
                     setState(() {
                       searchQuery = value;
                     });
+                    _persistFilters();
                     _searchDebounce?.cancel();
-                    _searchDebounce = Timer(const Duration(milliseconds: 450), () {
-                      if (mounted) _loadVenues();
-                    });
+                    _searchDebounce = Timer(
+                      const Duration(milliseconds: 450),
+                      () {
+                        if (mounted) _loadVenues();
+                      },
+                    );
                   },
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) {
@@ -949,13 +1091,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 tooltip: 'Urutkan',
                 initialValue: _sortBy,
                 onSelected: (value) {
-                  setState(() {
-                    _sortBy = value;
-                    _applyFilters();
-                  });
+                  if (value == '__reset__') {
+                    _resetSortToDefault();
+                    return;
+                  }
+                  _handleSortSelected(value);
                 },
                 itemBuilder: (context) => [
                   for (final option in const [
+                    ('default', 'Default (Daftar Venue)'),
                     ('nearest', 'Terdekat'),
                     ('cheapest', 'Termurah'),
                     ('expensive', 'Termahal'),
@@ -966,15 +1110,37 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Row(
                         children: [
                           Icon(
-                            _sortBy == option.$1 ? Icons.radio_button_checked : Icons.radio_button_off,
+                            _sortBy == option.$1
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
                             size: 18,
-                            color: _sortBy == option.$1 ? const Color(0xFF00A32A) : Colors.grey,
+                            color: _sortBy == option.$1
+                                ? const Color(0xFF00A32A)
+                                : Colors.grey,
                           ),
                           const SizedBox(width: 10),
                           Text(option.$2),
                         ],
                       ),
                     ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem<String>(
+                    value: '__reset__',
+                    enabled: _sortBy != _defaultSort,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.restart_alt,
+                          size: 18,
+                          color: _sortBy == _defaultSort
+                              ? Colors.grey
+                              : const Color(0xFF1E2A2B),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text('Reset urutan'),
+                      ],
+                    ),
+                  ),
                 ],
                 child: Container(
                   width: 48,
@@ -983,7 +1149,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: const Icon(Icons.tune_rounded, color: Color(0xFF00A32A)),
+                  child: const Icon(
+                    Icons.tune_rounded,
+                    color: Color(0xFF00A32A),
+                  ),
                 ),
               ),
             ],

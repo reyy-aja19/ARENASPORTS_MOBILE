@@ -10,11 +10,13 @@ class VenueCard extends StatelessWidget {
     required this.field,
     required this.onTap,
     this.distanceMeters,
+    this.reason,
   });
 
   final FieldModel field;
   final VoidCallback onTap;
   final double? distanceMeters;
+  final String? reason;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +143,20 @@ class VenueCard extends StatelessWidget {
                       ],
                     ),
                     const Spacer(),
+                    if (reason != null && reason!.trim().isNotEmpty) ...[
+                      Text(
+                        reason!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF25613C),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
                       hasPrice ? 'Mulai ${formatRupiah(field.cheapestCourtPrice)}' : 'Lihat harga',
                       maxLines: 1,

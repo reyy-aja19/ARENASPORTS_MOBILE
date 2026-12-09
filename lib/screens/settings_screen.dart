@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../services/auth_api.dart';
 import '../widgets/photo_gallery_screen.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
@@ -169,6 +170,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return 'Terjadi kesalahan: $error';
   }
 
+  Future<void> _showDeleteAccountDialog() async {
+    final passwordController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Akun'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Tindakan ini permanen. Akun dan data terkait dapat dihapus dan tidak bisa dikembalikan.',
+              style: TextStyle(height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password (jika diminta)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus Akun'),
+          ),
+        ],
+      ),
+    );
+
+    final password = passwordController.text.trim();
+    passwordController.dispose();
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await AuthApi.deleteAccount(password: password.isEmpty ? null : password);
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _showSnackBar(e.message, Colors.red);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar('Gagal menghapus akun: $e', Colors.red);
+    }
+  }
+
   void _showSnackBar(String message, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -325,20 +386,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       controller: nameController,
                       decoration: InputDecoration(
                         labelText: 'Nama Lengkap',
-                        prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF00A32A)),
+                        prefixIcon: const Icon(
+                          Icons.person_outline,
+                          color: Color(0xFF00A32A),
+                        ),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFF00A32A), width: 1.5),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF00A32A),
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -348,20 +419,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(
                         labelText: 'Email',
-                        prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF00A32A)),
+                        prefixIcon: const Icon(
+                          Icons.email_outlined,
+                          color: Color(0xFF00A32A),
+                        ),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFF00A32A), width: 1.5),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF00A32A),
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -371,20 +452,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       keyboardType: TextInputType.phone,
                       decoration: InputDecoration(
                         labelText: 'No. HP / WhatsApp',
-                        prefixIcon: const Icon(Icons.phone_outlined, color: Color(0xFF00A32A)),
+                        prefixIcon: const Icon(
+                          Icons.phone_outlined,
+                          color: Color(0xFF00A32A),
+                        ),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFF00A32A), width: 1.5),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF00A32A),
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -412,6 +503,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   fontSize: 15,
                                 ),
                               ),
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        onPressed: _showDeleteAccountDialog,
+                        icon: const Icon(Icons.delete_forever_outlined),
+                        label: const Text(
+                          'Hapus Akun',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFDC2626),
+                          side: const BorderSide(color: Color(0xFFFCA5A5)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                       ),
                     ),
                   ],

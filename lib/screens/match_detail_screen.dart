@@ -6,7 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/match_model.dart';
 import '../services/match_api.dart';
-import '../services/session_service.dart';
+import '../utils/auth_guard.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
 import 'chat_screen.dart';
@@ -24,7 +24,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   late MatchModel _match;
   bool _loading = false;
   bool _acting = false;
-  bool _isGuest = true;
   Set<int> _joinedMatchIds = {};
   Set<int> _createdMatchIds = {};
 
@@ -32,14 +31,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   void initState() {
     super.initState();
     _match = widget.match;
-    _loadSession();
     _refreshDetail();
-  }
-
-  Future<void> _loadSession() async {
-    final guest = !await SessionService.isLoggedIn();
-    if (!mounted) return;
-    setState(() => _isGuest = guest);
   }
 
 
@@ -109,7 +101,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   Future<void> _handleJoin() async {
-    if (_acting || _isGuest) return;
+    if (_acting) return;
+    if (!await requireAuthenticatedUser(
+      context,
+      message: 'Silakan login untuk bergabung ke Open Match ini.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final match = _match;
     if (match.isFull) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Maaf, peserta sudah penuh.'), backgroundColor: Colors.orange));
@@ -178,7 +177,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   Future<void> _handleEventRegister() async {
-    if (_acting || _isGuest) return;
+    if (_acting) return;
+    if (!await requireAuthenticatedUser(
+      context,
+      message: 'Silakan login untuk mendaftar ke event ini.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final match = _match;
     final teamController = TextEditingController();
     final captainController = TextEditingController();
@@ -218,6 +224,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     membersController.dispose();
     notesController.dispose();
     if (ok != true) return;
+    if (!mounted) return;
     if (team.isEmpty || captain.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama tim dan kapten wajib diisi.')));
       return;

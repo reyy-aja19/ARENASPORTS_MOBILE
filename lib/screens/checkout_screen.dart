@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
@@ -113,7 +113,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       .split(',')
       .map((t) => t.trim())
       .where((t) => t.isNotEmpty)
-      .join('  â€¢  ');
+      .join(' • ');
 
   int get _durasiJam => widget.durasiJam;
 
@@ -158,7 +158,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (paid == true) {
           PushNotificationService.showLocalNotification(
             title: 'Pembayaran Berhasil',
-            body: '${widget.namaLapangan} â€¢ ${widget.tanggal} â€¢ ${widget.jam}',
+            body: '${widget.namaLapangan} • ${widget.tanggal} • ${widget.jam}',
           );
           Navigator.pushAndRemoveUntil(
             context,

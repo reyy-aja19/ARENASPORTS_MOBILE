@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -21,23 +21,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final TextEditingController _confirmController = TextEditingController();
   bool _isLoading = false;
 
+  static final RegExp _gmailPattern = RegExp(r'^[^@\s]+@gmail\.com$');
+
+  bool _isGmail(String value) => _gmailPattern.hasMatch(value.trim());
+
   Future<void> _handleRegister() async {
     final String name = _nameController.text.trim();
-    final String email = _emailController.text.trim();
+    final String email = _emailController.text.trim().toLowerCase();
     final String phone = _phoneController.text.trim();
     final String password = _passwordController.text.trim();
     final String confirm = _confirmController.text.trim();
 
     if (name.isEmpty || email.isEmpty || password.isEmpty) {
-      _showSnackBar(
-        "Nama, email, dan password wajib diisi!",
-        Colors.orange,
-      );
+      _showSnackBar("Nama, email, dan password wajib diisi!", Colors.orange);
       return;
     }
 
-    if (!email.contains('@')) {
-      _showSnackBar("Masukkan email yang valid.", Colors.orange);
+    if (!_isGmail(email)) {
+      _showSnackBar(
+        "Email harus menggunakan @gmail.com yang valid. Contoh: nama@gmail.com",
+        Colors.orange,
+      );
       return;
     }
 
@@ -64,7 +68,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Navigator.pushReplacementNamed(context, '/success_auth');
       }
     } on ApiException catch (e) {
-      _showSnackBar(e.message, Colors.red);
+      _showSnackBar(_friendlyRegisterError(e), Colors.red);
     } catch (e) {
       _showSnackBar("Gagal mendaftar: $e", Colors.red);
     } finally {
@@ -186,7 +190,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           const SizedBox(height: 14),
           _styledField(
-            label: 'Email',
+            label: 'Email (@gmail.com)',
             controller: _emailController,
             icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
@@ -378,6 +382,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  String _friendlyRegisterError(ApiException error) {
+    final message = error.message.toLowerCase();
+    if (message.contains('email has already been taken') ||
+        message.contains('email sudah') ||
+        message.contains('sudah digunakan') && message.contains('email')) {
+      return 'Email sudah digunakan. Silakan login atau gunakan email lain.';
+    }
+    if (message.contains('nomor whatsapp sudah digunakan') ||
+        message.contains('phone has already been taken')) {
+      return 'Nomor HP sudah digunakan akun lain.';
+    }
+    if (message.contains('email') &&
+        (message.contains('format') || message.contains('valid'))) {
+      return 'Email harus menggunakan @gmail.com yang valid.';
+    }
+    return error.message;
   }
 
   void _showSnackBar(String message, Color color) {

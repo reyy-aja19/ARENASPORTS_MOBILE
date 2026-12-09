@@ -67,17 +67,18 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkLogin() async {
-    final startupResults = await Future.wait<dynamic>([
+    await Future.wait<dynamic>([
       SessionService.isLoggedIn(),
       Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
       Future<void>.delayed(const Duration(milliseconds: 2400)),
     ]);
     if (!mounted) return;
 
-    final loggedIn = startupResults.first as bool;
     await PushNotificationService.init();
     if (!mounted) return;
-    Navigator.pushReplacementNamed(context, loggedIn ? '/home' : '/login');
+    // Guest boleh menjelajah aplikasi; aksi yang butuh akun dijaga di layar
+    // masing-masing (booking, open match, riwayat, poin, profil, dll).
+    Navigator.pushReplacementNamed(context, '/home');
   }
 
   @override

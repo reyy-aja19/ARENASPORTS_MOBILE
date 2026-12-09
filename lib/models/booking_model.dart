@@ -1,4 +1,4 @@
-﻿import 'field_model.dart';
+import 'field_model.dart';
 
 class PaymentModel {
   final int id;
@@ -81,7 +81,12 @@ class PaymentModel {
       amount: _int(json['amount']),
       status: _string(json['status']) ?? 'Menunggu',
       paidAt: _date(json['paid_at']),
-      expiresAt: _date(json['expires_at'] ?? json['expired_at'] ?? json['payment_expires_at'] ?? json['expiry_time']),
+      expiresAt: _date(
+        json['expires_at'] ??
+            json['expired_at'] ??
+            json['payment_expires_at'] ??
+            json['expiry_time'],
+      ),
       transactionId: _string(json['transaction_id']),
       midtransOrderId: _string(json['midtrans_order_id']),
       hasSnapToken: json['has_snap_token'] == true,
@@ -101,6 +106,8 @@ class BookingExtensionModel {
   final String status;
   final String? note;
   final PaymentModel? payment;
+  final DateTime? createdAt;
+  final DateTime? expiredAt;
 
   const BookingExtensionModel({
     required this.id,
@@ -111,7 +118,34 @@ class BookingExtensionModel {
     required this.status,
     this.note,
     this.payment,
+    this.createdAt,
+    this.expiredAt,
   });
+
+  String get paymentMethod => (payment?.method ?? '').trim();
+
+  bool get isCash =>
+      const {'cash', 'tunai'}.contains(paymentMethod.toLowerCase());
+
+  bool get isWaitingPayment {
+    final value = status.trim().toLowerCase();
+    final waiting = value.contains('menunggu') || value == 'pending';
+    if (!waiting) return false;
+    if (payment?.isPaid == true) return false;
+    final method = paymentMethod.toLowerCase();
+    return method == 'midtrans' || method == 'cash' || method == 'tunai';
+  }
+
+  /// Batas pembayaran perpanjangan mengikuti web:
+  /// Tunai/Cash 60 menit, Midtrans 15 menit.
+  DateTime? get paymentExpiresAt {
+    final direct = expiredAt ?? payment?.expiresAt;
+    if (direct != null) return direct;
+    final created = createdAt;
+    if (created == null) return null;
+    final minutes = isCash ? 60 : 15;
+    return created.add(Duration(minutes: minutes));
+  }
 
   factory BookingExtensionModel.fromJson(Map<String, dynamic> json) {
     return BookingExtensionModel(
@@ -127,6 +161,10 @@ class BookingExtensionModel {
               Map<String, dynamic>.from(json['payment'] as Map),
             )
           : null,
+      createdAt: _date(json['created_at']),
+      expiredAt: _date(
+        json['expires_at'] ?? json['expired_at'] ?? json['payment_expires_at'],
+      ),
     );
   }
 }
@@ -174,15 +212,24 @@ class BookingModel {
 
   String get bookingCode => '#BK${id.toString().padLeft(6, '0')}';
 
+  bool get isCashPayment =>
+      const {'cash', 'tunai'}.contains(paymentMethod.toLowerCase());
+
+  /// Batas pembayaran mengikuti web:
+  /// Cash/Tunai 60 menit, Midtrans 15 menit.
   DateTime? get paymentExpiresAt {
+    final direct = expiresAt ?? payment?.expiresAt;
+    if (direct != null) return direct;
     final created = createdAt;
-    return expiresAt ?? payment?.expiresAt ?? created?.add(const Duration(minutes: 30));
+    if (created == null) return null;
+    return created.add(Duration(minutes: isCashPayment ? 60 : 15));
   }
 
   bool get isWaitingPayment {
-    return bookingStatusKey == 'menunggu_pembayaran' &&
-        paymentMethod.toLowerCase() == 'midtrans' &&
-        !isPaid;
+    if (isPaid) return false;
+    if (bookingStatusKey != 'menunggu_pembayaran') return false;
+    final method = paymentMethod.toLowerCase();
+    return method == 'midtrans' || method == 'cash' || method == 'tunai';
   }
 
   String get _rawStatus => effectiveStatus.trim().isNotEmpty
@@ -208,7 +255,13 @@ class BookingModel {
     if (const {'selesai', 'completed', 'complete', 'done'}.contains(value)) {
       return 'selesai';
     }
-    if (const {'lunas', 'settlement', 'capture', 'success', 'paid'}.contains(value)) {
+    if (const {
+      'lunas',
+      'settlement',
+      'capture',
+      'success',
+      'paid',
+    }.contains(value)) {
       return 'lunas';
     }
     if (const {
@@ -220,7 +273,12 @@ class BookingModel {
     }.contains(value)) {
       return 'menunggu_konfirmasi';
     }
-    if (const {'dp', 'down_payment', 'partial', 'partially_paid'}.contains(value)) {
+    if (const {
+      'dp',
+      'down_payment',
+      'partial',
+      'partially_paid',
+    }.contains(value)) {
       return 'menunggu_pembayaran';
     }
     if (const {'menunggu', 'pending', 'unpaid'}.contains(value)) {
@@ -294,8 +352,12 @@ class BookingModel {
   String get bookingStatusLabel {
     switch (bookingStatusKey) {
       case 'menunggu_pembayaran':
-        if (const {'dp', 'down_payment', 'partial', 'partially_paid'}
-            .contains(_rawStatus)) {
+        if (const {
+          'dp',
+          'down_payment',
+          'partial',
+          'partially_paid',
+        }.contains(_rawStatus)) {
           return 'DP Dibayar';
         }
         return 'Menunggu Pembayaran';
@@ -365,7 +427,9 @@ class BookingModel {
     try {
       final date = bookingDate.trim();
       final time = startTime.trim();
-      if (date.isEmpty || date == '-' || time.isEmpty || time == '-') return null;
+      if (date.isEmpty || date == '-' || time.isEmpty || time == '-') {
+        return null;
+      }
       final datePart = date.length >= 10 ? date.substring(0, 10) : date;
       final t = time.length >= 5 ? time.substring(0, 5) : time;
       return DateTime.parse('${datePart}T$t:00');
@@ -379,7 +443,9 @@ class BookingModel {
       id: _int(json['id']),
       status: _string(json['status']) ?? 'Menunggu',
       effectiveStatus:
-          _string(json['effective_status']) ?? _string(json['status']) ?? 'Menunggu',
+          _string(json['effective_status']) ??
+          _string(json['status']) ??
+          'Menunggu',
       paymentMethod: _string(json['payment_method']) ?? 'Cash',
       bookingDate: _string(json['booking_date']) ?? '-',
       startTime: _string(json['start_time']) ?? '-',
@@ -387,7 +453,15 @@ class BookingModel {
       hours: _int(json['hours']),
       totalPrice: _int(json['total_price']),
       createdAt: _date(json['created_at']),
-      expiresAt: _date(json['expires_at'] ?? json['expired_at'] ?? json['payment_expires_at'] ?? json['expiry_time'] ?? (json['payment'] is Map ? (json['payment'] as Map)['expires_at'] : null)), 
+      expiresAt: _date(
+        json['expires_at'] ??
+            json['expired_at'] ??
+            json['payment_expires_at'] ??
+            json['expiry_time'] ??
+            (json['payment'] is Map
+                ? (json['payment'] as Map)['expires_at']
+                : null),
+      ),
       court: json['court'] is Map
           ? CourtModel.fromJson(Map<String, dynamic>.from(json['court'] as Map))
           : null,
@@ -401,14 +475,15 @@ class BookingModel {
           ? null
           : _int(json['open_match_id']),
       hasReview: json['has_review'] == true,
-      paymentProofUrl: _string(json['payment_proof_url']) ??
+      paymentProofUrl:
+          _string(json['payment_proof_url']) ??
           _string(json['payment_proof']) ??
           _string(json['proof_url']) ??
           _string(json['bukti_pembayaran']) ??
           (json['payment'] is Map
               ? (_string((json['payment'] as Map)['payment_proof_url']) ??
-                  _string((json['payment'] as Map)['payment_proof']) ??
-                  _string((json['payment'] as Map)['proof_url']))
+                    _string((json['payment'] as Map)['payment_proof']) ??
+                    _string((json['payment'] as Map)['proof_url']))
               : null),
       extensions: (json['extensions'] as List? ?? [])
           .whereType<Map>()
@@ -435,7 +510,3 @@ DateTime? _date(dynamic value) {
   if (value == null) return null;
   return DateTime.tryParse(value.toString())?.toLocal();
 }
-
-
-
-

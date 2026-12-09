@@ -82,21 +82,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     bool hasPin = false;
     int lockTimeout = PinService.defaultLockTimeoutSeconds;
     try {
-      bioEnabled = await PinService.instance
-          .isBiometricEnabled()
-          .timeout(const Duration(seconds: 3), onTimeout: () => false);
-      lockEnabled = await PinService.instance
-          .isLockEnabled()
-          .timeout(const Duration(seconds: 3), onTimeout: () => false);
-      hasPin = await PinService.instance
-          .hasPin()
-          .timeout(const Duration(seconds: 3), onTimeout: () => false);
-      lockTimeout = await PinService.instance
-          .lockTimeoutSeconds()
-          .timeout(
-            const Duration(seconds: 3),
-            onTimeout: () => PinService.defaultLockTimeoutSeconds,
-          );
+      bioEnabled = await PinService.instance.isBiometricEnabled().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+      lockEnabled = await PinService.instance.isLockEnabled().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+      hasPin = await PinService.instance.hasPin().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+      lockTimeout = await PinService.instance.lockTimeoutSeconds().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => PinService.defaultLockTimeoutSeconds,
+      );
     } catch (_) {}
     if (!mounted) return;
     setState(() {
@@ -261,10 +262,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await AppLockService.instance.refresh();
       await _refreshSecurityState();
       if (!mounted) return;
-      _showSnackBar(
-        'Kunci aplikasi diaktifkan.',
-        const Color(0xFF00A32A),
-      );
+      _showSnackBar('Kunci aplikasi diaktifkan.', const Color(0xFF00A32A));
       return;
     }
 
@@ -274,10 +272,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await AppLockService.instance.refresh();
     await _refreshSecurityState();
     if (!mounted) return;
-    _showSnackBar(
-      'Kunci aplikasi dinonaktifkan.',
-      const Color(0xFF00A32A),
-    );
+    _showSnackBar('Kunci aplikasi dinonaktifkan.', const Color(0xFF00A32A));
   }
 
   Future<void> _toggleBiometrics(bool value) async {
@@ -420,66 +415,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (confirmed && mounted) _handleLogout();
   }
 
-  void _showDeleteAccountDialog() async {
-    final passwordController = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus Akun'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Tindakan ini permanen. Akun dan data terkait dapat dihapus dan tidak bisa dikembalikan.',
-              style: TextStyle(height: 1.4),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Password (jika diminta)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus Akun'),
-          ),
-        ],
-      ),
-    );
-
-    final password = passwordController.text.trim();
-    passwordController.dispose();
-
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await AuthApi.deleteAccount(password: password.isEmpty ? null : password);
-      if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      _showSnackBar(e.message, Colors.red);
-    } catch (e) {
-      if (!mounted) return;
-      _showSnackBar('Gagal menghapus akun: $e', Colors.red);
-    }
-  }
-
   String _getInitials(String name) {
     if (name.trim().isEmpty) return 'U';
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -524,7 +459,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'Profile Saya',
+                            'Profil Saya',
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -799,14 +734,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Navigator.pushNamed(context, '/chatbot');
                           },
                         ),
-                        _buildDivider(),
-                        _buildListTileItem(
-                          icon: Icons.delete_forever_outlined,
-                          title: 'Hapus Akun',
-                          subtitle: 'Hapus akun dan data Anda secara permanen',
-                          destructive: true,
-                          onTap: _showDeleteAccountDialog,
-                        ),
                       ]),
 
                       const SizedBox(height: 36),
@@ -864,9 +791,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required VoidCallback onTap,
     bool destructive = false,
   }) {
-    final iconColor = destructive ? const Color(0xFFDC2626) : const Color(0xFF64748B);
-    final titleColor = destructive ? const Color(0xFFDC2626) : const Color(0xFF1E293B);
-    final trailingColor = destructive ? const Color(0xFFFCA5A5) : const Color(0xFF94A3B8);
+    final iconColor = destructive
+        ? const Color(0xFFDC2626)
+        : const Color(0xFF64748B);
+    final titleColor = destructive
+        ? const Color(0xFFDC2626)
+        : const Color(0xFF1E293B);
+    final trailingColor = destructive
+        ? const Color(0xFFFCA5A5)
+        : const Color(0xFF94A3B8);
 
     return Material(
       color: Colors.transparent,
@@ -897,18 +830,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         subtitle,
                         style: TextStyle(
                           fontSize: 11,
-                          color: destructive ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
+                          color: destructive
+                              ? const Color(0xFFEF4444)
+                              : const Color(0xFF94A3B8),
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                size: 20,
-                color: trailingColor,
-              ),
+              Icon(Icons.chevron_right, size: 20, color: trailingColor),
             ],
           ),
         ),

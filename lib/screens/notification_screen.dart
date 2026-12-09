@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/notification_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../services/push_notification_service.dart';
 import '../services/session_service.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/top_banner.dart';
@@ -68,21 +69,36 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 
   Future<void> _markRead(NotificationModel notif) async {
-    if (!_isLoggedIn || notif.isRead) return;
-    try {
-      await ApiService.instance.markNotificationRead(notif.id);
-      if (!mounted) return;
-      setState(() {
-        _notifications = _notifications
-            .map(
-              (item) =>
-                  item.id == notif.id ? item.copyWith(isRead: true) : item,
-            )
-            .toList();
-      });
-    } on ApiException {
-      // Biarkan notifikasi tetap tampil walau penandaan gagal.
+    if (_isLoggedIn) {
+      try {
+        if (!notif.isRead) {
+          await ApiService.instance.markNotificationRead(notif.id);
+          if (mounted) {
+            setState(() {
+              _notifications = _notifications
+                  .map(
+                    (item) => item.id == notif.id
+                        ? item.copyWith(isRead: true)
+                        : item,
+                  )
+                  .toList();
+            });
+          }
+        }
+      } on ApiException {
+        // Biarkan notifikasi tetap tampil walau penandaan gagal.
+      }
     }
+
+    // Arahkan ke halaman tujuan sesuai payload lengkap notifikasi.
+    final data = <String, dynamic>{
+      ...notif.data,
+      'type': notif.type,
+      'action': notif.action,
+      'reference_id': notif.referenceId,
+      if (notif.url != null) 'url': notif.url!,
+    };
+    PushNotificationService.handleMessageNavigation(data);
   }
 
   Future<void> _delete(NotificationModel notif) async {

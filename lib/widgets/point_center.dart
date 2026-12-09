@@ -504,8 +504,59 @@ class _PointCenterState extends State<PointCenter> {
           const SizedBox(width: 10),
           _summaryMetric('Ditukarkan', '$_totalSpentPoints'),
         ]),
+        if (_pointBalances.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const Text('Poin per venue asal', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          ..._pointBalances.take(4).map(_buildPointBalanceRow),
+          if (_pointExpiryNote().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_pointExpiryNote(), style: const TextStyle(color: Colors.white70, fontSize: 10.5, height: 1.3)),
+            ),
+        ],
       ]),
     );
+  }
+
+  Widget _buildPointBalanceRow(Map<String, dynamic> b) {
+    final venue = (b['venue_name'] ?? b['venue'] ?? b['scope_name'] ?? b['name'] ?? 'ArenaSports (Global)').toString();
+    final available = (b['available_points'] ?? b['points'] ?? b['balance'] ?? b['remaining_points'] ?? 0);
+    final earned = (b['earned_total'] ?? b['earned_points'] ?? b['earned']);
+    final spent = (b['spent_total'] ?? b['spent_points'] ?? b['spent']);
+    final expiry = _extractExpiry(b);
+    final detail = <String>[
+      if (earned != null) 'Didapat ${earned.toString()}',
+      if (spent != null) 'Dipakai ${spent.toString()}',
+      if (expiry != null) 'Berlaku s/d ${_formatDate(expiry)}',
+    ].join(' • ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(color: Colors.white.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(venue, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+          if (detail.isNotEmpty) Text(detail, style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.3)),
+        ])),
+        const SizedBox(width: 8),
+        Text('${available.toString()} poin', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+      ]),
+    );
+  }
+
+  String _pointExpiryNote() {
+    final hasExpiry = _pointBalances.any((b) => _extractExpiry(b) != null);
+    if (hasExpiry) return 'Masa berlaku poin mengikuti ketentuan tiap venue/scope.';
+    return 'Masa berlaku poin mengikuti ketentuan venue/scope asal booking (jika berlaku).';
+  }
+
+  String? _extractExpiry(Map<String, dynamic> m) {
+    for (final key in const ['expires_at', 'expired_at', 'expiry_date', 'point_expires_at', 'valid_until', 'valid_to', 'ends_at']) {
+      final v = m[key]?.toString().trim();
+      if (v != null && v.isNotEmpty && v.toLowerCase() != 'null') return v;
+    }
+    return null;
   }
 
   Widget _summaryMetric(String label, String value) {
@@ -578,80 +629,159 @@ class _PointCenterState extends State<PointCenter> {
     final type = (reward['type'] ?? '').toString();
     final typeLabel = (reward['type_label'] ?? (type == 'physical' ? 'Barang Fisik' : type == 'discount_voucher' ? 'Voucher Diskon' : 'Voucher Jam Bermain')).toString();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFECEFF3)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 3))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            child: Stack(
-              children: [
-                AppNetworkImage(imageUrl, width: double.infinity, height: 110, fit: BoxFit.cover,
-                  errorWidget: Container(height: 110, color: const Color(0xFFF3F7F4), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 34))),
-                Positioned(top: 8, left: 8, child: _typeBadge(typeLabel, type)),
-              ],
+    return InkWell(
+      onTap: () => _showRewardDetail(reward),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFECEFF3)),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 3))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: Stack(
+                children: [
+                  AppNetworkImage(imageUrl, width: double.infinity, height: 110, fit: BoxFit.cover,
+                    errorWidget: Container(height: 110, color: const Color(0xFFF3F7F4), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 34))),
+                  Positioned(top: 8, left: 8, child: _typeBadge(typeLabel, type)),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B), height: 1.2)),
-                const SizedBox(height: 4),
-                Text(
-                  description.isNotEmpty ? description : (reward['benefit_label'] ?? '').toString(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.3),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  venueName ?? 'ArenaSports (Global)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569), fontWeight: FontWeight.w500),
-                ),
-                const Spacer(),
-                Text('$cost Poin', style: const TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w800, fontSize: 13)),
-                if (stock != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text('Stok: $stock', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B), height: 1.2)),
+                  const SizedBox(height: 4),
+                  Text(
+                    description.isNotEmpty ? description : (reward['benefit_label'] ?? '').toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.3),
                   ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  height: 38,
-                  child: ElevatedButton(
-                    onPressed: canRedeem && !_isProcessingRedeem ? () => _handleRedeem(reward) : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00A32A),
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: const Color(0xFFE9ECEF),
-                      disabledForegroundColor: const Color(0xFF6B7280),
-                      elevation: 0,
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  const SizedBox(height: 6),
+                  Text(
+                    venueName ?? 'ArenaSports (Global)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569), fontWeight: FontWeight.w500),
+                  ),
+                  const Spacer(),
+                  Text('$cost Poin', style: const TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w800, fontSize: 13)),
+                  if (stock != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text('Stok: $stock', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
                     ),
-                    child: isProcessingThis
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text(
-                            outOfStock ? 'Stok Habis' : (availablePoints < cost ? 'Poin Kurang' : 'Tukar Poin'),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                          ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 38,
+                    child: ElevatedButton(
+                      onPressed: canRedeem && !_isProcessingRedeem ? () => _handleRedeem(reward) : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00A32A),
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0xFFE9ECEF),
+                        disabledForegroundColor: const Color(0xFF6B7280),
+                        elevation: 0,
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: isProcessingThis
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : Text(
+                              outOfStock ? 'Stok Habis' : (availablePoints < cost ? 'Poin Kurang' : 'Tukar Poin'),
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                    ),
                   ),
-                ),
-              ]),
+                ]),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  void _showRewardDetail(Map<String, dynamic> reward) {
+    final title = reward['title']?.toString() ?? reward['name']?.toString() ?? 'Reward';
+    final description = reward['description']?.toString().trim();
+    final terms = (reward['terms'] ?? reward['term'] ?? reward['syarat'] ?? reward['redeem_terms'] ?? reward['conditions'])?.toString().trim();
+    final imageUrl = _rewardImageUrl(reward);
+    final cost = (reward['points_required'] as num?)?.toInt() ?? (reward['points'] as num?)?.toInt() ?? 0;
+    final venueName = _rewardVenue(reward) ?? 'ArenaSports (Global)';
+    final stock = (reward['stock'] as num?)?.toInt();
+    final type = (reward['type'] ?? '').toString();
+    final typeLabel = (reward['type_label'] ?? (type == 'physical' ? 'Barang Fisik' : type == 'discount_voucher' ? 'Voucher Diskon' : 'Voucher Jam Bermain')).toString();
+    final validUntil = _extractExpiry(reward);
+    final validity = validUntil != null ? _formatDate(validUntil) : 'Mengikuti ketentuan reward / selama stok tersedia';
+    final pointsRule = 'Poin yang dipakai harus berasal dari venue/scope yang sesuai dengan reward ini.';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 14, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(99)))),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: AppNetworkImage(imageUrl, width: double.infinity, height: 170, fit: BoxFit.cover,
+                  errorWidget: Container(height: 170, color: const Color(0xFFF3F7F4), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 44))),
+              ),
+              const SizedBox(height: 14),
+              _typeBadge(typeLabel, type),
+              const SizedBox(height: 8),
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
+              const SizedBox(height: 10),
+              _detailInfoRow('Jumlah poin', '$cost poin'),
+              _detailInfoRow('Masa berlaku', validity),
+              _detailInfoRow('Venue asal poin', venueName),
+              _detailInfoRow('Stok', stock == null ? 'Tersedia' : (stock <= 0 ? 'Habis' : stock.toString())),
+              const SizedBox(height: 10),
+              const Text('Syarat penukaran', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1E2A2B))),
+              const SizedBox(height: 6),
+              Text(
+                (terms != null && terms.isNotEmpty) ? terms : ((description != null && description.isNotEmpty) ? description : 'Tukarkan poin sesuai jumlah yang dibutuhkan. Tunjukkan kode redeem ke admin venue saat digunakan.'),
+                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700, height: 1.45),
+              ),
+              const SizedBox(height: 8),
+              Text(pointsRule, style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () { Navigator.pop(ctx); _handleRedeem(reward); },
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A), padding: const EdgeInsets.symmetric(vertical: 12)),
+                  child: const Text('Tukar Poin Ini', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600))),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E2A2B)))),
+      ]),
     );
   }
 
@@ -668,24 +798,40 @@ class _PointCenterState extends State<PointCenter> {
     );
   }
 
+  String _normalizeRedemptionStatus(Map<String, dynamic> redemption) {
+    final raw = (redemption['status'] ?? '').toString().toLowerCase().trim();
+    final isUsed = redemption['is_used'] == true || raw.contains('terpakai') || raw.contains('used') || raw == 'sudah digunakan';
+    final isExpired = redemption['is_expired'] == true || raw.contains('kedaluwarsa') || raw.contains('expired');
+    if (isExpired) return 'Kedaluwarsa';
+    if (isUsed) return 'Sudah digunakan';
+    if (raw.contains('tolak') || raw.contains('reject') || raw.contains('declin')) return 'Ditolak';
+    if (raw.contains('setuju') || raw.contains('approve') || raw.contains('aktif') || raw.contains('active') || raw.contains('ready') || raw.contains('siap')) return 'Disetujui';
+    if (raw.contains('menunggu') || raw.contains('pending') || raw.contains('proses')) return 'Menunggu';
+    if (raw.isEmpty) return 'Menunggu';
+    // fallback: capitalize original
+    return redemption['status'].toString();
+  }
+
   Widget _buildRedemptionCard(Map<String, dynamic> redemption) {
     final title = redemption['reward_title']?.toString() ?? 'Reward';
     final code = redemption['qr_code']?.toString() ?? '-';
-    final status = redemption['status']?.toString() ?? '-';
+    final status = _normalizeRedemptionStatus(redemption);
     final redeemedAt = redemption['redeemed_at']?.toString();
     final venueName = _rewardVenue(redemption);
     final type = (redemption['reward_type'] ?? redemption['reward']?['type'] ?? '').toString();
     final typeLabel = (redemption['reward_type_label'] ?? (type == 'discount_voucher' ? 'Voucher Diskon' : type == 'playtime_voucher' ? 'Voucher Jam Bermain' : 'Barang Fisik')).toString();
     final expiresAt = redemption['expires_at']?.toString();
-    final isUsed = redemption['is_used'] == true || status.toLowerCase() == 'terpakai';
-    final isExpired = redemption['is_expired'] == true || status.toLowerCase() == 'kedaluwarsa';
-    final isActiveVoucher = (type == 'discount_voucher' || type == 'playtime_voucher') && !isUsed && !isExpired && (redemption['can_use'] == true || status.toLowerCase() == 'aktif');
+    final rawStatus = (redemption['status'] ?? '').toString().toLowerCase();
+    final isUsed = status == 'Sudah digunakan';
+    final isExpired = status == 'Kedaluwarsa' || redemption['is_expired'] == true || rawStatus.contains('kedaluwarsa');
+    final isActiveVoucher = (type == 'discount_voucher' || type == 'playtime_voucher') && !isUsed && !isExpired && (redemption['can_use'] == true || status == 'Disetujui');
 
     Color chipColor;
     Color chipBg;
     if (isExpired) { chipColor = const Color(0xFFB91C1C); chipBg = const Color(0xFFFEE2E2); }
+    else if (status == 'Ditolak') { chipColor = const Color(0xFFB91C1C); chipBg = const Color(0xFFFEE2E2); }
     else if (isUsed) { chipColor = const Color(0xFFB45309); chipBg = const Color(0xFFFFF7ED); }
-    else if (status.toLowerCase().contains('menunggu')) { chipColor = const Color(0xFF1D4ED8); chipBg = const Color(0xFFEFF6FF); }
+    else if (status == 'Menunggu') { chipColor = const Color(0xFF1D4ED8); chipBg = const Color(0xFFEFF6FF); }
     else { chipColor = const Color(0xFF047857); chipBg = const Color(0xFFECFDF5); }
 
     return Container(

@@ -7,6 +7,9 @@ class NotificationModel {
   final bool isRead;
   final DateTime createdAt;
   final String? url;
+  final String? action;
+  final String? referenceId;
+  final Map<String, dynamic> data;
 
   NotificationModel({
     String? id,
@@ -16,10 +19,22 @@ class NotificationModel {
     this.type = 'info',
     this.isRead = false,
     DateTime? createdAt,
-    this.url,
+    String? url,
+    String? action,
+    String? referenceId,
+    Map<String, dynamic>? data,
   }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+       url = _cleanString(url),
+       action = _cleanString(action),
+       referenceId = _cleanString(referenceId),
+       data = data ?? <String, dynamic>{},
        createdAt = createdAt ?? DateTime.now(),
        time = time ?? _formatTime(createdAt ?? DateTime.now());
+
+  static String? _cleanString(String? value) {
+    final trimmed = value?.trim();
+    return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
 
   static String _formatTime(DateTime value) {
     final now = DateTime.now();
@@ -50,6 +65,11 @@ class NotificationModel {
       isRead: json['is_read'] == true || json['isRead'] == true,
       createdAt: createdAt,
       url: json['url']?.toString(),
+      action: json['action']?.toString(),
+      referenceId: json['reference_id']?.toString(),
+      data: (json['data'] is Map)
+          ? Map<String, dynamic>.from(json['data'] as Map)
+          : <String, dynamic>{},
     );
   }
 
@@ -62,9 +82,18 @@ class NotificationModel {
     'is_read': isRead,
     'created_at': createdAt.toIso8601String(),
     'url': url,
+    'action': action,
+    'reference_id': referenceId,
+    'data': data,
   };
 
-  NotificationModel copyWith({bool? isRead}) => NotificationModel(
+  NotificationModel copyWith({
+    bool? isRead,
+    String? url,
+    String? action,
+    String? referenceId,
+    Map<String, dynamic>? data,
+  }) => NotificationModel(
     id: id,
     title: title,
     message: message,
@@ -72,6 +101,9 @@ class NotificationModel {
     type: type,
     isRead: isRead ?? this.isRead,
     createdAt: createdAt,
-    url: url,
+    url: url ?? this.url,
+    action: action ?? this.action,
+    referenceId: referenceId ?? this.referenceId,
+    data: data ?? this.data,
   );
 }

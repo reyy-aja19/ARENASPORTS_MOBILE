@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -33,6 +33,13 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
+  static final RegExp _gmailPattern = RegExp(r'^[^@\s]+@gmail\.com$');
+  static final RegExp _phonePattern = RegExp(r'^\+?[0-9][0-9\s-]{6,}$');
+
+  bool _isGmail(String value) => _gmailPattern.hasMatch(value.trim());
+
+  bool _isPhone(String value) => _phonePattern.hasMatch(value.trim());
+
   bool _looksLikeEmailWithoutAt(String value) {
     final v = value.trim();
     if (v.isEmpty || v.contains('@')) return false;
@@ -53,7 +60,12 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             Icon(Icons.alternate_email_rounded, color: Color(0xFFDC2626)),
             SizedBox(width: 8),
-            Expanded(child: Text('Email belum lengkap', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+            Expanded(
+              child: Text(
+                'Email belum lengkap',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
           ],
         ),
         content: const Text(
@@ -63,7 +75,13 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK', style: TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w700)),
+            child: const Text(
+              'OK',
+              style: TextStyle(
+                color: Color(0xFF00A32A),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -85,6 +103,23 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    // Email wajib Gmail; nomor HP tetap diizinkan.
+    final hasAt = email.contains('@');
+    if (hasAt && !_isGmail(email)) {
+      _showSnackBar(
+        'Email harus menggunakan alamat @gmail.com. Contoh: nama@gmail.com',
+        Colors.red,
+      );
+      return;
+    }
+    if (!hasAt && !_isPhone(email)) {
+      _showSnackBar(
+        'Masukkan nomor HP yang valid atau email @gmail.com.',
+        Colors.orange,
+      );
+      return;
+    }
+
     if (password.length < 8) {
       setState(() => _passwordError = 'Minimal 8 karakter');
       return;
@@ -93,7 +128,10 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await AuthApi.login(identifier: email, password: password);
+      await AuthApi.login(
+        identifier: hasAt ? email.toLowerCase() : email,
+        password: password,
+      );
       if (mounted) {
         Navigator.pushReplacementNamed(context, '/home');
       }
@@ -168,47 +206,47 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Image.asset(
-                      'assets/images/arenasports_icon.png',
-                      width: 140,
-                      height: 64,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'ARENASPORTS',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/images/arenasports_icon.png',
+                        width: 140,
+                        height: 64,
+                        fit: BoxFit.contain,
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'FIND YOUR GAME',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFFA5EFBF),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(height: 16),
+                      const Text(
+                        'ARENASPORTS',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      const Text(
+                        'FIND YOUR GAME',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFFA5EFBF),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              _buildCard(),
-              const SizedBox(height: 40),
-            ],
-          ),
+                const SizedBox(height: 20),
+                _buildCard(),
+                const SizedBox(height: 40),
+              ],
+            ),
           ),
         ),
       ),
@@ -301,7 +339,7 @@ class _LoginScreenState extends State<LoginScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _styledField(
-          label: 'Email / No. HP',
+          label: 'Email @gmail.com / No. HP',
           controller: _emailController,
           icon: Icons.alternate_email_rounded,
           keyboardType: TextInputType.emailAddress,
@@ -320,10 +358,15 @@ class _LoginScreenState extends State<LoginScreen> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
-            onPressed: _isLoading ? null : () => Navigator.pushNamed(context, '/forgot-password'),
+            onPressed: _isLoading
+                ? null
+                : () => Navigator.pushNamed(context, '/forgot-password'),
             child: const Text(
               'Lupa Password?',
-              style: TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: Color(0xFF00A32A),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
@@ -405,7 +448,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
                   size: 20,
-                  color: hasError ? const Color(0xFFDC2626) : const Color(0xFF9CA3AF),
+                  color: hasError
+                      ? const Color(0xFFDC2626)
+                      : const Color(0xFF9CA3AF),
                 ),
                 onPressed: () =>
                     setState(() => _passwordVisible = !_passwordVisible),
@@ -469,8 +514,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-
-
   void _showSnackBar(String message, Color color) {
     if (!mounted) return;
     ScaffoldMessenger.of(
@@ -485,4 +528,3 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 }
-
