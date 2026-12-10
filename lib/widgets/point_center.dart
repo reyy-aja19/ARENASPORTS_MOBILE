@@ -20,7 +20,6 @@ class PointCenter extends StatefulWidget {
 class _PointCenterState extends State<PointCenter> {
   int _userPoints = 0;
   int _totalSpentPoints = 0;
-  int _totalRedeemed = 0;
   int _totalEarnedPoints = 0;
   bool _isGuest = true;
   List<Map<String, dynamic>> _rewards = const [];
@@ -108,8 +107,7 @@ class _PointCenterState extends State<PointCenter> {
       setState(() {
         _userPoints = data.points;
         _totalSpentPoints = data.totalSpentPoints;
-        _totalRedeemed = data.totalRedeemed;
-        _totalEarnedPoints = earned;
+          _totalEarnedPoints = earned;
         _pointBalances = data.pointBalances;
         _rewards = data.rewards;
         _redemptions = data.redemptions;
@@ -1076,27 +1074,7 @@ class _PointCenterState extends State<PointCenter> {
     );
   }
 
-  Widget _fallbackIcon(String title) {
-    IconData icon = Icons.card_giftcard;
-    final lower = title.toLowerCase();
-    if (lower.contains('minuman')) {
-      icon = Icons.local_drink;
-    } else if (lower.contains('diskon') || lower.contains('%')) {
-      icon = Icons.confirmation_number_outlined;
-    } else if (lower.contains('jam') || lower.contains('sewa')) {
-      icon = Icons.access_time_filled;
-    } else if (lower.contains('bola') || lower.contains('lapangan')) {
-      icon = Icons.sports_soccer;
-    }
-
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE6F5EA),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, color: const Color(0xFF00A32A)),
-    );
-  }
+  
 }
+
+

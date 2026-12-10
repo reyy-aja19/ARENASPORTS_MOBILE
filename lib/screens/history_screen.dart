@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -1497,7 +1497,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${e.hours} jam • ${e.previousEndTime} - ${e.newEndTime} • Rp ${e.amount} • ${e.status}',
+                            '${e.hours} jam â€¢ ${e.previousEndTime} - ${e.newEndTime} â€¢ Rp ${e.amount} â€¢ ${e.status}',
                             style: const TextStyle(fontSize: 12),
                           ),
                           if (e.isWaitingPayment)
@@ -2493,3 +2493,5 @@ class _PaymentCountdownState extends State<_PaymentCountdown> {
     );
   }
 }
+
+

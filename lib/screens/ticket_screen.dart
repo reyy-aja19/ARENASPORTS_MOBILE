@@ -6,8 +6,6 @@ import 'package:printing/printing.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
-import '../services/session_service.dart';
-import '../utils/booking_receipt_pdf.dart';
 import '../widgets/skeleton_loading.dart';
 
 /// Tiket digital booking: menampilkan kode booking yang dipindai admin venue.
