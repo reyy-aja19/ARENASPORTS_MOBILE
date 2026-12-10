@@ -10,7 +10,6 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../widgets/app_network_image.dart';
-import '../widgets/skeleton_loading.dart';
 import '../widgets/photo_gallery_screen.dart';
 import '../widgets/venue_card.dart';
 import 'detail_screen.dart';
@@ -30,11 +29,10 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
 
   Position? _position;
   String? _locationName;
-  String? _locationError;
   bool _loadingLocation = true;
 
   List<FieldModel> _venues = const [];
-  bool _loadingVenues = false;
+  bool _loadingVenues = true;
   String? _venuesError;
 
   @override
@@ -47,11 +45,12 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
   Future<void> _detectLocation({bool userInitiated = false}) async {
     setState(() {
       _loadingLocation = true;
-      _locationError = null;
     });
 
     try {
-      final position = await LocationService.currentPosition();
+      final position = await LocationService.currentPosition(
+        requestIfNeeded: userInitiated,
+      );
       if (!mounted) return;
 
       setState(() {
@@ -65,9 +64,12 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
     } on LocationException catch (e) {
       if (!mounted) return;
       setState(() {
+        _position = null;
+        _locationName = null;
         _loadingLocation = false;
-        _locationError = e.message;
       });
+      // Fallback: tampilkan venue tanpa lokasi (acak), tanpa memaksa user.
+      await _loadVenues();
       if (userInitiated) {
         await _promptEnableLocation(e.message);
       }
@@ -123,13 +125,17 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       );
       if (!mounted) return;
 
-      venues.sort((a, b) {
-        final distanceA = _distanceTo(a);
-        final distanceB = _distanceTo(b);
-        if (distanceA == null) return distanceB == null ? 0 : 1;
-        if (distanceB == null) return -1;
-        return distanceA.compareTo(distanceB);
-      });
+      if (_position != null) {
+        venues.sort((a, b) {
+          final distanceA = _distanceTo(a);
+          final distanceB = _distanceTo(b);
+          if (distanceA == null) return distanceB == null ? 0 : 1;
+          if (distanceB == null) return -1;
+          return distanceA.compareTo(distanceB);
+        });
+      } else {
+        venues.shuffle();
+      }
 
       setState(() {
         _venues = venues;
@@ -140,6 +146,12 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       setState(() {
         _loadingVenues = false;
         _venuesError = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingVenues = false;
+        _venuesError = 'Gagal memuat daftar venue. Coba lagi.';
       });
     }
   }
@@ -168,15 +180,17 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hasLocation = _position != null;
+
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
-        title: const Text('Venue Terdekat'),
+        title: Text(hasLocation ? 'Venue Terdekat' : 'Daftar Venue'),
         backgroundColor: Colors.white,
         foregroundColor: _dark,
         actions: [
           IconButton(
-            tooltip: 'Perbarui lokasi',
+            tooltip: hasLocation ? 'Perbarui lokasi' : 'Aktifkan lokasi',
             onPressed: _loadingLocation ? null : () => _detectLocation(userInitiated: true),
             icon: const Icon(Icons.my_location_rounded),
           ),
@@ -186,7 +200,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
         child: RefreshIndicator(
           color: _green,
           onRefresh: () async {
-            await Future.wait([_loadVenues(), _detectLocation(userInitiated: true)]);
+            await _detectLocation(userInitiated: false);
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -197,19 +211,21 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
               _buildSectionHeader(),
               const SizedBox(height: 12),
               if (_loadingVenues)
-                const SkeletonListPage(
-                  itemCount: 4,
-                  itemHeight: 110,
-                  hasHeader: false,
-                  padding: EdgeInsets.symmetric(vertical: 8),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(
+                    child: CircularProgressIndicator(color: _green),
+                  ),
                 )
               else if (_venuesError != null)
                 _buildVenuesError()
               else if (_venues.isEmpty)
                 _buildEmptyVenues()
               else ...[
-                _buildVenueMap(),
-                const SizedBox(height: 16),
+                if (_position != null) ...[
+                  _buildVenueMap(),
+                  const SizedBox(height: 16),
+                ],
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -232,10 +248,16 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
 
   Widget _buildLocationCard() {
     final position = _position;
+    final hasLocation = position != null;
+    final isFallback = !_loadingLocation && !hasLocation;
+
+    final title = isFallback ? 'Lokasi tidak aktif' : 'Lokasi Kamu';
     final subtitle = _loadingLocation
         ? 'Mendeteksi lokasi kamu...'
-        : _locationError ??
-              (_locationName ?? 'Lokasi ditemukan, nama daerah tidak tersedia');
+        : hasLocation
+            ? (_locationName ?? 'Lokasi ditemukan, nama daerah tidak tersedia')
+            : 'Aktifkan lokasi untuk melihat venue terdekat';
+    final actionLabel = hasLocation ? 'Perbarui' : 'Aktifkan Lokasi';
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -249,15 +271,15 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
           Container(
             width: 46,
             height: 46,
-            decoration: const BoxDecoration(
-              color: Color(0xFFEAF7EE),
+            decoration: BoxDecoration(
+              color: hasLocation
+                  ? const Color(0xFFEAF7EE)
+                  : const Color(0xFFFFF3E0),
               shape: BoxShape.circle,
             ),
             child: Icon(
-              _locationError == null
-                  ? Icons.near_me_rounded
-                  : Icons.location_off_outlined,
-              color: _locationError == null ? _green : Colors.orange,
+              hasLocation ? Icons.near_me_rounded : Icons.location_off_outlined,
+              color: hasLocation ? _green : Colors.orange,
             ),
           ),
           const SizedBox(width: 13),
@@ -265,9 +287,9 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Lokasi Kamu',
-                  style: TextStyle(
+                Text(
+                  title,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                     color: _dark,
@@ -277,7 +299,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
                 Text(
                   subtitle,
                   style: TextStyle(
-                    color: _locationError == null
+                    color: hasLocation
                         ? Colors.grey.shade700
                         : Colors.orange.shade800,
                     fontSize: 12,
@@ -304,40 +326,8 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
           else
             TextButton(
               onPressed: () => _detectLocation(userInitiated: true),
-              child: const Text('Perbarui'),
+              child: Text(actionLabel),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLocationError() {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.location_off_outlined,
-            size: 48,
-            color: Colors.orange,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _locationError!,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey.shade700, height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: _detectLocation,
-            style: FilledButton.styleFrom(backgroundColor: _green),
-            icon: const Icon(Icons.my_location_rounded),
-            label: const Text('Aktifkan Lokasi'),
-          ),
         ],
       ),
     );
@@ -361,7 +351,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
               const SizedBox(height: 3),
               Text(
                 _position == null
-                    ? 'Aktifkan lokasi untuk mengurutkan berdasarkan jarak'
+                    ? 'Menampilkan semua venue yang tersedia'
                     : 'Diurutkan dari lokasi kamu saat ini',
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
               ),
@@ -388,32 +378,29 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
   }
 
   Widget _buildVenueMap() {
+    final position = _position;
+    if (position == null) return const SizedBox.shrink();
+
     final venuesWithCoords = _venues
         .where((v) => v.latitude != null && v.longitude != null)
         .toList();
-    if (venuesWithCoords.isEmpty && _position == null) {
-      return const SizedBox.shrink();
-    }
 
-    final center = _position != null
-        ? LatLng(_position!.latitude, _position!.longitude)
-        : LatLng(venuesWithCoords.first.latitude!, venuesWithCoords.first.longitude!);
+    final center = LatLng(position.latitude, position.longitude);
 
     final markers = <Marker>[
-      if (_position != null)
-        Marker(
-          point: LatLng(_position!.latitude, _position!.longitude),
-          width: 36,
-          height: 36,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-            child: const Icon(Icons.my_location, color: Colors.blue, size: 20),
+      Marker(
+        point: center,
+        width: 36,
+        height: 36,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.blue.withValues(alpha: 0.2),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2),
           ),
+          child: const Icon(Icons.my_location, color: Colors.blue, size: 20),
         ),
+      ),
       ...venuesWithCoords.map(
         (venue) => Marker(
           point: LatLng(venue.latitude!, venue.longitude!),
@@ -437,7 +424,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       child: FlutterMap(
         options: MapOptions(
           initialCenter: center,
-          initialZoom: _position != null ? 13 : 12,
+          initialZoom: 13,
         ),
         children: [
           TileLayer(
@@ -493,7 +480,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
           const Icon(Icons.storefront_outlined, size: 48, color: Colors.grey),
           const SizedBox(height: 10),
           Text(
-            'Belum ada venue aktif di sekitar kamu.',
+            'Belum ada venue yang tersedia saat ini.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.grey.shade700),
           ),
@@ -505,7 +492,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
   Widget _buildVenueCard(FieldModel venue) {
     return VenueCard(
       field: venue,
-      distanceMeters: _distanceTo(venue),
+      distanceMeters: _position == null ? null : _distanceTo(venue),
       onTap: () => _openDetail(venue),
     );
   }

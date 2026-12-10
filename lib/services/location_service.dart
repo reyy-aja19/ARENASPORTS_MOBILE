@@ -22,7 +22,10 @@ class LocationService {
   const LocationService._();
 
   /// Mendapatkan posisi pengguna sekaligus menangani izin dan layanan GPS.
-  static Future<Position> currentPosition() async {
+  ///
+  /// Jika [requestIfNeeded] false, pengecekan dilakukan secara diam-diam:
+  /// tidak akan memunculkan prompt izin sistem / tidak meminta permission.
+  static Future<Position> currentPosition({bool requestIfNeeded = true}) async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw const LocationException(
@@ -31,7 +34,7 @@ class LocationService {
       }
 
       var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
+      if (permission == LocationPermission.denied && requestIfNeeded) {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.unableToDetermine) {
@@ -41,8 +44,10 @@ class LocationService {
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.unableToDetermine) {
-        throw const LocationException(
-          'Izin lokasi ditolak. Ketuk tombol lokasi untuk mencoba lagi.',
+        throw LocationException(
+          requestIfNeeded
+              ? 'Izin lokasi ditolak. Ketuk tombol lokasi untuk mencoba lagi.'
+              : 'Izin lokasi belum diberikan.',
         );
       }
       if (permission == LocationPermission.deniedForever) {
