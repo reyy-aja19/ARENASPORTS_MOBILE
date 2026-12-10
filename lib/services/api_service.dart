@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../models/booking_model.dart';
 import '../models/field_model.dart';
 import '../models/notification_model.dart';
+import '../models/promo_model.dart';
 import 'api_client.dart';
 import 'session_service.dart';
 
@@ -14,17 +15,20 @@ class AvailabilitySlot {
     required this.startTime,
     required this.endTime,
     required this.available,
+    this.price = 0,
   });
 
   final String startTime;
   final String endTime;
   final bool available;
+  final int price;
 
   factory AvailabilitySlot.fromJson(Map<String, dynamic> json) {
     return AvailabilitySlot(
       startTime: json['start_time']?.toString() ?? '',
       endTime: json['end_time']?.toString() ?? '',
       available: json['available'] == true,
+      price: _asInt(json['price']),
     );
   }
 }
@@ -36,6 +40,8 @@ class AvailabilityData {
     required this.closing,
     required this.slots,
     required this.price,
+    this.promos = const [],
+    this.promoQuote,
   });
 
   final String date;
@@ -43,8 +49,11 @@ class AvailabilityData {
   final String closing;
   final List<AvailabilitySlot> slots;
   final int price;
+  final List<PromoModel> promos;
+  final PromoQuoteModel? promoQuote;
 
   factory AvailabilityData.fromJson(Map<String, dynamic> json) {
+    final quoteJson = json['promo_quote'];
     return AvailabilityData(
       date: json['date']?.toString() ?? '',
       opening: json['opening']?.toString() ?? '07:00',
@@ -57,8 +66,43 @@ class AvailabilityData {
           )
           .toList(),
       price: _asInt(json['price']),
+      promos: (json['promos'] as List? ?? [])
+          .whereType<Map>()
+          .map((item) => PromoModel.fromJson(Map<String, dynamic>.from(item)))
+          .toList(),
+      promoQuote: quoteJson is Map
+          ? PromoQuoteModel.fromJson(Map<String, dynamic>.from(quoteJson))
+          : null,
     );
   }
+}
+
+class HomeData {
+  const HomeData({required this.raw, required this.promos});
+
+  final Map<String, dynamic> raw;
+  final List<PromoModel> promos;
+}
+
+class VenueDetailData {
+  const VenueDetailData({required this.venue, required this.promos});
+
+  final FieldModel venue;
+  final List<PromoModel> promos;
+}
+
+class PromoListData {
+  const PromoListData({
+    required this.promos,
+    required this.total,
+    required this.page,
+    required this.perPage,
+  });
+
+  final List<PromoModel> promos;
+  final int total;
+  final int page;
+  final int perPage;
 }
 
 /// Data transaksi Midtrans Snap dari backend.
@@ -177,7 +221,7 @@ class ApiService {
 
   static final ApiService instance = ApiService._();
 
-  Future<Map<String, dynamic>> home({double? lat, double? lng}) async {
+  Future<HomeData> home({double? lat, double? lng}) async {
     final data = await ApiClient.instance.get(
       '/home',
       query: _coords(lat, lng),
@@ -187,7 +231,11 @@ class ApiService {
     if (user is Map) {
       await SessionService.updateUser(Map<String, dynamic>.from(user));
     }
-    return map;
+    final promos = (map['promos'] as List? ?? [])
+        .whereType<Map>()
+        .map((item) => PromoModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    return HomeData(raw: map, promos: promos);
   }
 
   Future<List<FieldModel>> venues({
@@ -230,7 +278,7 @@ class ApiService {
         .toList();
   }
 
-  Future<FieldModel> venueDetail(
+  Future<VenueDetailData> venueDetail(
     int venueId, {
     double? lat,
     double? lng,
@@ -240,7 +288,13 @@ class ApiService {
       query: _coords(lat, lng),
       auth: false,
     );
-    return FieldModel.fromJson(_map(_map(data)['venue']));
+    final map = _map(data);
+    final venue = FieldModel.fromJson(_map(map['venue']));
+    final promos = (map['promos'] as List? ?? [])
+        .whereType<Map>()
+        .map((item) => PromoModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    return VenueDetailData(venue: venue, promos: promos);
   }
 
   Future<List<CourtModel>> courts({
@@ -275,10 +329,24 @@ class ApiService {
     return CourtModel.fromJson(_map(_map(data)['court']));
   }
 
-  Future<AvailabilityData> availability(int courtId, String date) async {
+  Future<AvailabilityData> availability(
+    int courtId,
+    String date, {
+    String? startTime,
+    int? hours,
+    List<String>? selectedSlots,
+    Object? promoId, // int, 'auto', or null
+  }) async {
+    final query = <String, dynamic>{
+      'date': date,
+      if (startTime != null && startTime.isNotEmpty) 'start_time': startTime,
+      if (hours != null) 'hours': hours.toString(),
+      if (promoId != null && promoId.toString().isNotEmpty) 'promo_id': promoId.toString(),
+      if (selectedSlots != null && selectedSlots.isNotEmpty) 'selected_slots': selectedSlots,
+    };
     final data = await ApiClient.instance.get(
       '/courts/$courtId/availability',
-      query: {'date': date},
+      query: query,
       auth: false,
     );
     return AvailabilityData.fromJson(_map(data));
@@ -291,6 +359,7 @@ class ApiService {
     required int hours,
     required String paymentMethod,
     int? discountVoucherId,
+    Object? promoId, // int, 'auto', or null
   }) async {
     final data = await ApiClient.instance.post(
       '/bookings',
@@ -301,6 +370,7 @@ class ApiService {
         'hours': hours,
         'payment_method': paymentMethod,
         if (discountVoucherId != null) 'discount_voucher_id': discountVoucherId,
+        if (promoId != null && promoId.toString().isNotEmpty) 'promo_id': promoId.toString(),
       },
     );
     final map = _map(data);
@@ -467,6 +537,43 @@ class ApiService {
 
   Future<void> clearNotifications() async {
     await ApiClient.instance.delete('/notifications');
+  }
+
+  Future<PromoListData> promos({
+    int? venueId,
+    String? type,
+    String? q,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    final data = await ApiClient.instance.get(
+      '/promos',
+      query: {
+        if (venueId != null) 'venue_id': venueId.toString(),
+        if (type != null && type.isNotEmpty) 'type': type,
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+        'page': page.toString(),
+        'per_page': perPage.toString(),
+      },
+      auth: false,
+    );
+    final map = _map(data);
+    final items = (map['promos'] as List? ?? [])
+        .whereType<Map>()
+        .map((item) => PromoModel.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    return PromoListData(
+      promos: items,
+      total: _int(map['total']),
+      page: _int(map['page']) == 0 ? page : _int(map['page']),
+      perPage: _int(map['per_page']) == 0 ? perPage : _int(map['per_page']),
+    );
+  }
+
+  Future<PromoModel> promoDetail(int promoId) async {
+    final data = await ApiClient.instance.get('/promos/$promoId', auth: false);
+    final map = _map(data);
+    return PromoModel.fromJson(_map(map['promo']));
   }
 
   Future<void> registerDeviceToken({

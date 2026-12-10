@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
 import '../models/field_model.dart';
+import '../models/promo_model.dart';
 import '../models/review_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
@@ -47,6 +48,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   AvailabilityData? _availability;
   bool _loadingSlots = true;
   String? _slotsError;
+  List<PromoModel> _promos = const [];
+  PromoQuoteModel? _promoQuote;
+  Object? _selectedPromoId; // null | 'auto' | int
+  bool _loadingQuote = false;
 
 
 
@@ -194,6 +199,22 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return total;
   }
 
+  int get _displayTotalPrice => _promoQuote?.total ?? _selectedTotalPrice;
+  int get _displayOriginalPrice => _promoQuote?.originalTotal ?? _selectedTotalPrice;
+
+  String? _selectedPromoName() {
+    final id = _selectedPromoId;
+    if (id == null) return null;
+    if (id == 'auto') return 'Promo terbaik otomatis';
+    for (final p in _promos) {
+      if (p.id == id) return p.name;
+    }
+    for (final c in _promoQuote?.candidates ?? const []) {
+      if (c.promoId == id) return c.name;
+    }
+    return 'Promo terpilih';
+  }
+
   bool get _isSelectionContiguous {
     final selected = _selectedSlotObjects;
     if (selected.length <= 1) return true;
@@ -230,14 +251,20 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       _loadingSlots = true;
       _slotsError = null;
       _selectedSlots.clear();
+      _promoQuote = null;
     });
 
     try {
       final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      final data = await ApiService.instance.availability(_court.id, date);
+      final data = await ApiService.instance.availability(
+        _court.id,
+        date,
+        promoId: _selectedPromoId,
+      );
       if (!mounted) return;
       setState(() {
         _availability = data;
+        _promos = data.promos;
         _loadingSlots = false;
       });
     } on ApiException catch (e) {
@@ -245,6 +272,51 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       setState(() {
         _loadingSlots = false;
         _slotsError = e.message;
+      });
+    }
+  }
+
+  Future<void> _refreshQuote() async {
+    if (_selectedSlots.isEmpty) {
+      if (mounted) setState(() => _promoQuote = null);
+      return;
+    }
+    // Promo hanya aman untuk 1 booking (slot berurutan).
+    if (_contiguousGroups.length != 1) {
+      if (mounted) setState(() => _promoQuote = null);
+      return;
+    }
+    setState(() => _loadingQuote = true);
+    try {
+      final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      final slots = _selectedSlotObjects.map((s) => s.startTime).toList()..sort();
+      final data = await ApiService.instance.availability(
+        _court.id,
+        date,
+        selectedSlots: slots,
+        startTime: slots.first,
+        hours: slots.length,
+        promoId: _selectedPromoId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _availability = data;
+        _promos = data.promos;
+        _promoQuote = data.promoQuote;
+        _loadingQuote = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingQuote = false;
+        _promoQuote = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingQuote = false;
+        _promoQuote = null;
       });
     }
   }
@@ -271,6 +343,14 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         _selectedSlots.add(slot.startTime);
       }
     });
+    if (_contiguousGroups.length != 1 && _selectedPromoId != null) {
+      setState(() {
+        _selectedPromoId = null;
+        _promoQuote = null;
+      });
+    } else {
+      _refreshQuote();
+    }
   }
 
   Future<void> _continueToCheckout() async {
@@ -289,7 +369,13 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       final start = group.first.startTime;
       final end = group.last.endTime;
       final hours = group.length;
-      final total = group.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
+      // Pastikan quote terbaru tersedia (sumber harga final dari backend).
+      if (_promoQuote == null && !_loadingQuote) {
+        await _refreshQuote();
+      }
+      final quote = _promoQuote;
+      final total = quote?.total ?? group.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
+      final original = quote?.originalTotal ?? total;
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -302,8 +388,23 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             jamMulai: start,
             durasiJam: hours,
             harga: _formatRupiah(total),
+            originalTotal: original,
+            discountAmount: quote?.discount ?? 0,
+            totalPrice: total,
+            promoId: _selectedPromoId,
+            promoLabel: quote?.label,
+            bonusHours: quote?.bonusHours ?? 0,
+            bonusSlots: quote?.bonusSlots ?? const [],
+            selectedPromoName: _selectedPromoName(),
           ),
         ),
+      );
+      return;
+    }
+
+    if (_selectedPromoId != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Promo hanya bisa dipakai untuk 1 booking dengan jam berurutan. Hapus promo atau pilih jam berurutan.'), backgroundColor: Colors.orange),
       );
       return;
     }
@@ -717,7 +818,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${_dayTypeLabel(rule)} • ${rule.startTime} - ${rule.endTime}',
+                            '${_dayTypeLabel(rule)}\n${rule.startTime} - ${rule.endTime}',
                             style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
                           ),
                         ],
@@ -834,6 +935,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           const SizedBox(height: 8),
           _buildSlotGrid(),
           const SizedBox(height: 16),
+          _buildPromoSelector(),
+          const SizedBox(height: 16),
           Row(
             children: [
               const Expanded(
@@ -844,7 +947,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               ),
               if (_selectedSlots.isNotEmpty)
                 TextButton(
-                  onPressed: () => setState(_selectedSlots.clear),
+                  onPressed: () {
+                    setState(() {
+                      _selectedSlots.clear();
+                      _promoQuote = null;
+                    });
+                  },
                   child: const Text('Hapus pilihan'),
                 ),
             ],
@@ -968,11 +1076,86 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     );
   }
 
+  Widget _buildPromoSelector() {
+    final hasSelection = _selectedSlots.isNotEmpty;
+    final canUsePromo = hasSelection && _contiguousGroups.length == 1;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE3ECE6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Promo', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          const SizedBox(height: 4),
+          Text(
+            canUsePromo
+                ? 'Pilih promo untuk jadwal ini. Harga final mengikuti perhitungan backend.'
+                : 'Pilih jam berurutan terlebih dahulu untuk memakai promo.',
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: _selectedPromoId == null
+                ? 'none'
+                : (_selectedPromoId == 'auto' ? 'auto' : _selectedPromoId.toString()),
+            isExpanded: true,
+            decoration: InputDecoration(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            items: [
+              const DropdownMenuItem<String>(value: 'none', child: Text('Tanpa promo')),
+              const DropdownMenuItem<String>(value: 'auto', child: Text('Promo terbaik otomatis')),
+              ..._promos.map((p) => DropdownMenuItem<String>(
+                    value: p.id.toString(),
+                    child: Text('${p.name} (${p.valueLabel ?? p.typeLabel ?? 'Promo'})', overflow: TextOverflow.ellipsis),
+                  )),
+            ],
+            onChanged: !canUsePromo
+                ? null
+                : (value) {
+                    setState(() {
+                      if (value == null || value == 'none') {
+                        _selectedPromoId = null;
+                      } else if (value == 'auto') {
+                        _selectedPromoId = 'auto';
+                      } else {
+                        _selectedPromoId = int.tryParse(value);
+                      }
+                    });
+                    _refreshQuote();
+                  },
+          ),
+          if (_promoQuote?.label != null && _selectedPromoId != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _promoQuote!.label!,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600),
+              ),
+            ),
+          if (hasSelection && canUsePromo && _promos.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Belum ada promo aktif untuk lapangan ini.', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSummary() {
     final slots = _selectedSlotObjects;
     final groups = _contiguousGroups;
-    final total = _selectedTotalPrice;
+    final total = _displayTotalPrice;
+    final original = _displayOriginalPrice;
     final hours = slots.length;
+    final quote = _promoQuote;
 
     return Container(
       width: double.infinity,
@@ -997,13 +1180,36 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             const SizedBox(height: 8),
             _summaryRow('Blok booking', '${groups.length} booking terpisah'),
           ],
+          if (quote != null && quote.hasDiscount) ...[
+            const SizedBox(height: 8),
+            _summaryRow('Harga normal', _formatRupiah(original)),
+            const SizedBox(height: 8),
+            _summaryRow('Diskon promo', '-${_formatRupiah(quote.discount)}', valueColor: const Color(0xFFDC2626)),
+          ],
+          if (quote != null && quote.hasBonus) ...[
+            const SizedBox(height: 8),
+            _summaryRow('Bonus jam', 'Gratis +${quote.bonusHours} jam', valueColor: _green),
+            if (quote.bonusSlots.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Slot bonus: ${quote.bonusSlots.map((s) => s['start_time']).join(', ')}',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                ),
+              ),
+          ],
           const SizedBox(height: 8),
-          _summaryRow('Total', _formatRupiah(total), valueColor: _green, bold: true),
+          _summaryRow('Total bayar', _formatRupiah(total), valueColor: _green, bold: true),
+          if (_loadingQuote)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Menghitung promo...', style: TextStyle(fontSize: 11, color: Color(0xFF166534))),
+            ),
           if (groups.length > 1)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Jam tidak berurutan akan dibuat sebagai beberapa booking terpisah.',
+                'Jam tidak berurutan akan dibuat sebagai beberapa booking terpisah. Promo tidak bisa dipakai untuk mode ini.',
                 style: TextStyle(fontSize: 11, color: Colors.orange.shade800),
               ),
             ),
@@ -1203,7 +1409,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Widget _buildBottomBar() {
     final ready = _selectedSlots.isNotEmpty;
-    final total = _selectedTotalPrice;
+    final total = _displayTotalPrice;
+    final original = _displayOriginalPrice;
+    final hasDiscount = _promoQuote != null && _promoQuote!.discount > 0;
 
     return SafeArea(
       top: false,
@@ -1230,6 +1438,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                     ready ? 'Total ${_selectedSlots.length} jam' : 'Belum ada jadwal',
                     style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                   ),
+                  if (ready && hasDiscount)
+                    Text(
+                      _formatRupiah(original),
+                      style: TextStyle(fontSize: 11, color: Colors.grey.shade500, decoration: TextDecoration.lineThrough),
+                    ),
                   const SizedBox(height: 2),
                   Text(
                     ready ? _formatRupiah(total) : _formatRupiah(0),

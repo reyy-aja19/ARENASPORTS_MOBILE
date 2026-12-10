@@ -170,7 +170,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
             child: Text(
-              "${widget.namaLapangan} • Pilih hingga $_maxHours jam berurutan",
+              "${widget.namaLapangan}\nPilih hingga $_maxHours jam berurutan",
               style: const TextStyle(fontSize: 14, color: Colors.grey),
             ),
           ),

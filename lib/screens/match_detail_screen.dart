@@ -312,13 +312,13 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 else ...[
                   ...match.registrations.map((r) => _personTile(
                         title: r.displayName,
-                        subtitle: '${r.registrationType}${r.memberCount > 1 ? ' • ${r.memberCount} orang' : ''}${r.isMine ? ' • Kamu' : ''}',
+                        subtitle: '${r.registrationType}${r.memberCount > 1 ? '\n${r.memberCount} orang' : ''}${r.isMine ? '\nKamu' : ''}',
                         icon: match.isGroupMatch ? Icons.shield_outlined : Icons.person_outline,
                       )),
                   if (match.registrations.isEmpty)
                     ...match.participants.map((p) => _personTile(
                           title: p.name,
-                          subtitle: '${p.role}${p.isHost ? ' • Host' : ''}',
+                          subtitle: '${p.role}${p.isHost ? '\nHost' : ''}',
                           icon: Icons.person_outline,
                         )),
                 ],
@@ -328,7 +328,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 else
                   ...match.registrations.map((r) => _personTile(
                         title: r.displayName,
-                        subtitle: '${r.status.isNotEmpty ? r.status : 'Terdaftar'}${r.memberCount > 1 ? ' • ${r.memberCount} orang' : ''}',
+                        subtitle: '${r.status.isNotEmpty ? r.status : 'Terdaftar'}${r.memberCount > 1 ? '\n${r.memberCount} orang' : ''}',
                         icon: Icons.emoji_events_outlined,
                       )),
               ],
@@ -511,7 +511,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               const SizedBox(height: 10),
               Text(match.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
               const SizedBox(height: 6),
-              Text('${match.venueName} • ${match.fieldName}', style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+              Text(
+                match.fieldName.trim().isEmpty
+                    ? match.venueName
+                    : '${match.venueName}\n${match.fieldName}',
+                style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+              ),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(999), child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: const Color(0xFFEAF2EC), color: const Color(0xFF00A32A)))),

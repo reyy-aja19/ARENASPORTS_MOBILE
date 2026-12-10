@@ -442,8 +442,9 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
   @override
   void initState() {
     super.initState();
-    // Trigger refresh poin/reward agar saldo +5 poin (dari backend) terambil.
-    SessionService.dataRevision.value++;
+    // Sinkronkan poin dari server setelah pembayaran berhasil agar Home/Poin
+    // langsung menampilkan saldo terbaru.
+    unawaited(_syncPointsAfterBooking());
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1250),
@@ -465,6 +466,14 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _syncPointsAfterBooking() async {
+    try {
+      await ApiService.instance.profile();
+    } catch (_) {
+      if (mounted) SessionService.dataRevision.value++;
+    }
   }
 
   @override
@@ -550,7 +559,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${widget.date} • ${widget.time}',
+                        '${widget.date}\n${widget.time}',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey.shade600),
                       ),

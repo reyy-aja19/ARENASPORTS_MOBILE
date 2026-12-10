@@ -790,6 +790,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         'Jam bermain',
                         '${booking.timeLabel} (${booking.hours} jam)',
                       ),
+                      if (booking.hasPromo) ...[
+                        _infoRow(
+                          Icons.local_offer_outlined,
+                          'Promo',
+                          booking.promoLabel,
+                        ),
+                        if (booking.discountAmount > 0)
+                          _infoRow(
+                            Icons.discount_outlined,
+                            'Diskon',
+                            '-Rp ${booking.discountAmount}',
+                          ),
+                        if (booking.bonusHours > 0)
+                          _infoRow(
+                            Icons.add_alarm_outlined,
+                            'Bonus jam',
+                            'Gratis +${booking.bonusHours} jam',
+                          ),
+                      ],
                       _infoRow(
                         Icons.payments_outlined,
                         'Total pembayaran',
@@ -1468,6 +1487,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 _detailTile('Tanggal booking', booking.bookingDate),
                 _detailTile('Jam bermain', booking.timeLabel),
                 _detailTile('Durasi', '${booking.hours} jam'),
+                if (booking.hasPromo) _detailTile('Promo', booking.promoLabel),
+                if (booking.originalPrice > 0 && booking.discountAmount > 0)
+                  _detailTile('Harga normal', 'Rp ${booking.originalPrice}'),
+                if (booking.discountAmount > 0)
+                  _detailTile('Diskon promo', '-Rp ${booking.discountAmount}'),
+                if (booking.bonusHours > 0)
+                  _detailTile('Bonus jam', 'Gratis +${booking.bonusHours} jam'),
                 _detailTile('Total pembayaran', 'Rp ${booking.totalPrice}'),
                 _detailTile('Metode pembayaran', booking.paymentMethod),
                 _detailTile('Status booking', booking.bookingStatusLabel),
@@ -1497,7 +1523,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${e.hours} jam â€¢ ${e.previousEndTime} - ${e.newEndTime} â€¢ Rp ${e.amount} â€¢ ${e.status}',
+                            'Durasi: ${e.hours} jam\nWaktu: ${e.previousEndTime} - ${e.newEndTime}\nBiaya: Rp ${e.amount}\nStatus: ${e.status}',
                             style: const TextStyle(fontSize: 12),
                           ),
                           if (e.isWaitingPayment)
@@ -2177,7 +2203,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
       if (!created.requiresPayment) {
         _refreshData(force: true);
-        SessionService.dataRevision.value++;
+        try {
+          await ApiService.instance.profile();
+        } catch (_) {
+          SessionService.dataRevision.value++;
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

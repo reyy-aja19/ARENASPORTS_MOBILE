@@ -246,7 +246,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               SizedBox(height: 120),
                               Center(
                                 child: Text(
-                                  "Belum ada obrolan.\nYuk, sapa anggota match lainnya! ðŸ‘‹",
+                                  "Belum ada obrolan.\nYuk, sapa anggota match lainnya!",
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: Colors.grey),
                                 ),

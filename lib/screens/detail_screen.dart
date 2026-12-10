@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../models/field_model.dart';
+import '../models/promo_model.dart';
 import '../models/review_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
@@ -14,6 +15,7 @@ import '../widgets/skeleton_loading.dart';
 import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'court_detail_screen.dart';
+import 'promo_detail_screen.dart';
 
 class DetailScreen extends StatefulWidget {
   final FieldModel field;
@@ -30,6 +32,7 @@ class _DetailScreenState extends State<DetailScreen> {
   int _currentPage = 0;
   bool _isLoading = true;
   String? _error;
+  List<PromoModel> _promos = const [];
 
   @override
   void initState() {
@@ -45,10 +48,11 @@ class _DetailScreenState extends State<DetailScreen> {
       _error = null;
     });
     try {
-      final venue = await ApiService.instance.venueDetail(widget.field.id);
+      final detail = await ApiService.instance.venueDetail(widget.field.id);
       if (!mounted) return;
       setState(() {
-        _field = venue;
+        _field = detail.venue;
+        _promos = detail.promos;
         _isLoading = false;
       });
     } on ApiException catch (e) {
@@ -595,6 +599,11 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                     ],
 
+                    if (_promos.isNotEmpty) ...[
+                      const SizedBox(height: 22),
+                      _buildPromoSection(),
+                    ],
+
                     // 5. Galeri Foto Venue (Thumbnail Slider)
                     if (images.isNotEmpty) ...[
                       const SizedBox(height: 22),
@@ -700,6 +709,106 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPromoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Promo Tersedia',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+            Text(
+              '${_promos.length} promo',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 168,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _promos.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final promo = _promos[index];
+              return _buildPromoCard(promo);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPromoCard(PromoModel promo) {
+    final subtitle = promo.venueName?.isNotEmpty == true
+        ? promo.venueName!
+        : (promo.isGlobal ? 'Global ARENASPORTS' : 'Venue');
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => PromoDetailScreen(promoId: promo.id, initialPromo: promo)),
+        );
+      },
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 260,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE5ECE7)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 84,
+              width: double.infinity,
+              child: promo.bannerUrl != null
+                  ? AppNetworkImage(promo.bannerUrl, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
+                  : Container(
+                      color: const Color(0xFFEAF7EE),
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.local_offer_rounded, color: Color(0xFF00A32A), size: 30),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(color: const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(999)),
+                        child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: Color(0xFF008F25), fontSize: 10, fontWeight: FontWeight.w700)),
+                      ),
+                      const Spacer(),
+                      if (promo.remainingQuota != null)
+                        Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(promo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B))),
+                  const SizedBox(height: 2),
+                  Text('$subtitle\n${promo.periodLabel ?? '-'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.25)),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -11,7 +11,10 @@ import '../screens/history_screen.dart';
 
 /// Konten poin dan reward berbasis API Laravel.
 class PointCenter extends StatefulWidget {
-  const PointCenter({super.key});
+  const PointCenter({super.key, this.refreshSignal});
+
+  /// Sinyal dari navigasi agar halaman memuat ulang saat tab Poin dibuka.
+  final Listenable? refreshSignal;
 
   @override
   State<PointCenter> createState() => _PointCenterState();
@@ -41,16 +44,22 @@ class _PointCenterState extends State<PointCenter> {
   void initState() {
     super.initState();
     SessionService.authRevision.addListener(_onAuthChanged);
+    widget.refreshSignal?.addListener(_onExternalRefresh);
     _initializeScreen();
   }
 
   @override
   void dispose() {
     SessionService.authRevision.removeListener(_onAuthChanged);
+    widget.refreshSignal?.removeListener(_onExternalRefresh);
     super.dispose();
   }
 
   void _onAuthChanged() {
+    if (mounted) _initializeScreen();
+  }
+
+  void _onExternalRefresh() {
     if (mounted) _initializeScreen();
   }
 
@@ -141,8 +150,7 @@ class _PointCenterState extends State<PointCenter> {
     final rewardName = reward['title']?.toString() ?? reward['name']?.toString() ?? 'Reward';
     final cost = (reward['points_required'] as num?)?.toInt() ?? (reward['points'] as num?)?.toInt() ?? 0;
     final venueName = _rewardVenue(reward);
-    final availableRaw = (reward['available_points'] as num?)?.toInt();
-    final available = availableRaw ?? _userPoints;
+    final available = _availablePointsForReward(reward);
     final remaining = available - cost;
     final typeLabel = (reward['type_label'] ?? reward['benefit_label'] ?? 'Reward').toString();
     final stock = (reward['stock'] as num?)?.toInt();
@@ -512,6 +520,8 @@ class _PointCenterState extends State<PointCenter> {
   }
 
   Widget _buildPointsSummary() {
+    final globalBalances = _pointBalances.where(_isGlobalBalance).toList();
+    final venueBalances = _pointBalances.where((b) => !_isGlobalBalance(b)).toList();
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -545,9 +555,15 @@ class _PointCenterState extends State<PointCenter> {
         ]),
         if (_pointBalances.isNotEmpty) ...[
           const SizedBox(height: 14),
-          const Text('Poin per venue asal', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          ..._pointBalances.take(4).map(_buildPointBalanceRow),
+          if (globalBalances.isNotEmpty) ...[
+            _balanceSectionTitle('Poin Global'),
+            ...globalBalances.map(_buildPointBalanceRow),
+          ],
+          if (venueBalances.isNotEmpty) ...[
+            if (globalBalances.isNotEmpty) const SizedBox(height: 4),
+            _balanceSectionTitle('Poin per Venue Asal'),
+            ...venueBalances.map(_buildPointBalanceRow),
+          ],
           if (_pointExpiryNote().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -558,30 +574,72 @@ class _PointCenterState extends State<PointCenter> {
     );
   }
 
+  Widget _balanceSectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+  }
+
+  bool _isGlobalBalance(Map<String, dynamic> b) {
+    final scopeId = _asIntOrNull(b['venue_scope_id']);
+    final venueId = _asIntOrNull(b['venue_id']);
+    return scopeId == 0 || venueId == null;
+  }
+
+  int _balanceValue(Map<String, dynamic> b) {
+    final explicit = _asIntOrNull(
+      b['balance'] ?? b['available_points'] ?? b['points'] ?? b['remaining_points'],
+    );
+    if (explicit != null) return explicit;
+    final earned = _asIntOrNull(b['earned_total'] ?? b['earned_points'] ?? b['earned']);
+    final spent = _asIntOrNull(b['spent_total'] ?? b['spent_points'] ?? b['spent']);
+    return (earned ?? 0) - (spent ?? 0);
+  }
+
   Widget _buildPointBalanceRow(Map<String, dynamic> b) {
-    final venue = (b['venue_name'] ?? b['venue'] ?? b['scope_name'] ?? b['name'] ?? 'ArenaSports (Global)').toString();
-    final available = (b['available_points'] ?? b['points'] ?? b['balance'] ?? b['remaining_points'] ?? 0);
-    final earned = (b['earned_total'] ?? b['earned_points'] ?? b['earned']);
-    final spent = (b['spent_total'] ?? b['spent_points'] ?? b['spent']);
+    final isGlobal = _isGlobalBalance(b);
+    final venue = isGlobal
+        ? 'Poin Global'
+        : (b['venue_name'] ?? b['venue'] ?? b['scope_name'] ?? b['name'] ?? 'Venue').toString();
+    final available = _balanceValue(b);
+    final earned = _asIntOrNull(b['earned_total'] ?? b['earned_points'] ?? b['earned']);
+    final spent = _asIntOrNull(b['spent_total'] ?? b['spent_points'] ?? b['spent']);
     final expiry = _extractExpiry(b);
     final detail = <String>[
-      if (earned != null) 'Didapat ${earned.toString()}',
-      if (spent != null) 'Dipakai ${spent.toString()}',
-      if (expiry != null) 'Berlaku s/d ${_formatDate(expiry)}',
-    ].join(' • ');
+      if (earned != null) 'Diperoleh: $earned poin',
+      if (spent != null) 'Digunakan: $spent poin',
+      if (expiry != null) 'Berlaku sampai ${_formatDate(expiry)}',
+    ];
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(color: Colors.white.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(venue, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-          if (detail.isNotEmpty) Text(detail, style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.3)),
+          Row(children: [
+            Icon(isGlobal ? Icons.public : Icons.store_mall_directory_outlined, size: 13, color: Colors.white70),
+            const SizedBox(width: 5),
+            Expanded(child: Text(venue, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600))),
+          ]),
+          if (detail.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(detail.join('\n'), style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.35)),
+          ],
         ])),
         const SizedBox(width: 8),
-        Text('${available.toString()} poin', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          const Text('SALDO', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+          const SizedBox(height: 2),
+          Text('$available poin', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+        ]),
       ]),
     );
+  }
+
+  int? _asIntOrNull(dynamic value) {
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString().trim() ?? '');
   }
 
   String _pointExpiryNote() {
@@ -659,7 +717,7 @@ class _PointCenterState extends State<PointCenter> {
     final imageUrl = _rewardImageUrl(reward);
     final cost = (reward['points_required'] as num?)?.toInt() ?? (reward['points'] as num?)?.toInt() ?? 0;
     final venueName = _rewardVenue(reward);
-    final availablePoints = (reward['available_points'] as num?)?.toInt() ?? _userPoints;
+    final availablePoints = _availablePointsForReward(reward);
     final stock = (reward['stock'] as num?)?.toInt();
     final outOfStock = stock != null && stock <= 0;
     final rewardId = (reward['id'] as num?)?.toInt() ?? (reward['reward_id'] as num?)?.toInt() ?? 0;
@@ -1007,6 +1065,48 @@ class _PointCenterState extends State<PointCenter> {
         final value = nestedReward[key]?.toString().trim();
         if (value != null && value.isNotEmpty && value.toLowerCase() != 'null') return value;
       }
+    }
+    return null;
+  }
+
+  int _availablePointsForReward(Map<String, dynamic> reward) {
+    final explicit = _asIntOrNull(reward['available_points']);
+    if (explicit != null) return explicit;
+
+    final venueId = _rewardVenueId(reward);
+    if (venueId != null) {
+      for (final balance in _pointBalances) {
+        if (_asIntOrNull(balance['venue_id']) == venueId) {
+          return _balanceValue(balance);
+        }
+      }
+    }
+
+    final venueName = _rewardVenue(reward);
+    if (venueName != null) {
+      final target = venueName.trim().toLowerCase();
+      for (final balance in _pointBalances) {
+        final name = (balance['venue_name'] ?? balance['venue'] ?? balance['scope_name'] ?? balance['name'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+        if (name == target) return _balanceValue(balance);
+      }
+      // Reward khusus venue tidak boleh memakai saldo global/venue lain.
+      return 0;
+    }
+
+    // Reward global memakai total saldo seluruh scope (sesuai API).
+    return _userPoints;
+  }
+
+  int? _rewardVenueId(Map<String, dynamic> reward) {
+    final direct = _asIntOrNull(reward['venue_id']);
+    if (direct != null) return direct == 0 ? null : direct;
+    final nestedReward = reward['reward'];
+    if (nestedReward is Map) {
+      final nested = _asIntOrNull(nestedReward['venue_id']);
+      if (nested != null) return nested == 0 ? null : nested;
     }
     return null;
   }

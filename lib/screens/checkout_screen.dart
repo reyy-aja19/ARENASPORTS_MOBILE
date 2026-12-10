@@ -16,6 +16,14 @@ class CheckoutScreen extends StatefulWidget {
   final String jamMulai;
   final int durasiJam;
   final String harga;
+  final int? originalTotal;
+  final int? discountAmount;
+  final int? totalPrice;
+  final Object? promoId; // null | 'auto' | int
+  final String? promoLabel;
+  final int bonusHours;
+  final List<Map<String, String>> bonusSlots;
+  final String? selectedPromoName;
 
   const CheckoutScreen({
     super.key,
@@ -27,6 +35,14 @@ class CheckoutScreen extends StatefulWidget {
     required this.jamMulai,
     required this.durasiJam,
     required this.harga,
+    this.originalTotal,
+    this.discountAmount,
+    this.totalPrice,
+    this.promoId,
+    this.promoLabel,
+    this.bonusHours = 0,
+    this.bonusSlots = const [],
+    this.selectedPromoName,
   });
 
   @override
@@ -41,10 +57,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   List<Map<String, dynamic>> _discountVouchers = const [];
   int? _selectedVoucherId;
   bool _loadingVouchers = true;
+  Object? _promoId;
 
   @override
   void initState() {
     super.initState();
+    _promoId = widget.promoId;
     _loadDiscountVouchers();
   }
 
@@ -73,6 +91,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   int get _originalTotal {
+    if (widget.originalTotal != null) return widget.originalTotal!;
     final digits = widget.harga.replaceAll(RegExp(r'[^0-9]'), '');
     return int.tryParse(digits) ?? 0;
   }
@@ -86,6 +105,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   int get _discountAmount {
+    if (_promoId != null) return widget.discountAmount ?? 0;
     final v = _selectedVoucher;
     if (v == null) return 0;
     final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
@@ -94,9 +114,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   int get _finalTotal {
+    if (_promoId != null && widget.totalPrice != null) return widget.totalPrice!;
     final total = _originalTotal - _discountAmount;
     return total < 0 ? 0 : total;
   }
+
+  bool get _hasPromo => _promoId != null;
 
   String _formatRupiah(int value) {
     final s = value.toString();
@@ -113,7 +136,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       .split(',')
       .map((t) => t.trim())
       .where((t) => t.isNotEmpty)
-      .join(' • ');
+      .join(', ');
 
   int get _durasiJam => widget.durasiJam;
 
@@ -129,7 +152,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         startTime: widget.jamMulai,
         hours: widget.durasiJam,
         paymentMethod: paymentMethod,
-        discountVoucherId: _selectedVoucherId,
+        discountVoucherId: _hasPromo ? null : _selectedVoucherId,
+        promoId: _hasPromo ? _promoId : null,
       );
 
       if (!mounted) return;
@@ -158,7 +182,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (paid == true) {
           PushNotificationService.showLocalNotification(
             title: 'Pembayaran Berhasil',
-            body: '${widget.namaLapangan} • ${widget.tanggal} • ${widget.jam}',
+            body: '${widget.namaLapangan}\n${widget.tanggal}\n${widget.jam}',
           );
           Navigator.pushAndRemoveUntil(
             context,
@@ -184,7 +208,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       final isCash = booking.paymentMethod.toLowerCase() == 'cash';
       final isVoucher = booking.paymentMethod.toLowerCase() == 'voucher';
-      final detail = ' -  - ';
+      final detail = '${widget.namaLapangan}\n${widget.tanggal}\n${widget.jam}';
+      try {
+        await ApiService.instance.profile();
+      } catch (_) {}
+      if (!mounted) return;
       showTopBanner(
         context,
         title: (isCash || isVoucher) ? 'Booking Berhasil' : 'Booking Dibuat',
@@ -278,6 +306,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     "Durasi",
                     "$_durasiJam jam",
                   ),
+                  if (_hasPromo && widget.bonusHours > 0) ...[
+                    _divider(),
+                    _summaryRow(Icons.add_alarm_outlined, "Bonus Promo", "Gratis +${widget.bonusHours} jam"),
+                  ],
                   _divider(),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -361,6 +393,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
             const SizedBox(height: 24),
 
+            if (_hasPromo) ...[
+              _sectionTitle('Promo Dipakai', Icons.local_offer_outlined),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FAF3),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFBFE5CB)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.selectedPromoName ?? 'Promo', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1E2A2B))),
+                  if ((widget.promoLabel ?? '').isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.promoLabel!, style: const TextStyle(fontSize: 12, color: Color(0xFF166534)))),
+                  if (widget.bonusHours > 0)
+                    Padding(padding: const EdgeInsets.only(top: 6), child: Text('Bonus: Gratis +${widget.bonusHours} jam', style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600))),
+                  const SizedBox(height: 8),
+                  Text('Promo tidak dapat digabung dengan voucher.', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => setState(() => _promoId = null),
+                      child: const Text('Hapus promo'),
+                    ),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 24),
+            ],
+
             _sectionTitle('Voucher Diskon', Icons.confirmation_number_outlined),
             const SizedBox(height: 12),
             Container(
@@ -376,28 +439,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       padding: EdgeInsets.all(8),
                       child: Center(child: CircularProgressIndicator(color: Color(0xFF00A32A))),
                     )
-                  : _discountVouchers.isEmpty
-                      ? Text('Belum ada voucher diskon yang bisa dipakai.', style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
-                      : DropdownButtonFormField<int?>(
-                          value: _selectedVoucherId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
-                          hint: const Text('Pilih voucher diskon'),
-                          items: [
-                            const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
-                            ..._discountVouchers.map((v) {
-                              final id = (v['id'] as num?)?.toInt();
-                              final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
-                              final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
-                              final venue = (v['venue'] ?? 'Semua venue').toString();
-                              return DropdownMenuItem<int?>(
-                                value: id,
-                                child: Text('$title ($percent%) - $venue', overflow: TextOverflow.ellipsis),
-                              );
-                            }),
-                          ],
-                          onChanged: (value) => setState(() => _selectedVoucherId = value),
-                        ),
+                  : _hasPromo
+                      ? Text('Voucher tidak bisa dipakai bersama promo. Hapus promo jika ingin memakai voucher.', style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
+                      : _discountVouchers.isEmpty
+                          ? Text('Belum ada voucher diskon yang bisa dipakai.', style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
+                          : DropdownButtonFormField<int?>(
+                              value: _selectedVoucherId,
+                              isExpanded: true,
+                              decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                              hint: const Text('Pilih voucher diskon'),
+                              items: [
+                                const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
+                                ..._discountVouchers.map((v) {
+                                  final id = (v['id'] as num?)?.toInt();
+                                  final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
+                                  final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
+                                  final venue = (v['venue'] ?? 'Semua venue').toString();
+                                  return DropdownMenuItem<int?>(
+                                    value: id,
+                                    child: Text('$title ($percent%) - $venue', overflow: TextOverflow.ellipsis),
+                                  );
+                                }),
+                              ],
+                              onChanged: (value) => setState(() {
+                                _selectedVoucherId = value;
+                                if (value != null) _promoId = null;
+                              }),
+                            ),
             ),
             if (_discountAmount > 0) ...[
               const SizedBox(height: 8),

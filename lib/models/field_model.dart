@@ -261,7 +261,7 @@ class FieldModel {
         .toList();
 
     final type = sports.isNotEmpty
-        ? sports.join(' • ')
+        ? sports.join(', ')
         : (courts.isNotEmpty ? courts.first.type : 'Futsal & Badminton');
 
     final companyData = json['company'] is Map ? VenueCompanyModel.fromJson(Map<String, dynamic>.from(json['company'])) : null;

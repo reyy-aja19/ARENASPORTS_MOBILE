@@ -1419,7 +1419,7 @@ class _MatchScreenState extends State<MatchScreen> {
                       const SizedBox(height: 12),
                       _eventInfoRow(
                         Icons.calendar_month_outlined,
-                        '$dateText • $timeText',
+                        '$dateText\n$timeText',
                       ),
                       const SizedBox(height: 6),
                       _eventInfoRow(Icons.location_on_outlined, locationText),

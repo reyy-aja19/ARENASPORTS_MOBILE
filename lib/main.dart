@@ -156,6 +156,7 @@ class _MainNavigationState extends State<MainNavigation> {
   int? _navTargetIndex;
   late final PageController _pageController;
   late final List<Widget> _pages;
+  final ValueNotifier<int> _pointRefreshSignal = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -165,7 +166,7 @@ class _MainNavigationState extends State<MainNavigation> {
       const KeepAlivePage(child: HistoryScreen()),
       const KeepAlivePage(child: MatchScreen()),
       KeepAlivePage(child: HomeScreen(onProfileTap: _goToProfile)),
-      const KeepAlivePage(child: PointScreen()),
+      KeepAlivePage(child: PointScreen(refreshSignal: _pointRefreshSignal)),
       const KeepAlivePage(child: ProfileScreen()),
     ];
   }
@@ -173,6 +174,7 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   void dispose() {
     _pageController.dispose();
+    _pointRefreshSignal.dispose();
     super.dispose();
   }
 
@@ -184,6 +186,7 @@ class _MainNavigationState extends State<MainNavigation> {
     if (!mounted || index == _index) return;
     setState(() => _index = index);
     _navTargetIndex = index;
+    if (index == 3) _pointRefreshSignal.value++;
 
     // Jarak jauh: lompat langsung agar tidak ada flicker highlight
     // saat melewati halaman perantara.
@@ -215,6 +218,7 @@ class _MainNavigationState extends State<MainNavigation> {
     if (_navTargetIndex == index) _navTargetIndex = null;
     if (index == _index) return;
     setState(() => _index = index);
+    if (index == 3) _pointRefreshSignal.value++;
   }
 
   bool _handlePageScrollNotification(ScrollNotification notification) {

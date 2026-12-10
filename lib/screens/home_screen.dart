@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'detail_screen.dart';
 import '../models/field_model.dart';
 import '../models/notification_model.dart';
+import '../models/promo_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
@@ -16,8 +17,11 @@ import '../widgets/points_category_card.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/venue_card.dart';
+import '../widgets/app_network_image.dart';
 import 'nearby_venues_screen.dart';
 import 'notification_screen.dart';
+import 'promo_detail_screen.dart';
+import 'promo_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onProfileTap;
@@ -42,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<FieldModel> allFields = [];
   List<FieldModel> filteredFields = [];
   List<FieldModel> recommendedVenues = [];
+  List<PromoModel> _promos = const [];
   String selectedCategory = "Semua";
   String searchQuery = '';
   String _sortBy = _defaultSort;
@@ -119,14 +124,26 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     try {
       final position = userPosition;
-      final venues = await ApiService.instance.venues(
+      final venuesFuture = ApiService.instance.venues(
         query: searchQuery,
         lat: position?.latitude,
         lng: position?.longitude,
       );
+      final homeFuture = ApiService.instance.home(
+        lat: position?.latitude,
+        lng: position?.longitude,
+      );
+      final venues = await venuesFuture;
+      HomeData? home;
+      try {
+        home = await homeFuture;
+      } catch (_) {
+        home = null;
+      }
       if (!mounted) return;
       setState(() {
         allFields = venues;
+        if (home != null) _promos = home.promos;
         isLoadingVenues = false;
         _carouselIndex = 0;
         _applyFilters();
@@ -448,13 +465,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final trusted = field.reviewCount >= 3 && field.rating > 0;
     if (distance != null && distance <= 3000) {
       final km = (distance / 1000).toStringAsFixed(distance < 1000 ? 1 : 1);
-      return 'Terdekat dari lokasimu (±$km km)';
+      return 'Terdekat dari lokasimu (sekitar $km km)';
     }
     if (trusted && field.rating >= 4.5) {
       return 'Rating tinggi ${field.rating.toStringAsFixed(1)} (${field.reviewCount} ulasan)';
     }
     if (field.reviewCount >= 5) {
-      return 'Populer — ${field.reviewCount} ulasan pengguna';
+      return 'Populer - ${field.reviewCount} ulasan pengguna';
     }
     if (selectedCategory != 'Semua') {
       return 'Cocok untuk olahraga $selectedCategory';
@@ -464,7 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (distance != null) {
       final km = (distance / 1000).toStringAsFixed(1);
-      return 'Dekat dari lokasimu (±$km km)';
+      return 'Dekat dari lokasimu (sekitar $km km)';
     }
     return 'Pilihan populer di ArenaSports';
   }
@@ -695,6 +712,10 @@ class _HomeScreenState extends State<HomeScreen> {
               else ...[
                 _buildVenueCarousel(),
                 const SizedBox(height: 20),
+                if (_promos.isNotEmpty) ...[
+                  _buildPromoSection(),
+                  const SizedBox(height: 20),
+                ],
                 if (searchQuery.trim().isEmpty &&
                     recommendedVenues.isNotEmpty) ...[
                   Padding(
@@ -811,6 +832,88 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPromoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Promo Menarik di Sekitarmu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF1E2A2B))),
+                    SizedBox(height: 3),
+                    Text('Diskon dan bonus jam dari venue pilihan.', style: TextStyle(color: Color(0xFF6B7280), fontSize: 12)),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PromoListScreen())),
+                child: const Text('Lihat semua', style: TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 190,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: _promos.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final promo = _promos[index];
+              return InkWell(
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PromoDetailScreen(promoId: promo.id, initialPromo: promo))),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  width: 260,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 96,
+                        width: double.infinity,
+                        child: promo.bannerUrl != null
+                            ? AppNetworkImage(promo.bannerUrl, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
+                            : Container(color: const Color(0xFFEAF7EE), alignment: Alignment.center, child: const Icon(Icons.local_offer_rounded, color: Color(0xFF00A32A), size: 34)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(999)), child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: Color(0xFF008F25), fontSize: 10, fontWeight: FontWeight.w700))),
+                            const Spacer(),
+                            if (promo.remainingQuota != null)
+                              Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                          ]),
+                          const SizedBox(height: 6),
+                          Text(promo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B))),
+                          const SizedBox(height: 2),
+                          Text('${promo.scopeLabel} - ${promo.periodLabel ?? '-'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.25)),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

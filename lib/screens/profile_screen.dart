@@ -197,13 +197,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     if (!mounted) return false;
-    final controller = TextEditingController();
+    var pinInput = '';
     final pin = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Verifikasi PIN'),
         content: TextField(
-          controller: controller,
           obscureText: true,
           autofocus: true,
           keyboardType: TextInputType.number,
@@ -212,6 +211,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             labelText: 'Masukkan PIN',
             counterText: '',
           ),
+          onChanged: (value) => pinInput = value,
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
           TextButton(
@@ -219,13 +220,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            onPressed: () => Navigator.pop(dialogContext, pinInput),
             child: const Text('Verifikasi'),
           ),
         ],
       ),
     );
-    controller.dispose();
     if (pin == null || pin.isEmpty) return false;
 
     final result = await PinService.instance.verifyPin(pin.trim());

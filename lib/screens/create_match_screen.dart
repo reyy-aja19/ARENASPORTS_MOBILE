@@ -1179,7 +1179,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${widget.match?.venueName ?? '-'} • ${widget.match?.fieldName ?? '-'}',
+                              '${widget.match?.venueName ?? '-'}\n${widget.match?.fieldName ?? '-'}',
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -1189,7 +1189,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${_formatDateId(widget.match?.tanggal ?? '-')} • ${_formatTimeRange(widget.match?.startTime ?? '', widget.match?.endTime ?? '')}',
+                              '${_formatDateId(widget.match?.tanggal ?? '-')}\n${_formatTimeRange(widget.match?.startTime ?? '', widget.match?.endTime ?? '')}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF4D6658),

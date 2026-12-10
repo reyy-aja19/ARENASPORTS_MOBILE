@@ -1424,19 +1424,19 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
   }
 
   Future<void> _addFacilityOption() async {
-    final controller = TextEditingController();
+    var input = '';
     final added = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Tambah Fasilitas'),
         content: TextField(
-          controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(
             hintText: 'Contoh: Sound System',
             border: OutlineInputBorder(),
           ),
+          onChanged: (value) => input = value,
           onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
         ),
         actions: [
@@ -1445,7 +1445,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            onPressed: () => Navigator.pop(ctx, input.trim()),
             style: ElevatedButton.styleFrom(
               backgroundColor: _green,
               foregroundColor: Colors.white,
@@ -1455,7 +1455,6 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         ],
       ),
     );
-    controller.dispose();
     if (added == null || added.trim().isEmpty || !mounted) return;
     final name = added.trim();
     final exists = _facilityOptions.any(

@@ -51,7 +51,7 @@ class ApiClient {
 
   Future<dynamic> get(
     String path, {
-    Map<String, String>? query,
+    Map<String, dynamic>? query,
     bool auth = true,
   }) {
     final key = _requestKey('GET', path, query: query, auth: auth);
@@ -156,7 +156,7 @@ class ApiClient {
         type == 'ClientException';
   }
 
-  /// Debug: log setiap request dari mobile — lihat apakah terjadi loop saat login.
+  /// Debug: log setiap request dari mobile - lihat apakah terjadi loop saat login.
   void _logRequest(String method, String path, int statusCode) {
     final trace = StackTrace.current
         .toString()
@@ -181,7 +181,7 @@ class ApiClient {
     String method,
     String path, {
     Object? body,
-    Map<String, String>? query,
+    Map<String, dynamic>? query,
     bool auth = true,
   }) async {
     _throwIfRateLimited();
@@ -267,23 +267,45 @@ class ApiClient {
   String _requestKey(
     String method,
     String path, {
-    Map<String, String>? query,
+    Map<String, dynamic>? query,
     required bool auth,
   }) {
     final normalizedPath = path.startsWith('/') ? path : '/$path';
-    final entries =
-        query?.entries.toList() ?? <MapEntry<String, String>>[];
-    entries.sort((a, b) => a.key.compareTo(b.key));
-    final q = entries.map((e) => '${e.key}=${e.value}').join('&');
-    return '$method|$normalizedPath|$q|$auth';
+    final entries = <String>[];
+    if (query != null) {
+      final keys = query.keys.toList()..sort();
+      for (final key in keys) {
+        final value = query[key];
+        if (value == null) continue;
+        if (value is Iterable) {
+          for (final item in value) {
+            entries.add('$key[]=${item.toString()}');
+          }
+        } else {
+          entries.add('$key=${value.toString()}');
+        }
+      }
+    }
+    return '$method|$normalizedPath|${entries.join('&')}|$auth';
   }
 
-  Uri _uri(String path, Map<String, String>? query) {
+  Uri _uri(String path, Map<String, dynamic>? query) {
     final normalized = path.startsWith('/') ? path : '/$path';
     final uri = Uri.parse('${ApiConfig.apiBaseUrl}$normalized');
-    return query == null || query.isEmpty
-        ? uri
-        : uri.replace(queryParameters: {...uri.queryParameters, ...query});
+    if (query == null || query.isEmpty) return uri;
+
+    final qp = <String, dynamic>{...uri.queryParametersAll};
+    query.forEach((key, value) {
+      if (value == null) return;
+      if (value is Iterable) {
+        final list = value.map((e) => e.toString()).toList();
+        if (list.isEmpty) return;
+        qp[key] = list;
+      } else {
+        qp[key] = value.toString();
+      }
+    });
+    return uri.replace(queryParameters: qp);
   }
 
   dynamic _decode(

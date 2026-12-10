@@ -1,4 +1,5 @@
-import 'field_model.dart';
+﻿import 'field_model.dart';
+import 'promo_model.dart';
 
 class PaymentModel {
   final int id;
@@ -178,6 +179,9 @@ class BookingModel {
   final String startTime;
   final String endTime;
   final int hours;
+  final int bonusHours;
+  final int originalPrice;
+  final int discountAmount;
   final int totalPrice;
   final DateTime? createdAt;
   final DateTime? expiresAt;
@@ -188,6 +192,9 @@ class BookingModel {
   final bool hasReview;
   final String? paymentProofUrl;
   final List<BookingExtensionModel> extensions;
+  final int? promoId;
+  final Map<String, dynamic>? promo;
+  final PriceBreakdownModel? priceBreakdown;
 
   const BookingModel({
     required this.id,
@@ -198,6 +205,9 @@ class BookingModel {
     required this.startTime,
     required this.endTime,
     required this.hours,
+    this.bonusHours = 0,
+    this.originalPrice = 0,
+    this.discountAmount = 0,
     required this.totalPrice,
     this.createdAt,
     this.expiresAt,
@@ -208,6 +218,9 @@ class BookingModel {
     this.hasReview = false,
     this.paymentProofUrl,
     this.extensions = const [],
+    this.promoId,
+    this.promo,
+    this.priceBreakdown,
   });
 
   String get bookingCode => '#BK${id.toString().padLeft(6, '0')}';
@@ -438,7 +451,37 @@ class BookingModel {
     }
   }
 
+  bool get hasPromo =>
+      promoId != null || promo != null || (discountAmount > 0) || (bonusHours > 0);
+
+  String get promoName {
+    final snapshotName = promo?['name']?.toString().trim();
+    if (snapshotName != null && snapshotName.isNotEmpty) return snapshotName;
+    return 'Promo';
+  }
+
+  String get promoLabel {
+    final snapshotLabel = promo?['label']?.toString().trim();
+    if (snapshotLabel != null && snapshotLabel.isNotEmpty) return snapshotLabel;
+    final snapshotValue = promo?['value_label']?.toString().trim();
+    if (snapshotValue != null && snapshotValue.isNotEmpty) return snapshotValue;
+    return promoName;
+  }
+
   factory BookingModel.fromJson(Map<String, dynamic> json) {
+    final breakdownJson = json['price_breakdown'] is Map
+        ? Map<String, dynamic>.from(json['price_breakdown'] as Map)
+        : null;
+    final breakdown = breakdownJson == null ? null : PriceBreakdownModel.fromJson(breakdownJson);
+    final original = _int(json['original_price']) != 0
+        ? _int(json['original_price'])
+        : (breakdown?.originalPrice ?? 0);
+    final discount = _int(json['discount_amount']) != 0
+        ? _int(json['discount_amount'])
+        : (breakdown?.discountAmount ?? 0);
+    final bonus = _int(json['bonus_hours']) != 0
+        ? _int(json['bonus_hours'])
+        : (breakdown?.bonusHours ?? 0);
     return BookingModel(
       id: _int(json['id']),
       status: _string(json['status']) ?? 'Menunggu',
@@ -451,7 +494,12 @@ class BookingModel {
       startTime: _string(json['start_time']) ?? '-',
       endTime: _string(json['end_time']) ?? '-',
       hours: _int(json['hours']),
-      totalPrice: _int(json['total_price']),
+      bonusHours: bonus,
+      originalPrice: original,
+      discountAmount: discount,
+      totalPrice: _int(json['total_price']) != 0
+          ? _int(json['total_price'])
+          : (breakdown?.totalPrice ?? 0),
       createdAt: _date(json['created_at']),
       expiresAt: _date(
         json['expires_at'] ??
@@ -492,6 +540,9 @@ class BookingModel {
                 BookingExtensionModel.fromJson(Map<String, dynamic>.from(item)),
           )
           .toList(),
+      promoId: json['promo_id'] == null ? null : _int(json['promo_id']),
+      promo: json['promo'] is Map ? Map<String, dynamic>.from(json['promo'] as Map) : null,
+      priceBreakdown: breakdown,
     );
   }
 }
