@@ -1,6 +1,6 @@
 // Smoke test dasar untuk aplikasi ARENASPORTS.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penyewaan_lapangan/screens/login_screen.dart';

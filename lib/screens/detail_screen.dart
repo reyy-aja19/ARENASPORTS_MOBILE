@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,6 +12,7 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
@@ -144,9 +146,11 @@ class _DetailScreenState extends State<DetailScreen> {
     final isOperational = _field.isOperational;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F8),
+      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: ArenaRefreshIndicator(
+          onRefresh: _loadDetail,
+          child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -200,7 +204,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: isOperational ? const Color(0xFF00A32A) : Colors.amber.shade800,
+                        color: isOperational ? AppColors.primary : Colors.amber.shade800,
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: const [
                           BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
@@ -301,7 +305,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E2A2B),
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -319,7 +323,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                     ? Icons.sports_tennis
                                     : Icons.sports_soccer,
                                 label: sport,
-                                background: const Color(0xFFEAF7EE),
+                                background: AppColors.lightGreen,
                                 foreground: const Color(0xFF166534),
                               ),
                             ),
@@ -332,7 +336,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         _infoPill(
                           icon: _field.isOperational ? Icons.check_circle_outline : Icons.pause_circle_outline,
                           label: _field.operationalStatus,
-                          background: _field.isOperational ? const Color(0xFFEAF7EE) : const Color(0xFFFFF7ED),
+                          background: _field.isOperational ? AppColors.lightGreen : const Color(0xFFFFF7ED),
                           foreground: _field.isOperational ? const Color(0xFF166534) : const Color(0xFF9A3412),
                         ),
                       ],
@@ -345,7 +349,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         const Icon(
                           Icons.person_outline,
                           size: 16,
-                          color: Color(0xFF008C35),
+                          color: AppColors.primary,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -443,7 +447,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                         point: LatLng(_field.latitude!, _field.longitude!),
                                         width: 40,
                                         height: 40,
-                                        child: const Icon(Icons.location_pin, color: Color(0xFF00A32A), size: 40),
+                                        child: const Icon(Icons.location_pin, color: AppColors.primary, size: 40),
                                       ),
                                     ],
                                   ),
@@ -621,7 +625,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           TextButton.icon(
                             onPressed: () => _openGallery(images, 0),
                             style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF00A32A),
+                              foregroundColor: AppColors.primary,
                               textStyle: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -675,7 +679,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF008C35),
+                              color: AppColors.primary,
                             ),
                           ),
                       ],
@@ -710,6 +714,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
@@ -738,7 +743,7 @@ class _DetailScreenState extends State<DetailScreen> {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: _promos.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final promo = _promos[index];
               return _buildPromoCard(promo);
@@ -779,9 +784,9 @@ class _DetailScreenState extends State<DetailScreen> {
               child: promo.bannerUrl != null
                   ? AppNetworkImage(promo.bannerUrl, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
                   : Container(
-                      color: const Color(0xFFEAF7EE),
+                      color: AppColors.lightGreen,
                       alignment: Alignment.center,
-                      child: const Icon(Icons.local_offer_rounded, color: Color(0xFF00A32A), size: 30),
+                      child: const Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 30),
                     ),
             ),
             Padding(
@@ -793,7 +798,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(color: const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(999)),
+                        decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(999)),
                         child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: Color(0xFF008F25), fontSize: 10, fontWeight: FontWeight.w700)),
                       ),
                       const Spacer(),
@@ -802,7 +807,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(promo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B))),
+                  Text(promo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textPrimary)),
                   const SizedBox(height: 2),
                   Text('$subtitle\n${promo.periodLabel ?? '-'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.25)),
                 ],
@@ -861,7 +866,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       fallbackIcon: _field.type.toLowerCase().contains('badminton')
                           ? Icons.sports_tennis
                           : Icons.sports_soccer,
-                      fallbackIconColor: const Color(0xFF00A32A),
+                      fallbackIconColor: AppColors.primary,
                     ),
                   ),
                   Positioned(
@@ -872,7 +877,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       decoration: BoxDecoration(
                         color: !isOperate
                             ? Colors.red.shade700
-                            : (canBook ? const Color(0xFF00A32A) : Colors.orange.shade700),
+                            : (canBook ? AppColors.primary : Colors.orange.shade700),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -888,7 +893,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.65),
+                          color: Colors.black.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -914,7 +919,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       const SizedBox(height: 3),
                       Text(
                         '${formatRupiah(court.minPrice > 0 ? court.minPrice : court.price)} / jam',
-                        style: const TextStyle(color: Color(0xFF008C35), fontWeight: FontWeight.w700, fontSize: 13),
+                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 13),
                       ),
                       if (court.floorType != null && court.floorType!.isNotEmpty) ...[
                         const SizedBox(height: 4),
@@ -942,16 +947,19 @@ class _DetailScreenState extends State<DetailScreen> {
                       const Spacer(),
                       SizedBox(
                         width: double.infinity,
-                        height: 34,
+                        height: 38,
                         child: ElevatedButton(
                           onPressed: () => _openCourtSchedule(court),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF00A32A),
+                            backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
+                            minimumSize: Size.zero,
+                            padding: EdgeInsets.zero,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             elevation: 0,
+                            textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                           ),
-                          child: const Text('Detail & Jadwal', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          child: const Text('Detail & Jadwal'),
                         ),
                       ),
                     ],
@@ -976,7 +984,7 @@ class _DetailScreenState extends State<DetailScreen> {
           children: [
             const Icon(
               Icons.forum_outlined,
-              color: Color(0xFF00A32A),
+              color: AppColors.primary,
               size: 22,
             ),
             const SizedBox(width: 8),
@@ -1272,3 +1280,6 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 }
+
+
+

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
@@ -22,9 +24,9 @@ class RequestAdminScreen extends StatefulWidget {
 
 class _RequestAdminScreenState extends State<RequestAdminScreen>
     with TickerProviderStateMixin {
-  static const Color _green = Color(0xFF00A32A);
-  static const Color _dark = Color(0xFF1E2A2B);
-  static const Color _bg = Color(0xFFF5F7FA);
+  static const Color _green = AppColors.primary;
+  static const Color _dark = AppColors.textPrimary;
+  static const Color _bg = AppColors.background;
   static const Color _muted = Color(0xFF6B7280);
 
   static const List<String> _allowedSportOptions = ['Badminton', 'Futsal'];
@@ -395,10 +397,12 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     final userName = user?['name']?.toString().trim() ?? '';
     final userPhone = user?['phone']?.toString().trim() ?? '';
     if (application == null) {
-      if (_applicantName.text.trim().isEmpty && userName.isNotEmpty)
+      if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) {
         _applicantName.text = userName;
-      if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty)
+      }
+      if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) {
         _applicantPhone.text = userPhone;
+      }
       _entityType = 'Perorangan';
       return;
     }
@@ -412,8 +416,9 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     }
 
     _applicantName.text = firstText(['applicant_name', 'name', 'pemohon_name']);
-    if (_applicantName.text.trim().isEmpty && userName.isNotEmpty)
+    if (_applicantName.text.trim().isEmpty && userName.isNotEmpty) {
       _applicantName.text = userName;
+    }
     _venueName.text = text('venue_name');
     _address.text = text('address');
     _contactPhone.text = text('contact_phone');
@@ -421,8 +426,9 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     _googleMapsUrl.text = text('google_maps_url');
     _companyName.text = text('company_name');
     _applicantPhone.text = text('applicant_phone');
-    if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty)
+    if (_applicantPhone.text.trim().isEmpty && userPhone.isNotEmpty) {
       _applicantPhone.text = userPhone;
+    }
     _identityNumber.text = text('identity_number');
     _ownerAddress.text = text('owner_address');
     _nib.text = text('nib');
@@ -467,11 +473,13 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       }
     }
     final relationship = text('applicant_relationship');
-    if (['owner', 'manager', 'representative'].contains(relationship))
+    if (['owner', 'manager', 'representative'].contains(relationship)) {
       _relationship = relationship;
+    }
     final ownership = text('ownership_type');
-    if (['Milik Sendiri', 'Sewa'].contains(ownership))
+    if (['Milik Sendiri', 'Sewa'].contains(ownership)) {
       _ownershipType = ownership;
+    }
     final sports = application['sports'];
     if (sports is List) {
       _sports
@@ -577,29 +585,35 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     switch (step) {
       case 0:
         if (empty(_applicantName)) return 'Nama pemohon wajib diisi.';
-        if (empty(_applicantPhone))
+        if (empty(_applicantPhone)) {
           return 'Nomor HP/WhatsApp pemohon wajib diisi.';
+        }
         if (empty(_ownerAddress)) return 'Alamat pemohon wajib diisi.';
         return null;
       case 1:
         if (_isPerorangan) {
           // Perorangan: tidak perlu isi data badan usaha/PT.
-          if ((_selectedProvince ?? '').trim().isEmpty)
+          if ((_selectedProvince ?? '').trim().isEmpty) {
             return 'Provinsi wajib dipilih.';
-          if ((_selectedCity ?? '').trim().isEmpty)
+          }
+          if ((_selectedCity ?? '').trim().isEmpty) {
             return 'Kota/kabupaten wajib dipilih.';
+          }
           return null;
         }
         if (empty(_companyName)) return 'Nama perusahaan/usaha wajib diisi.';
-        if (_resolvedBusinessType.isEmpty)
+        if (_resolvedBusinessType.isEmpty) {
           return _businessTypeSelection == 'Lainnya'
               ? 'Jenis badan usaha lainnya wajib diisi.'
               : 'Jenis badan usaha wajib dipilih.';
+        }
         if (empty(_companyAddress)) return 'Alamat usaha wajib diisi.';
-        if ((_selectedProvince ?? '').trim().isEmpty)
+        if ((_selectedProvince ?? '').trim().isEmpty) {
           return 'Provinsi wajib dipilih.';
-        if ((_selectedCity ?? '').trim().isEmpty)
+        }
+        if ((_selectedCity ?? '').trim().isEmpty) {
           return 'Kota/kabupaten wajib dipilih.';
+        }
         if (empty(_companyPhone)) return 'Nomor telepon usaha wajib diisi.';
         return null;
       case 2:
@@ -608,15 +622,17 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         if (empty(_contactPhone)) return 'Nomor kontak venue wajib diisi.';
         if (empty(_description)) return 'Deskripsi venue wajib diisi.';
         if (_sports.isEmpty) return 'Pilih minimal satu cabang olahraga.';
-        if (_resolvedOperatingHours.isEmpty)
+        if (_resolvedOperatingHours.isEmpty) {
           return _operatingHoursSelection == 'Lainnya'
               ? 'Jam operasional lainnya wajib diisi.'
               : 'Jam operasional wajib dipilih.';
+        }
         return null;
       case 3:
         if (!_hasDocument('Identitas Pemohon') &&
-            !_documents.containsKey('identity_document'))
+            !_documents.containsKey('identity_document')) {
           return 'Lampirkan identitas pemohon.';
+        }
         final ownershipDoc = _ownershipType == 'Sewa'
             ? 'lease_document'
             : 'ownership_document';
@@ -624,28 +640,33 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
             ? 'Perjanjian Sewa'
             : 'Bukti Kepemilikan';
         if (!_hasDocument(ownershipLabel) &&
-            !_documents.containsKey(ownershipDoc))
+            !_documents.containsKey(ownershipDoc)) {
           return 'Lampirkan $ownershipLabel.';
+        }
         final needsAuth =
             _relationship == 'manager' || _relationship == 'representative';
         if (needsAuth &&
             !_hasDocument('Surat Kuasa/Penunjukan') &&
-            !_documents.containsKey('authorization_document'))
+            !_documents.containsKey('authorization_document')) {
           return 'Lampirkan surat kuasa atau penunjukan.';
+        }
         if (!_hasDocument('Foto Tampak Depan') &&
-            !_documents.containsKey('venue_exterior_photo'))
+            !_documents.containsKey('venue_exterior_photo')) {
           return 'Lampirkan foto tampak depan venue.';
+        }
         if (!_hasDocument('Foto Bagian Dalam') &&
-            !_documents.containsKey('venue_interior_photo'))
+            !_documents.containsKey('venue_interior_photo')) {
           return 'Lampirkan foto bagian dalam venue.';
+        }
         return null;
       case 4:
         for (var i = 0; i < 4; i++) {
           final err = _validateStep(i);
           if (err != null) return err;
         }
-        if (!_acceptedTerms)
+        if (!_acceptedTerms) {
           return 'Kamu harus menyetujui pernyataan tanggung jawab.';
+        }
         return null;
       default:
         return null;
@@ -741,10 +762,11 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       );
       _clearDraft();
       await _load();
-      if (mounted)
+      if (mounted) {
         setState(
           () => _showForm = false,
         ); // tampilkan status menunggu, jangan langsung form
+      }
     } catch (e) {
       if (mounted) _showSnackBar(_messageFor(e), Colors.red);
     } finally {
@@ -787,8 +809,9 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
   }
 
   Widget _buildBody() {
-    if (_isLoading)
+    if (_isLoading) {
       return const SkeletonListPage(itemCount: 4, itemHeight: 100);
+    }
     if (_error != null && _application == null) {
       return Center(
         child: Padding(
@@ -836,7 +859,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
+                  color: AppColors.lightGreen,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
@@ -976,7 +999,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
             child: LinearProgressIndicator(
               value: (_currentStep + 1) / _steps.length,
               minHeight: 8,
-              backgroundColor: const Color(0xFFE5E7EB),
+              backgroundColor: AppColors.border,
               valueColor: const AlwaysStoppedAnimation<Color>(_green),
             ),
           ),
@@ -1223,8 +1246,9 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
               setState(() {
                 _selectedProvince = v;
                 final cities = citiesForProvince(_selectedProvince);
-                if (_selectedCity != null && !cities.contains(_selectedCity))
+                if (_selectedCity != null && !cities.contains(_selectedCity)) {
                   _selectedCity = null;
+                }
               });
               _scheduleDraftSave();
             },
@@ -1553,7 +1577,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                                   height: 42,
                                   child: const Icon(
                                     Icons.location_pin,
-                                    color: Color(0xFF00A32A),
+                                    color: AppColors.primary,
                                     size: 42,
                                   ),
                                 ),
@@ -1841,7 +1865,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         color: hasFile ? const Color(0xFFF3FBF5) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: hasFile ? const Color(0xFFB7E4C7) : const Color(0xFFE2E8F0),
+          color: hasFile ? const Color(0xFFB7E4C7) : AppColors.border,
         ),
       ),
       child: Column(
@@ -1934,7 +1958,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEAF7EE),
+                        color: AppColors.lightGreen,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
@@ -2019,7 +2043,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         !isPending &&
         !isApproved;
 
-    return RefreshIndicator(
+    return ArenaRefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.all(20),
@@ -2227,7 +2251,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 child: CircularProgressIndicator(
                   value: 0.25 + (t * 0.55),
                   strokeWidth: 5,
-                  backgroundColor: const Color(0xFFEAF7EE),
+                  backgroundColor: AppColors.lightGreen,
                   valueColor: const AlwaysStoppedAnimation<Color>(_green),
                   strokeCap: StrokeCap.round,
                 ),
@@ -2467,8 +2491,9 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     String? hint,
   }) {
     final items = <String>[...options];
-    if (value != null && value.isNotEmpty && !items.contains(value))
+    if (value != null && value.isNotEmpty && !items.contains(value)) {
       items.insert(0, value);
+    }
     final effectiveValue = (value != null && items.contains(value))
         ? value
         : null;
@@ -2514,3 +2539,4 @@ class _StepDef {
   final IconData icon;
   const _StepDef(this.label, this.icon);
 }
+

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Areno robot logo (mirip gambar: wajah putih bulat, layar hitam,
 /// mata & senyuman cyan menyala). Bisa dianimasikan (kedip + senyum).

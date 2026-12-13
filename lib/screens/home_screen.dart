@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'detail_screen.dart';
+
 import '../models/field_model.dart';
 import '../models/notification_model.dart';
 import '../models/promo_model.dart';
@@ -13,11 +12,16 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/session_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_network_image.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/points_category_card.dart';
+import '../widgets/promo_ticket_logo.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/venue_card.dart';
-import '../widgets/app_network_image.dart';
+import 'detail_screen.dart';
 import 'nearby_venues_screen.dart';
 import 'notification_screen.dart';
 import 'promo_detail_screen.dart';
@@ -25,7 +29,13 @@ import 'promo_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onProfileTap;
-  const HomeScreen({super.key, this.onProfileTap});
+  final VoidCallback? onRewardsTap;
+
+  const HomeScreen({
+    super.key,
+    this.onProfileTap,
+    this.onRewardsTap,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -37,6 +47,24 @@ class _HomeScreenState extends State<HomeScreen> {
     'assets/images/carousel/venue2.jpg',
     'assets/images/carousel/venue3.jpg',
   ];
+  static const List<(String badge, String title, String subtitle)>
+  _fallbackBannerCopy = [
+    (
+      'Promo Spesial ⚡',
+      'Booking Lapangan\nLebih Mudah!',
+      'Main lebih seru, harga lebih hemat ✨',
+    ),
+    (
+      'Main Bareng ⚽',
+      'Temukan Venue Terbaik\nDi Sekitarmu',
+      'Cek jadwal real-time tanpa ribet',
+    ),
+    (
+      'Arena Rewards 🏆',
+      'Kumpulkan Poin Setiap\nKali Booking!',
+      'Tukar poin dengan voucher diskon',
+    ),
+  ];
   static const String _defaultSort = 'default';
   static const String _prefSortKey = 'home_sort_by';
   static const String _prefCategoryKey = 'home_selected_category';
@@ -47,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<FieldModel> filteredFields = [];
   List<FieldModel> recommendedVenues = [];
   List<PromoModel> _promos = const [];
-  String selectedCategory = "Semua";
+  String selectedCategory = 'Semua';
   String searchQuery = '';
   String _sortBy = _defaultSort;
   Timer? _searchDebounce;
@@ -219,7 +247,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<List<NotificationModel>> _loadNotifications() async {
     final userId = await SessionService.userId();
     if (userId == null) return const [];
-    // Pastikan token FCM perangkat ini terdaftar ke backend.
     await PushNotificationService.registerTokenIfPossible();
     try {
       final page = await ApiService.instance.notifications(perPage: 20);
@@ -239,8 +266,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final position = await LocationService.currentPosition();
       if (!mounted) return;
 
-      // Tampilkan posisi segera; nama daerah dimuat terpisah agar indikator
-      // lokasi tidak berputar menunggu proses geocoding.
       setState(() {
         userPosition = position;
         userLocationName = null;
@@ -331,6 +356,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _priceValue(FieldModel field) => field.price;
 
+  List<String> get _backendSports {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final field in allFields) {
+      final list = field.sports.isNotEmpty ? field.sports : [field.type];
+      for (final raw in list) {
+        for (final piece in raw.split(',')) {
+          final clean = piece.trim();
+          if (clean.isEmpty) continue;
+          final key = clean.toLowerCase();
+          if (key == 'umum' || key.contains('&')) continue;
+          if (seen.add(key)) result.add(clean);
+        }
+      }
+    }
+    return result;
+  }
+
   void _applyFilters() {
     final query = searchQuery.toLowerCase().trim();
     final fields = allFields.where((field) {
@@ -362,7 +405,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
         switch (_sortBy) {
           case 'default':
-            // Urutan bawaan dari backend (daftar venue default).
             return 0;
           case 'cheapest':
             final cmp = _priceValue(a).compareTo(_priceValue(b));
@@ -428,7 +470,6 @@ class _HomeScreenState extends State<HomeScreen> {
         } else if (aTrusted != bTrusted) {
           final trustedRating = aTrusted ? a.rating : b.rating;
           final trustedIsA = aTrusted;
-          // Venue tanpa ulasan tidak diperlakukan sebagai rating 0 terburuk.
           if (trustedRating >= 4.0) {
             return trustedIsA ? -1 : 1;
           }
@@ -464,41 +505,61 @@ class _HomeScreenState extends State<HomeScreen> {
     final distance = _distanceTo(field);
     final trusted = field.reviewCount >= 3 && field.rating > 0;
     if (distance != null && distance <= 3000) {
-      final km = (distance / 1000).toStringAsFixed(distance < 1000 ? 1 : 1);
-      return 'Terdekat dari lokasimu (sekitar $km km)';
+      final km = (distance / 1000).toStringAsFixed(1);
+      return 'Terdekat • $km km';
     }
     if (trusted && field.rating >= 4.5) {
-      return 'Rating tinggi ${field.rating.toStringAsFixed(1)} (${field.reviewCount} ulasan)';
+      return 'Rating tinggi ${field.rating.toStringAsFixed(1)}';
     }
     if (field.reviewCount >= 5) {
-      return 'Populer - ${field.reviewCount} ulasan pengguna';
+      return 'Populer • ${field.reviewCount} ulasan';
     }
     if (selectedCategory != 'Semua') {
-      return 'Cocok untuk olahraga $selectedCategory';
+      return 'Cocok untuk $selectedCategory';
     }
     if (field.sports.isNotEmpty) {
-      return 'Cocok untuk ${field.sports.first}';
+      return 'Pilihan ${field.sports.first}';
     }
-    if (distance != null) {
-      final km = (distance / 1000).toStringAsFixed(1);
-      return 'Dekat dari lokasimu (sekitar $km km)';
-    }
-    return 'Pilihan populer di ArenaSports';
+    return 'Pilihan populer';
   }
 
   void _openNearbyVenues() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const NearbyVenuesScreen()),
+      MaterialPageRoute(
+        builder: (_) => NearbyVenuesScreen(
+          initialQuery: searchQuery.trim().isEmpty ? null : searchQuery.trim(),
+        ),
+      ),
     );
   }
 
+  void _openPromos() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PromoListScreen()),
+    );
+  }
+
+  void _handleVoucherCta() {
+    if (widget.onRewardsTap != null) {
+      widget.onRewardsTap!();
+      return;
+    }
+    _openPromos();
+  }
+
+  int get _carouselSlideCount =>
+      _promos.isNotEmpty ? _promos.length : _homeCarouselAssets.length;
+
   void _startCarouselAutoPlay() {
     _carouselTimer?.cancel();
-    if (!mounted || _homeCarouselAssets.length < 2) return;
+    if (!mounted || _carouselSlideCount < 2) return;
     _carouselTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_carouselController.hasClients) return;
-      final next = (_carouselIndex + 1) % _homeCarouselAssets.length;
+      final total = _carouselSlideCount;
+      if (total < 2) return;
+      final next = (_carouselIndex + 1) % total;
       _carouselController.animateToPage(
         next,
         duration: const Duration(milliseconds: 450),
@@ -520,7 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'nearest':
       default:
         return userPosition == null
-            ? 'Venue Terdekat (butuh lokasi)'
+            ? 'Venue Terdekat'
             : 'Venue Terdekat';
     }
   }
@@ -534,12 +595,12 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'expensive':
         return 'Diurutkan dari harga tertinggi';
       case 'name':
-        return 'Diurutkan berdasarkan nama';
+        return 'Diurutkan berdasarkan nama A-Z';
       case 'nearest':
       default:
         return userPosition == null
-            ? 'Aktifkan lokasi untuk melihat urutan terdekat'
-            : 'Diurutkan dari lokasi kamu';
+            ? 'Aktifkan lokasi untuk urutan terdekat'
+            : 'Diurutkan dari lokasimu saat ini';
     }
   }
 
@@ -561,7 +622,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
-            'Lokasi diperlukan untuk menampilkan venue terdekat. Aktifkan GPS/lokasi perangkat.',
+            'Lokasi diperlukan untuk menampilkan venue terdekat. Aktifkan GPS perangkat.',
           ),
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
@@ -570,57 +631,208 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
-      // also open prompt when possible
       _loadCurrentLocation(userInitiated: true);
     }
   }
 
-  Widget _buildVenueCarousel() {
-    final items = _homeCarouselAssets;
+  Widget _buildPromoCarousel() {
+    final useApiPromos = _promos.isNotEmpty;
+    final count = _carouselSlideCount;
+
     return Column(
       children: [
         SizedBox(
-          height: 190,
+          height: 176,
           child: PageView.builder(
             controller: _carouselController,
-            itemCount: items.length,
+            itemCount: count,
             onPageChanged: (index) {
               if (!mounted) return;
               setState(() => _carouselIndex = index);
             },
             itemBuilder: (context, index) {
+              final promo = useApiPromos ? _promos[index] : null;
+              final fallbackAsset =
+                  _homeCarouselAssets[index % _homeCarouselAssets.length];
+              final fallbackCopy =
+                  _fallbackBannerCopy[index % _fallbackBannerCopy.length];
+
+              final badgeText = promo != null
+                  ? (promo.valueLabel ?? promo.typeLabel ?? 'Promo Spesial ⚡')
+                  : fallbackCopy.$1;
+              final titleText = promo != null ? promo.name : fallbackCopy.$2;
+              final subtitleText = promo != null
+                  ? '${promo.scopeLabel} • ${promo.periodLabel ?? 'Berlaku sekarang'}'
+                  : fallbackCopy.$3;
+              final ctaText = promo != null ? 'Lihat Promo' : 'Cari Venue';
+
+              void onTapSlide() {
+                if (promo != null) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PromoDetailScreen(
+                        promoId: promo.id,
+                        initialPromo: promo,
+                      ),
+                    ),
+                  );
+                } else {
+                  _openNearbyVenues();
+                }
+              }
+
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: ClipRRect(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                child: Material(
+                  color: AppColors.darkGreen,
                   borderRadius: BorderRadius.circular(20),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.asset(
-                        items[index],
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, error, stackTrace) => Container(
-                          color: const Color(0xFFE5E7EB),
-                          child: const Icon(
-                            Icons.image_not_supported_outlined,
-                            color: Color(0xFF9CA3AF),
-                            size: 40,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onTapSlide,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (promo?.bannerUrl != null)
+                          AppNetworkImage(
+                            promo!.bannerUrl,
+                            fit: BoxFit.cover,
+                            fallbackIcon: Icons.local_offer_rounded,
+                          )
+                        else
+                          Image.asset(
+                            fallbackAsset,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              color: AppColors.darkGreen,
+                            ),
+                          ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                const Color(0xFF062C1D).withValues(alpha: 0.90),
+                                const Color(0xFF062C1D).withValues(alpha: 0.58),
+                                const Color(0xFF062C1D).withValues(alpha: 0.25),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [
-                              Colors.black.withValues(alpha: 0.45),
-                              Colors.transparent,
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.secondary.withValues(
+                                    alpha: 0.90,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 15,
+                                      height: 15,
+                                      decoration: const BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.percent_rounded,
+                                        size: 10,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        badgeText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    titleText,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    subtitleText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.86,
+                                      ),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      ctaText,
+                                      style: const TextStyle(
+                                        color: AppColors.primary,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 14,
+                                      color: AppColors.primary,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -630,15 +842,16 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(items.length, (index) {
+          children: List.generate(count, (index) {
             final active = index == _carouselIndex;
             return AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: active ? 18 : 7,
-              height: 7,
+              width: active ? 22 : 6,
+              height: 6,
               decoration: BoxDecoration(
-                color: active ? const Color(0xFF00A32A) : Colors.grey.shade300,
+                color: active ? AppColors.primary : const Color(0xFFD0DBD4),
                 borderRadius: BorderRadius.circular(999),
               ),
             );
@@ -648,13 +861,124 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildVoucherCard() {
+    final highlightPromo = _promos.isNotEmpty ? _promos.first : null;
+    final title = highlightPromo != null
+        ? highlightPromo.name
+        : 'Voucher Spesial';
+    final subtitle = highlightPromo != null
+        ? '${highlightPromo.valueLabel ?? 'Diskon spesial'} • ${highlightPromo.scopeLabel}'
+        : 'Tukar poin atau klaim voucher untuk booking lebih hemat!';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+      child: Material(
+        color: AppColors.lightGreen,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: InkWell(
+          onTap: highlightPromo != null
+              ? () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PromoDetailScreen(
+                      promoId: highlightPromo.id,
+                      initialPromo: highlightPromo,
+                    ),
+                  ),
+                )
+              : _handleVoucherCta,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.16),
+              ),
+            ),
+            child: Row(
+              children: [
+                const PromoTicketLogo(size: 46),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.darkGreen,
+                          height: 1.3,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                InkWell(
+                  onTap: _handleVoucherCta,
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Ambil',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dataFields = filteredFields;
+    final sports = _backendSports;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F9F5),
-      body: RefreshIndicator(
+      backgroundColor: AppColors.background,
+      body: ArenaRefreshIndicator(
         onRefresh: () async {
           setState(() {
             futureNotifications = _loadNotifications();
@@ -663,108 +987,109 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.only(bottom: 104),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: PointsCategoryCard(
-                  points: userPoints,
-                  pointsError: null,
-                  selectedCategory: selectedCategory,
-                  onCategoryChanged: (category) {
-                    setState(() {
-                      selectedCategory = category;
-                      _carouselIndex = 0;
-                      _applyFilters();
-                    });
-                    _persistFilters();
-                    if (_carouselController.hasClients) {
-                      _carouselController.jumpToPage(0);
-                    }
-                    _startCarouselAutoPlay();
-                  },
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.page,
+                ),
+                child: SectionHeader(
+                  title: 'Kategori Olahraga',
+                  actionLabel: 'Lihat semua',
+                  onAction: _openNearbyVenues,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              PointsCategoryCard(
+                points: userPoints,
+                selectedCategory: selectedCategory,
+                availableSports: sports,
+                onCategoryChanged: (category) {
+                  setState(() {
+                    selectedCategory = category;
+                    _carouselIndex = 0;
+                    _applyFilters();
+                  });
+                  _persistFilters();
+                  if (_carouselController.hasClients) {
+                    _carouselController.jumpToPage(0);
+                  }
+                  _startCarouselAutoPlay();
+                },
+              ),
+              const SizedBox(height: 22),
               if (isLoadingVenues)
                 const HomeVenuesSkeleton()
               else if (venuesError != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 24,
+                    horizontal: AppSpacing.page,
+                    vertical: 12,
                   ),
-                  child: Column(
-                    children: [
-                      Text(venuesError!, textAlign: TextAlign.center),
-                      TextButton.icon(
-                        onPressed: _loadVenues,
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Coba Lagi'),
-                      ),
-                    ],
+                  child: AppErrorState(
+                    title: 'Gagal Memuat Venue',
+                    message: venuesError!,
+                    onRetry: _loadVenues,
                   ),
                 )
               else ...[
-                _buildVenueCarousel(),
-                const SizedBox(height: 20),
-                if (_promos.isNotEmpty) ...[
-                  _buildPromoSection(),
-                  const SizedBox(height: 20),
-                ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
+                  child: SectionHeader(
+                    title: 'Promo Untuk Kamu',
+                    subtitle: 'Penawaran spesial dari venue pilihan.',
+                    actionLabel: _promos.isNotEmpty ? 'Lihat semua' : null,
+                    onAction: _promos.isNotEmpty ? _openPromos : null,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _buildPromoCarousel(),
+                const SizedBox(height: 16),
+                _buildVoucherCard(),
+                const SizedBox(height: 22),
                 if (searchQuery.trim().isEmpty &&
                     recommendedVenues.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 8,
+                      horizontal: AppSpacing.page,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Rekomendasi Venue',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: Color(0xFF1E2A2B),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Dipilih berdasarkan rating, popularitas, jarak, dan olahraga pilihanmu.',
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+                    child: SectionHeader(
+                      title: 'Rekomendasi Venue',
+                      subtitle:
+                          'Pilihan terbaik berdasarkan rating & lokasimu.',
+                      actionLabel: 'Lihat semua',
+                      onAction: _openNearbyVenues,
                     ),
                   ),
+                  const SizedBox(height: 12),
                   SizedBox(
-                    height: 280,
+                    height: 232,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.page,
+                      ),
                       itemCount: recommendedVenues.length,
-                      separatorBuilder: (_, index) => const SizedBox(width: 12),
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, index) {
                         final field = recommendedVenues[index];
                         return SizedBox(
-                          width: 180,
+                          width: 186,
                           child: VenueCard(
                             field: field,
+                            compact: true,
                             distanceMeters: _distanceTo(field),
                             reason: _recommendationReason(field),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) =>
-                                    DetailScreen(field: field),
+                                builder: (_) => DetailScreen(field: field),
                               ),
                             ),
                           ),
@@ -772,61 +1097,46 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 22),
                 ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
+                  child: SectionHeader(
+                    title: _sortLabel(),
+                    subtitle: _sortSubtitle(),
+                    actionLabel: 'Lihat semua',
+                    onAction: _openNearbyVenues,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 if (dataFields.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: Text('Venue tidak ditemukan.')),
-                  )
-                else ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 8,
+                      horizontal: AppSpacing.page,
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _sortLabel(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                  color: Color(0xFF1E2A2B),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _sortSubtitle(),
-                                style: TextStyle(
-                                  color: Colors.grey.shade600,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: _openNearbyVenues,
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF00A32A),
-                            textStyle: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          icon: const Icon(Icons.near_me_outlined, size: 16),
-                          label: const Text('Lihat semua'),
-                        ),
-                      ],
+                    child: AppEmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'Venue tidak ditemukan',
+                      message:
+                          'Coba ubah kata kunci, kategori olahraga, atau urutan pencarian.',
+                      actionLabel: selectedCategory != 'Semua'
+                          ? 'Reset Filter'
+                          : null,
+                      onAction: selectedCategory != 'Semua'
+                          ? () {
+                              setState(() {
+                                selectedCategory = 'Semua';
+                                _applyFilters();
+                              });
+                              _persistFilters();
+                            }
+                          : null,
                     ),
-                  ),
+                  )
+                else
                   _buildVenueList(context, dataFields),
-                ],
               ],
             ],
           ),
@@ -835,100 +1145,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildPromoSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Promo Menarik di Sekitarmu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF1E2A2B))),
-                    SizedBox(height: 3),
-                    Text('Diskon dan bonus jam dari venue pilihan.', style: TextStyle(color: Color(0xFF6B7280), fontSize: 12)),
-                  ],
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PromoListScreen())),
-                child: const Text('Lihat semua', style: TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 190,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _promos.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final promo = _promos[index];
-              return InkWell(
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PromoDetailScreen(promoId: promo.id, initialPromo: promo))),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  width: 260,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        height: 96,
-                        width: double.infinity,
-                        child: promo.bannerUrl != null
-                            ? AppNetworkImage(promo.bannerUrl, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
-                            : Container(color: const Color(0xFFEAF7EE), alignment: Alignment.center, child: const Icon(Icons.local_offer_rounded, color: Color(0xFF00A32A), size: 34)),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Row(children: [
-                            Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(999)), child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: Color(0xFF008F25), fontSize: 10, fontWeight: FontWeight.w700))),
-                            const Spacer(),
-                            if (promo.remainingQuota != null)
-                              Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
-                          ]),
-                          const SizedBox(height: 6),
-                          Text(promo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B))),
-                          const SizedBox(height: 2),
-                          Text('${promo.scopeLabel} - ${promo.periodLabel ?? '-'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.25)),
-                        ]),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildVenueList(BuildContext context, List<FieldModel> fields) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.25);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: fields.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.72,
+          mainAxisExtent: 204 * textScale,
         ),
         itemBuilder: (context, index) {
           final field = fields[index];
@@ -937,9 +1166,7 @@ class _HomeScreenState extends State<HomeScreen> {
             distanceMeters: _distanceTo(field),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => DetailScreen(field: field),
-              ),
+              MaterialPageRoute(builder: (_) => DetailScreen(field: field)),
             ),
           );
         },
@@ -948,319 +1175,387 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.only(top: 52, left: 20, right: 20, bottom: 26),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0D9F4B), Color(0xFF00A32A)],
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(30),
-          bottomRight: Radius.circular(30),
-        ),
+    final hasCustomSort = _sortBy != _defaultSort;
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.only(
+        bottomLeft: Radius.circular(28),
+        bottomRight: Radius.circular(28),
       ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: isLoadingLocation
-                      ? null
-                      : () => _loadCurrentLocation(userInitiated: true),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Lokasi Kamu',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          if (isLoadingLocation)
-                            const Padding(
-                              padding: EdgeInsets.only(right: 6),
-                              child: SizedBox(
-                                width: 12,
-                                height: 12,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          const Padding(
-                            padding: EdgeInsets.only(right: 6),
-                            child: FaIcon(
-                              FontAwesomeIcons.locationDot,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              userPosition == null
-                                  ? (isLoadingLocation
-                                        ? 'Mendeteksi lokasi...'
-                                        : 'Lokasi tidak tersedia')
-                                  : (userLocationName ??
-                                        'Koordinat ${userPosition!.latitude.toStringAsFixed(4)}, ${userPosition!.longitude.toStringAsFixed(4)}'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (locationError case final error?)
-                        Text(
-                          error,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 10,
-                          ),
-                        ),
-                    ],
-                  ),
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.primary, AppColors.darkGreen],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -36,
+              top: -28,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.06),
                 ),
               ),
-              Row(
-                children: [
-                  FutureBuilder<List<NotificationModel>>(
-                    future: futureNotifications,
-                    builder: (context, snapshot) {
-                      final count =
-                          snapshot.data?.where((n) => !n.isRead).length ?? 0;
-
-                      return Stack(
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.notifications_outlined,
-                              color: Colors.white,
-                            ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const NotificationScreen(),
+            ),
+            Positioned(
+              left: -48,
+              bottom: -44,
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.05),
+                ),
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _userName.isNotEmpty
+                                    ? 'Hai, $_userName 👋'
+                                    : 'Hai, siap main? 👋',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 21,
+                                  height: 1.2,
+                                  letterSpacing: -0.3,
                                 ),
-                              ).then((_) {
-                                if (mounted) {
-                                  setState(() {
-                                    futureNotifications = _loadNotifications();
-                                  });
-                                }
-                              });
-                            },
-                          ),
-                          if (count > 0)
-                            Positioned(
-                              right: 8,
-                              top: 8,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFFF5C5C),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  '$count',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                              ),
+                              const SizedBox(height: 5),
+                              InkWell(
+                                onTap: isLoadingLocation
+                                    ? null
+                                    : () => _loadCurrentLocation(
+                                        userInitiated: true,
+                                      ),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 2,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isLoadingLocation)
+                                        const Padding(
+                                          padding: EdgeInsets.only(right: 6),
+                                          child: SizedBox(
+                                            width: 12,
+                                            height: 12,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        const Padding(
+                                          padding: EdgeInsets.only(right: 4),
+                                          child: Icon(
+                                            Icons.location_on_rounded,
+                                            size: 14,
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                      Flexible(
+                                        child: Text(
+                                          userPosition == null
+                                              ? (isLoadingLocation
+                                                    ? 'Mendeteksi lokasi...'
+                                                    : 'Aktifkan lokasi terdekat')
+                                              : (userLocationName ??
+                                                    'Lokasi terdeteksi'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 16,
+                                        color: Colors.white70,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                  GestureDetector(
-                    onTap: widget.onProfileTap,
-                    child: UserAvatar(
-                      url: _userPhotoUrl,
-                      radius: 19,
-                      initials: _userName.trim().isNotEmpty
-                          ? _userName.trim()[0].toUpperCase()
-                          : 'U',
-                      backgroundColor: Colors.white24,
-                      foregroundColor: Colors.white,
-                      borderColor: Colors.white30,
-                      borderWidth: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _userName.isNotEmpty
-                            ? 'Hai, $_userName! Siap main hari ini?'
-                            : 'Hai, siap main hari ini?',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 18,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Cari lapangan favoritmu dan booking sekarang',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(Icons.sports_soccer, color: Colors.white),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (value) {
-                    setState(() {
-                      searchQuery = value;
-                    });
-                    _persistFilters();
-                    _searchDebounce?.cancel();
-                    _searchDebounce = Timer(
-                      const Duration(milliseconds: 450),
-                      () {
-                        if (mounted) _loadVenues();
-                      },
-                    );
-                  },
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) {
-                    _searchDebounce?.cancel();
-                    _loadVenues();
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Cari venue...',
-                    hintStyle: const TextStyle(color: Colors.grey),
-                    prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              PopupMenuButton<String>(
-                tooltip: 'Urutkan',
-                initialValue: _sortBy,
-                onSelected: (value) {
-                  if (value == '__reset__') {
-                    _resetSortToDefault();
-                    return;
-                  }
-                  _handleSortSelected(value);
-                },
-                itemBuilder: (context) => [
-                  for (final option in const [
-                    ('default', 'Default (Daftar Venue)'),
-                    ('nearest', 'Terdekat'),
-                    ('cheapest', 'Termurah'),
-                    ('expensive', 'Termahal'),
-                    ('name', 'Nama A-Z'),
-                  ])
-                    PopupMenuItem<String>(
-                      value: option.$1,
-                      child: Row(
-                        children: [
-                          Icon(
-                            _sortBy == option.$1
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                            size: 18,
-                            color: _sortBy == option.$1
-                                ? const Color(0xFF00A32A)
-                                : Colors.grey,
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          Text(option.$2),
-                        ],
-                      ),
-                    ),
-                  const PopupMenuDivider(),
-                  PopupMenuItem<String>(
-                    value: '__reset__',
-                    enabled: _sortBy != _defaultSort,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.restart_alt,
-                          size: 18,
-                          color: _sortBy == _defaultSort
-                              ? Colors.grey
-                              : const Color(0xFF1E2A2B),
                         ),
                         const SizedBox(width: 10),
-                        const Text('Reset urutan'),
+                        FutureBuilder<List<NotificationModel>>(
+                          future: futureNotifications,
+                          builder: (context, snapshot) {
+                            final count =
+                                snapshot.data
+                                    ?.where((n) => !n.isRead)
+                                    .length ??
+                                0;
+                            return Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                    ),
+                                  ),
+                                  child: IconButton(
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(
+                                      Icons.notifications_none_rounded,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const NotificationScreen(),
+                                        ),
+                                      ).then((_) {
+                                        if (mounted) {
+                                          setState(() {
+                                            futureNotifications =
+                                                _loadNotifications();
+                                          });
+                                        }
+                                      });
+                                    },
+                                  ),
+                                ),
+                                if (count > 0)
+                                  Positioned(
+                                    right: -3,
+                                    top: -3,
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 18,
+                                        minHeight: 18,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.error,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: AppColors.primary,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        count > 99 ? '99+' : '$count',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 10),
+                        UserAvatar(
+                          url: _userPhotoUrl,
+                          radius: 21,
+                          name: _userName,
+                          onTap: widget.onProfileTap,
+                          backgroundColor: AppColors.lightGreen,
+                          foregroundColor: AppColors.primary,
+                          borderColor: Colors.white.withValues(alpha: 0.45),
+                          borderWidth: 1.5,
+                        ),
                       ],
                     ),
-                  ),
-                ],
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: const Icon(
-                    Icons.tune_rounded,
-                    color: Color(0xFF00A32A),
-                  ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Material(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: _openNearbyVenues,
+                              child: Container(
+                                height: 48,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.search_rounded,
+                                      color: AppColors.textSecondary,
+                                      size: 21,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        searchQuery.trim().isEmpty
+                                            ? 'Cari venue, lokasi, atau olahraga...'
+                                            : searchQuery,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: searchQuery.trim().isEmpty
+                                              ? AppColors.textSecondary
+                                              : AppColors.textPrimary,
+                                          fontSize: 13.5,
+                                          fontWeight: searchQuery.trim().isEmpty
+                                              ? FontWeight.w400
+                                              : FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        PopupMenuButton<String>(
+                          tooltip: 'Urutkan & Filter',
+                          initialValue: _sortBy,
+                          onSelected: (value) {
+                            if (value == '__reset__') {
+                              _resetSortToDefault();
+                              return;
+                            }
+                            _handleSortSelected(value);
+                          },
+                          itemBuilder: (context) => [
+                            for (final option in const [
+                              ('default', 'Default (Daftar Venue)'),
+                              ('nearest', 'Terdekat'),
+                              ('cheapest', 'Termurah'),
+                              ('expensive', 'Termahal'),
+                              ('name', 'Nama A-Z'),
+                            ])
+                              PopupMenuItem<String>(
+                                value: option.$1,
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      _sortBy == option.$1
+                                          ? Icons.radio_button_checked_rounded
+                                          : Icons.radio_button_off_rounded,
+                                      size: 18,
+                                      color: _sortBy == option.$1
+                                          ? AppColors.primary
+                                          : AppColors.textSecondary,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(option.$2),
+                                  ],
+                                ),
+                              ),
+                            const PopupMenuDivider(),
+                            PopupMenuItem<String>(
+                              value: '__reset__',
+                              enabled: hasCustomSort,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.restart_alt_rounded,
+                                    size: 18,
+                                    color: hasCustomSort
+                                        ? AppColors.textPrimary
+                                        : AppColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Text('Reset urutan'),
+                                ],
+                              ),
+                            ),
+                          ],
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.tune_rounded,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                              ),
+                              if (hasCustomSort)
+                                Positioned(
+                                  right: -2,
+                                  top: -2,
+                                  child: Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.warning,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: AppColors.primary,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

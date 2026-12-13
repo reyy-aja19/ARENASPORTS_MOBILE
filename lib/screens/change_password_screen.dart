@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 import '../services/api_client.dart';
 import '../services/auth_api.dart';
@@ -48,7 +49,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         password: newPassword.text,
       );
       if (!mounted) return;
-      _showSnackBar('Password berhasil diubah.', const Color(0xFF00A32A));
+      _showSnackBar('Password berhasil diubah.', AppColors.primary);
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -74,7 +75,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text("Ubah Password")),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -86,7 +87,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
+                  color: AppColors.lightGreen,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: const Row(
@@ -94,7 +95,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   children: [
                     Icon(
                       Icons.shield_outlined,
-                      color: Color(0xFF00A32A),
+                      color: AppColors.primary,
                       size: 26,
                     ),
                     SizedBox(width: 14),
@@ -186,7 +187,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           _isSaving ? 'Menyimpan...' : 'Simpan Password',
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00A32A),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(13),
@@ -228,3 +229,4 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 }
+

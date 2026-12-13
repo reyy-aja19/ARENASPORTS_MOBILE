@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -6,9 +7,13 @@ import 'package:printing/printing.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_network_image.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/skeleton_loading.dart';
 
-/// Tiket digital booking: menampilkan kode booking yang dipindai admin venue.
+/// Detail booking / tiket digital dengan tampilan ticket-style.
 class TicketScreen extends StatefulWidget {
   const TicketScreen({super.key, required this.bookingId});
 
@@ -66,17 +71,10 @@ class _TicketScreenState extends State<TicketScreen> {
               _pdfRow('Lapangan', booking.courtName, font, fontBold),
               _pdfRow('Tanggal', booking.bookingDate, font, fontBold),
               _pdfRow('Jam', booking.timeLabel, font, fontBold),
-              if (booking.hasPromo) _pdfRow('Promo', booking.promoLabel, font, fontBold),
-              if (booking.discountAmount > 0) _pdfRow('Diskon', '-Rp ${booking.discountAmount}', font, fontBold),
-              if (booking.bonusHours > 0) _pdfRow('Bonus Jam', 'Gratis +${booking.bonusHours} jam', font, fontBold),
+              _pdfRow('Durasi', '${booking.hours} jam', font, fontBold),
               _pdfRow('Total', 'Rp ${booking.totalPrice}', font, fontBold),
               _pdfRow('Status Booking', booking.bookingStatusLabel, font, fontBold),
-              pw.SizedBox(height: 12),
-              pw.Text(
-                'Tunjukkan tiket ini saat check-in di venue. Untuk bukti pembayaran, gunakan menu Cetak Struk di riwayat booking.',
-                style: pw.TextStyle(font: font, fontSize: 8),
-                textAlign: pw.TextAlign.center,
-              ),
+              _pdfRow('Status Pembayaran', booking.paymentStatusLabel, font, fontBold),
             ],
           ),
         ),
@@ -96,7 +94,7 @@ class _TicketScreenState extends State<TicketScreen> {
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.SizedBox(width: 90, child: pw.Text(label, style: pw.TextStyle(font: font, fontSize: 9))),
+          pw.SizedBox(width: 100, child: pw.Text(label, style: pw.TextStyle(font: font, fontSize: 9))),
           pw.Text(': ', style: pw.TextStyle(font: font, fontSize: 9)),
           pw.Expanded(child: pw.Text(value, style: pw.TextStyle(font: fontBold, fontSize: 9))),
         ],
@@ -107,20 +105,10 @@ class _TicketScreenState extends State<TicketScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8F6),
-      appBar: AppBar(
-        title: const Text(
-          'Tiket Booking',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: Color(0xFF1E293B),
-          ),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        centerTitle: true,
+      backgroundColor: AppColors.background,
+      appBar: const ArenaAppBar(
+        title: 'Detail Booking',
+        centerTitle: false,
       ),
       body: FutureBuilder<TicketData>(
         future: _future,
@@ -133,11 +121,24 @@ class _TicketScreenState extends State<TicketScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  error is ApiException
-                      ? error.message
-                      : 'Tiket gagal dimuat: $error',
-                  textAlign: TextAlign.center,
+                child: AppSurfaceCard(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.error_outline_rounded, color: AppColors.errorRed, size: 36),
+                      const SizedBox(height: 10),
+                      Text(
+                        error is ApiException ? error.message : 'Tiket gagal dimuat.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton(
+                        onPressed: () => setState(() => _future = ApiService.instance.ticket(widget.bookingId)),
+                        child: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -149,140 +150,256 @@ class _TicketScreenState extends State<TicketScreen> {
           }
 
           final booking = ticket.booking;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          final status = booking.bookingStatusLabel;
+          final canShowQr = booking.canShowTicket && !booking.isCancelled;
+
+          return ArenaRefreshIndicator(
+            onRefresh: () async {
+              final future = ApiService.instance.ticket(widget.bookingId);
+              setState(() => _future = future);
+              await future;
+            },
+            child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             child: Column(
               children: [
                 Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                    border: Border.all(color: AppColors.border),
+                    boxShadow: AppShadows.soft,
                   ),
                   child: Column(
                     children: [
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF00A32A), Color(0xFF0D8540)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                        ),
-                        child: Column(
+                      // Header image + status
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                        child: Stack(
                           children: [
-                            const Icon(Icons.confirmation_number_rounded, size: 40, color: Colors.white),
-                            const SizedBox(height: 8),
-                            Text(
-                              booking.venueName,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                            AppNetworkImage(
+                              booking.imageUrl.isNotEmpty ? booking.imageUrl : null,
+                              width: double.infinity,
+                              height: 170,
+                              fit: BoxFit.cover,
+                              fallbackIcon: Icons.sports_soccer_rounded,
                             ),
-                            const SizedBox(height: 2),
-                            Text(booking.courtName, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(22),
-                        child: Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
-                              ),
-                              child: Image.network(
-                                'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(ticket.qrPayload)}',
-                                width: 190,
-                                height: 190,
-                                errorBuilder: (context, error, stackTrace) => const SizedBox(
-                                  width: 190,
-                                  height: 190,
-                                  child: Icon(Icons.qr_code_2, size: 120, color: Color(0xFF64748B)),
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [Colors.black.withValues(alpha: 0.05), Colors.black.withValues(alpha: 0.45)],
+                                  ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 16),
-                            const Text(
-                              'KODE TIKET RESMI',
-                              style: TextStyle(fontSize: 11, letterSpacing: 1.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700),
+                            Positioned(
+                              top: 14,
+                              left: 14,
+                              child: StatusBadge.status(status),
                             ),
-                            const SizedBox(height: 4),
-                            SelectableText(
-                              ticket.ticketCode,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2.5, color: Color(0xFF00A32A)),
+                            Positioned(
+                              left: 16,
+                              right: 16,
+                              bottom: 16,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    booking.venueName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    booking.courtName,
+                                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                        child: Column(
+                          children: [
+                            // Booking ID
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text('ID Booking', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                ),
+                                Text(booking.bookingCode, style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () async {
+                                    final messenger = ScaffoldMessenger.of(context);
+                                    await Clipboard.setData(ClipboardData(text: booking.bookingCode));
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      const SnackBar(content: Text('Kode booking disalin')),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: Icon(Icons.copy_rounded, size: 16, color: AppColors.primary),
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 16),
-                            const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                            _dashedDivider(),
                             const SizedBox(height: 16),
-                            _row(Icons.confirmation_number_outlined, booking.bookingCode),
-                            _row(Icons.calendar_today_outlined, booking.bookingDate),
-                            _row(Icons.access_time_outlined, booking.timeLabel),
-                            _row(Icons.payments_outlined, 'Rp ${booking.totalPrice}'),
-                            _row(Icons.info_outline, booking.bookingStatusLabel),
+
+                            // QR / status
+                            if (canShowQr) ...[
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Image.network(
+                                  'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(ticket.qrPayload)}',
+                                  width: 180,
+                                  height: 180,
+                                  errorBuilder: (context, error, stackTrace) => const SizedBox(
+                                    width: 180, height: 180,
+                                    child: Icon(Icons.qr_code_2_rounded, size: 110, color: AppColors.textSecondary),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              const Text('KODE TIKET', style: TextStyle(fontSize: 10.5, letterSpacing: 1.4, color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 4),
+                              SelectableText(
+                                ticket.ticketCode,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 2, color: AppColors.primary),
+                              ),
+                              const SizedBox(height: 16),
+                              _dashedDivider(),
+                              const SizedBox(height: 16),
+                            ] else ...[
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAF9),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      booking.isCancelled ? Icons.cancel_outlined : Icons.info_outline_rounded,
+                                      color: booking.isCancelled ? AppColors.errorRed : AppColors.textSecondary,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        booking.isCancelled
+                                            ? 'QR tiket tidak tersedia karena booking dibatalkan/kedaluwarsa.'
+                                            : 'QR tiket akan tersedia setelah pembayaran dikonfirmasi.',
+                                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              _dashedDivider(),
+                              const SizedBox(height: 16),
+                            ],
+
+                            _infoRow(Icons.calendar_today_outlined, 'Tanggal', booking.bookingDate),
+                            _infoRow(Icons.access_time_rounded, 'Jam Main', booking.timeLabel),
+                            _infoRow(Icons.timelapse_rounded, 'Durasi', '${booking.hours} jam${booking.bonusHours > 0 ? ' (+${booking.bonusHours} bonus)' : ''}'),
+                            _infoRow(Icons.payments_outlined, 'Metode Pembayaran', booking.paymentMethod),
+                            _infoRow(Icons.receipt_long_outlined, 'Total Pembayaran', 'Rp ${booking.totalPrice}'),
+                            _infoRow(Icons.verified_outlined, 'Status Pembayaran', booking.paymentStatusLabel),
+                            _infoRow(Icons.info_outline_rounded, 'Status Booking', booking.bookingStatusLabel),
+
+                            if (booking.discountAmount > 0) ...[
+                              const SizedBox(height: 4),
+                              _infoRow(Icons.local_offer_outlined, 'Diskon', '-Rp ${booking.discountAmount}'),
+                            ],
                           ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Tiket ini untuk check-in di venue. Tunjukkan QR/kode tiket ini ke admin venue saat datang. '
-                  'Untuk bukti pembayaran, buka menu Cetak Struk di riwayat booking.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600, height: 1.4),
-                ),
                 const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _savingTicket ? null : () => _saveTicket(ticket),
-                    icon: _savingTicket
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.share_outlined),
-                    label: Text(_savingTicket ? 'Menyiapkan Tiket...' : 'Bagikan / Simpan Tiket'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF00A32A),
-                      side: const BorderSide(color: Color(0xFF00A32A)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                Text(
+                  canShowQr
+                      ? 'Tunjukkan QR/kode tiket ini ke admin venue saat check-in.'
+                      : 'Simpan detail booking ini. Gunakan menu di Riwayat Booking untuk tindakan lanjutan.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.5),
+                ),
+                if (canShowQr) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _savingTicket ? null : () => _saveTicket(ticket),
+                      icon: _savingTicket
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.share_outlined),
+                      label: Text(_savingTicket ? 'Menyiapkan...' : 'Bagikan / Simpan Tiket'),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
-          );
+          ),
+        );
         },
       ),
     );
   }
 
-  Widget _row(IconData icon, String value) {
+  Widget _dashedDivider() {
+    return Row(
+      children: List.generate(
+        30,
+        (i) => Expanded(
+          child: Container(
+            height: 1,
+            color: i.isEven ? const Color(0xFFD9E2DD) : Colors.transparent,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: Colors.grey.shade600),
-          const SizedBox(width: 8),
+          Icon(icon, size: 17, color: AppColors.textSecondary),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 120,
+            child: Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+          ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
             ),
           ),
         ],
@@ -290,3 +407,4 @@ class _TicketScreenState extends State<TicketScreen> {
     );
   }
 }
+

@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/point_center.dart';
 
 class PointScreen extends StatelessWidget {
@@ -10,15 +12,10 @@ class PointScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
+      backgroundColor: AppColors.background,
+      appBar: const ArenaAppBar(
         automaticallyImplyLeading: false,
-        title: const Text(
-          "Poin Saya",
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
+        title: 'Poin & Voucher',
       ),
       body: SafeArea(
         child: PointCenter(refreshSignal: refreshSignal),

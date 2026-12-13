@@ -1,10 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arena_refresh_indicator.dart';
 
 import '../models/notification_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/session_service.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/top_banner.dart';
 
@@ -49,7 +52,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
       );
     }
   }
@@ -162,7 +165,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Color _colorFor(String type) {
     switch (type) {
       case 'booking':
-        return const Color(0xFF00A32A);
+        return AppColors.primary;
       case 'friend':
         return const Color(0xFF2563EB);
       case 'reward':
@@ -170,7 +173,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
       case 'chat':
         return const Color(0xFF7C3AED);
       default:
-        return const Color(0xFF00A32A);
+        return AppColors.primary;
     }
   }
 
@@ -187,40 +190,39 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text(
-          'Notifikasi',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
+      backgroundColor: AppColors.background,
+      appBar: ArenaAppBar(
+        title: 'Notifikasi',
+        centerTitle: false,
         actions: [
           if (_notifications.isNotEmpty) ...[
             IconButton(
               tooltip: 'Tandai semua dibaca',
               icon: const Icon(
                 Icons.done_all_rounded,
-                color: Color(0xFF00A32A),
+                color: AppColors.primary,
               ),
               onPressed: _markAllRead,
             ),
             IconButton(
               tooltip: 'Hapus semua',
-              icon: const Icon(Icons.delete_sweep_outlined, color: Colors.red),
+              icon: const Icon(
+                Icons.delete_sweep_outlined,
+                color: AppColors.error,
+              ),
               onPressed: _clearAll,
             ),
           ],
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh, color: Color(0xFF00A32A)),
+            icon: const Icon(Icons.refresh, color: AppColors.primary),
             onPressed: _load,
           ),
         ],
       ),
       body: _isLoading
           ? const SkeletonListPage(itemCount: 6, itemHeight: 88)
-          : RefreshIndicator(
+          : ArenaRefreshIndicator(
               onRefresh: _load,
               child: _notifications.isEmpty
                   ? ListView(
@@ -377,3 +379,4 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 }
+

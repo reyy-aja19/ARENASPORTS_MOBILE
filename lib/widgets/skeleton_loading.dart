@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 class SkeletonPalette {
@@ -120,7 +120,7 @@ class _HomeVenueGridSkeleton extends StatelessWidget {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.72,
+          mainAxisExtent: 204,
         ),
         itemBuilder: (context, index) => const _VenueCardSkeleton(),
       ),
@@ -139,32 +139,24 @@ class _VenueCardSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AspectRatio(
-            aspectRatio: 1.15,
+            aspectRatio: 1.95,
             child: SkeletonBox(width: double.infinity, height: double.infinity, borderRadius: 0),
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
-                    child: const SkeletonBox(width: 44, height: 10, borderRadius: 4),
-                  ),
-                  const SizedBox(height: 8),
                   const SkeletonBox(width: double.infinity, height: 12, borderRadius: 5),
-                  const SizedBox(height: 6),
-                  const SkeletonBox(width: 90, height: 12, borderRadius: 5),
-                  const SizedBox(height: 8),
-                  const SkeletonBox(width: 110, height: 10, borderRadius: 5),
+                  const SizedBox(height: 7),
+                  const SkeletonBox(width: 96, height: 10, borderRadius: 5),
                   const Spacer(),
                   Row(
                     children: const [
                       Expanded(child: SkeletonBox(width: double.infinity, height: 12, borderRadius: 5)),
                       SizedBox(width: 8),
-                      SkeletonBox(width: 28, height: 28, borderRadius: 8),
+                      SkeletonBox(width: 30, height: 30, borderRadius: 10),
                     ],
                   ),
                 ],

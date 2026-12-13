@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:firebase_core/firebase_core.dart';
 import '../services/push_notification_service.dart';
 import '../services/session_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../firebase_options.dart';
 

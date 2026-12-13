@@ -142,7 +142,7 @@ class VenueApplicationApiService {
         request.fields['business_type'] = businessType;
       }
       if (nib != null && nib.isNotEmpty) request.fields['nib'] = nib;
-      if (companyAddress != null && companyAddress.isNotEmpty) {
+      if (companyAddress.isNotEmpty) {
         request.fields['company_address'] = companyAddress;
       }
       if (city.isNotEmpty) request.fields['city'] = city;

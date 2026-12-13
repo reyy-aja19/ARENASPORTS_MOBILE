@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -9,6 +10,7 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../constants/reward_rules.dart';
 import '../services/session_service.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/skeleton_loading.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -317,14 +319,10 @@ class _PaymentScreenState extends State<PaymentScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text(
-          'Pembayaran Midtrans',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
+      backgroundColor: AppColors.background,
+      appBar: const ArenaAppBar(
+        title: 'Pembayaran Midtrans',
+        centerTitle: false,
       ),
       body: SafeArea(
         child: Stack(
@@ -333,7 +331,7 @@ class _PaymentScreenState extends State<PaymentScreen>
             if (_isLoading)
               const Positioned.fill(
                 child: ColoredBox(
-                  color: Color(0xFFF8F9FA),
+                  color: AppColors.background,
                   child: SkeletonListPage(
                     itemCount: 4,
                     itemHeight: 90,
@@ -344,7 +342,7 @@ class _PaymentScreenState extends State<PaymentScreen>
             if (_waitingConfirmation)
               Positioned.fill(
                 child: Container(
-                  color: const Color(0xFFF5F8F6),
+                  color: AppColors.background,
                   padding: const EdgeInsets.all(24),
                   child: Center(
                     child: ConstrainedBox(
@@ -356,7 +354,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                             width: 72,
                             height: 72,
                             child: CircularProgressIndicator(
-                              color: Color(0xFF00A32A),
+                              color: AppColors.primary,
                               strokeWidth: 5,
                             ),
                           ),
@@ -375,7 +373,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                             _waitingMessage,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: Colors.grey.shade700,
+                              color: AppColors.textSecondary,
                               height: 1.5,
                             ),
                           ),
@@ -389,7 +387,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                               icon: const Icon(Icons.refresh_rounded),
                               label: const Text('Cek Status Pembayaran'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF00A32A),
+                                backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 14,
@@ -485,7 +483,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
     ).format(widget.totalPrice);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8F6),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
@@ -504,11 +502,11 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                   width: 156,
                   height: 156,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00A32A),
+                    color: AppColors.primary,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00A32A).withValues(alpha: 0.2),
+                        color: AppColors.primary.withValues(alpha: 0.2),
                         blurRadius: 28,
                         spreadRadius: 8,
                       ),
@@ -547,7 +545,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                         'Pembayaran sudah terverifikasi dan booking kamu selesai.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.grey.shade700,
+                          color: AppColors.textSecondary,
                           height: 1.5,
                         ),
                       ),
@@ -561,13 +559,13 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                       Text(
                         '${widget.date}\n${widget.time}',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey.shade600),
+                        style: TextStyle(color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 18),
                       Text(
                         amount,
                         style: const TextStyle(
-                          color: Color(0xFF00A32A),
+                          color: AppColors.primary,
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
@@ -579,7 +577,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF7EE),
+                          color: AppColors.lightGreen,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFBFE5CB)),
                         ),
@@ -588,7 +586,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                           children: [
                             const Icon(
                               Icons.stars_rounded,
-                              color: Color(0xFF00A32A),
+                              color: AppColors.primary,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
@@ -624,7 +622,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                   icon: const Icon(Icons.home_outlined),
                   label: const Text('Kembali ke Beranda'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00A32A),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -672,3 +670,4 @@ class _SuccessCheckPainter extends CustomPainter {
     return oldDelegate.progress != progress;
   }
 }
+

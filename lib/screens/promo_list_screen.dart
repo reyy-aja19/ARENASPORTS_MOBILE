@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arena_refresh_indicator.dart';
 
 import '../models/promo_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/skeleton_loading.dart';
 import 'promo_detail_screen.dart';
 
@@ -45,9 +48,9 @@ class _PromoListScreenState extends State<PromoListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(title: Text(widget.title, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)), backgroundColor: Colors.white, elevation: 0, leading: const BackButton(color: Colors.black)),
-      body: RefreshIndicator(
+      backgroundColor: AppColors.background,
+      appBar: ArenaAppBar(title: widget.title),
+      body: ArenaRefreshIndicator(
         onRefresh: _load,
         child: _loading
             ? const SkeletonListPage()
@@ -58,7 +61,7 @@ class _PromoListScreenState extends State<PromoListScreen> {
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),
                         itemCount: _promos.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           final promo = _promos[index];
                           return InkWell(
@@ -71,17 +74,17 @@ class _PromoListScreenState extends State<PromoListScreen> {
                                 if (promo.bannerUrl != null)
                                   AppNetworkImage(promo.bannerUrl, height: 140, width: double.infinity, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
                                 else
-                                  Container(height: 100, color: const Color(0xFFEAF7EE), alignment: Alignment.center, child: const Icon(Icons.local_offer_rounded, color: Color(0xFF00A32A), size: 34)),
+                                  Container(height: 100, color: AppColors.lightGreen, alignment: Alignment.center, child: const Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 34)),
                                 Padding(
                                   padding: const EdgeInsets.all(12),
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     Row(children: [
-                                      Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(999)), child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: Color(0xFF008F25), fontSize: 11, fontWeight: FontWeight.w700))),
+                                      Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(999)), child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700))),
                                       const Spacer(),
                                       if (promo.remainingQuota != null) Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                                     ]),
                                     const SizedBox(height: 8),
-                                    Text(promo.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF1E2A2B))),
+                                    Text(promo.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.textPrimary)),
                                     const SizedBox(height: 4),
                                     Text(promo.scopeLabel, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
                                     const SizedBox(height: 2),
@@ -97,3 +100,5 @@ class _PromoListScreenState extends State<PromoListScreen> {
     );
   }
 }
+
+

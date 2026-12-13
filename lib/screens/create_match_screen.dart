@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
@@ -434,7 +435,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
           color: selected ? const Color(0xFFF0FAF4) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? const Color(0xFF00A32A) : const Color(0xFFDCE5DF),
+            color: selected ? AppColors.primary : const Color(0xFFDCE5DF),
             width: selected ? 1.4 : 1,
           ),
         ),
@@ -447,8 +448,8 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   icon,
                   size: 18,
                   color: selected
-                      ? const Color(0xFF00A32A)
-                      : const Color(0xFF64748B),
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
                 ),
                 const Spacer(),
                 Icon(
@@ -457,8 +458,8 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                       : Icons.radio_button_off,
                   size: 18,
                   color: selected
-                      ? const Color(0xFF00A32A)
-                      : const Color(0xFF94A3B8),
+                      ? AppColors.primary
+                      : const Color(0xFF8A9690),
                 ),
               ],
             ),
@@ -470,7 +471,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                 fontSize: 13,
                 color: selected
                     ? const Color(0xFF14532D)
-                    : const Color(0xFF1E2A2B),
+                    : AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 2),
@@ -506,7 +507,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   label: const Text('Pertahankan foto'),
                   selected: _coverImageSource == 'keep',
                   onSelected: (_) => setState(() => _coverImageSource = 'keep'),
-                  selectedColor: const Color(0xFF00A32A),
+                  selectedColor: AppColors.primary,
                   labelStyle: TextStyle(
                     color: _coverImageSource == 'keep'
                         ? Colors.white
@@ -519,7 +520,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                 selected: _coverImageSource == 'default',
                 onSelected: (_) =>
                     setState(() => _coverImageSource = 'default'),
-                selectedColor: const Color(0xFF00A32A),
+                selectedColor: AppColors.primary,
                 labelStyle: TextStyle(
                   color: _coverImageSource == 'default'
                       ? Colors.white
@@ -531,7 +532,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                 label: const Text('Upload foto sendiri'),
                 selected: _coverImageSource == 'upload',
                 onSelected: (_) => setState(() => _coverImageSource = 'upload'),
-                selectedColor: const Color(0xFF00A32A),
+                selectedColor: AppColors.primary,
                 labelStyle: TextStyle(
                   color: _coverImageSource == 'upload'
                       ? Colors.white
@@ -556,14 +557,14 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                       fallbackIcon: Icons.image_outlined,
                     )
                   : Container(
-                      color: const Color(0xFFEAF7EE),
+                      color: AppColors.lightGreen,
                       child: const Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.image_outlined,
-                              color: Color(0xFF00A32A),
+                              color: AppColors.primary,
                               size: 34,
                             ),
                             SizedBox(height: 6),
@@ -1458,7 +1459,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
             child: ElevatedButton(
               onPressed: _isSubmitting ? null : _submitData,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00A32A),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: const Color(0xFFB7E3C5),
                 shape: RoundedRectangleBorder(
@@ -1482,3 +1483,4 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     );
   }
 }
+

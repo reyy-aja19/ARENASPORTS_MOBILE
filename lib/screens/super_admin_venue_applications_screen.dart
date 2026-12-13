@@ -1,11 +1,13 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/venue_application_model.dart';
+import '../widgets/arena_refresh_indicator.dart';
 
 class SuperAdminVenueApplicationsScreen extends StatefulWidget {
   const SuperAdminVenueApplicationsScreen({super.key});
@@ -119,6 +121,7 @@ class _SuperAdminVenueApplicationsScreenState
         ),
       );
       if (rejectionNote == null || rejectionNote!.trim().isEmpty) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Alasan penolakan wajib diisi.'),
@@ -129,13 +132,15 @@ class _SuperAdminVenueApplicationsScreenState
       }
     }
 
+    if (!mounted) return;
     setState(() => _isLoading = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
       final response = await http.post(
         Uri.parse(
-            '${ApiConfig.apiBaseUrl}/venue-applications/${app.id}/${action}'),
+            '${ApiConfig.apiBaseUrl}/venue-applications/${app.id}/$action'),
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
@@ -148,7 +153,8 @@ class _SuperAdminVenueApplicationsScreenState
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         await _loadApplications();
-        ScaffoldMessenger.of(context).showSnackBar(
+        if (!mounted) return;
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               action == 'approve'
@@ -156,12 +162,13 @@ class _SuperAdminVenueApplicationsScreenState
                   : 'Pengajuan ditolak.',
             ),
             backgroundColor: action == 'approve'
-                ? const Color(0xFF00A32A)
+                ? AppColors.primary
                 : Colors.red,
           ),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
+        if (!mounted) return;
+        messenger.showSnackBar(
           SnackBar(
             content: Text(data?['message'] ?? 'Gagal memproses pengajuan.'),
             backgroundColor: Colors.red,
@@ -203,9 +210,9 @@ class _SuperAdminVenueApplicationsScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
         _appStatusLabel(status),
@@ -253,7 +260,7 @@ class _SuperAdminVenueApplicationsScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manajemen Pengajuan Pengelola'),
-        backgroundColor: const Color(0xFF00A32A),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
@@ -275,7 +282,7 @@ class _SuperAdminVenueApplicationsScreenState
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+          : ArenaRefreshIndicator(
               onRefresh: _loadApplications,
               child: Column(
                 children: [
@@ -284,7 +291,7 @@ class _SuperAdminVenueApplicationsScreenState
                     child: Row(
                       children: [
                         Expanded(
-                          child: _summaryCard('Total', '${_applications.length}', const Color(0xFF1E2A2B)),
+                          child: _summaryCard('Total', '${_applications.length}', AppColors.textPrimary),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -344,7 +351,7 @@ class _SuperAdminVenueApplicationsScreenState
                                                   style: const TextStyle(
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.bold,
-                                                    color: Color(0xFF1E2A2B),
+                                                    color: AppColors.textPrimary,
                                                   ),
                                                 ),
                                                 const SizedBox(height: 4),
@@ -368,7 +375,7 @@ class _SuperAdminVenueApplicationsScreenState
                                       const SizedBox(height: 12),
                                       Row(
                                         children: [
-                                          const Icon(Icons.location_on, size: 14, color: Color(0xFF00A32A)),
+                                          const Icon(Icons.location_on, size: 14, color: AppColors.primary),
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
@@ -381,7 +388,7 @@ class _SuperAdminVenueApplicationsScreenState
                                       const SizedBox(height: 4),
                                       Row(
                                         children: [
-                                          const Icon(Icons.phone, size: 14, color: Color(0xFF00A32A)),
+                                          const Icon(Icons.phone, size: 14, color: AppColors.primary),
                                           const SizedBox(width: 6),
                                           Text(
                                             app.contactPhone,
@@ -403,7 +410,7 @@ class _SuperAdminVenueApplicationsScreenState
                                             ElevatedButton(
                                               onPressed: () => _processApplication(app, 'approve'),
                                               style: ElevatedButton.styleFrom(
-                                                backgroundColor: const Color(0xFF00A32A),
+                                                backgroundColor: AppColors.primary,
                                                 foregroundColor: Colors.white,
                                                 shape: RoundedRectangleBorder(
                                                   borderRadius: BorderRadius.circular(8),
@@ -431,9 +438,9 @@ class _SuperAdminVenueApplicationsScreenState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

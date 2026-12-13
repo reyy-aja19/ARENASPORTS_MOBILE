@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,10 +10,13 @@ import '../services/api_client.dart';
 import '../services/location_service.dart';
 import '../services/match_api.dart';
 import '../services/session_service.dart';
+import '../widgets/app_ui.dart';
 import '../utils/auth_guard.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/skeleton_loading.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import 'chat_screen.dart';
 import 'create_match_screen.dart';
 import 'match_detail_screen.dart';
@@ -235,7 +238,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
-                    color: Color(0xFF1E2A2B),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -248,7 +251,7 @@ class _MatchScreenState extends State<MatchScreen> {
                       label: Text(o.value),
                       selected: selected,
                       onSelected: (_) => setModal(() => onPick(o.key)),
-                      selectedColor: const Color(0xFF00A32A),
+                      selectedColor: AppColors.primary,
                       showCheckmark: false,
                       labelStyle: TextStyle(
                         color: selected
@@ -260,8 +263,8 @@ class _MatchScreenState extends State<MatchScreen> {
                       backgroundColor: Colors.white,
                       side: BorderSide(
                         color: selected
-                            ? const Color(0xFF00A32A)
-                            : const Color(0xFFE2E8F0),
+                            ? AppColors.primary
+                            : AppColors.border,
                       ),
                     );
                   }).toList(),
@@ -299,7 +302,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E2A2B),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -375,7 +378,7 @@ class _MatchScreenState extends State<MatchScreen> {
                     Expanded(
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF00A32A),
+                          backgroundColor: AppColors.primary,
                         ),
                         onPressed: () {
                           setState(() {
@@ -403,8 +406,9 @@ class _MatchScreenState extends State<MatchScreen> {
     final pos = _userPosition;
     if (pos == null ||
         match.venueLatitude == null ||
-        match.venueLongitude == null)
+        match.venueLongitude == null) {
       return null;
+    }
     final meters = Geolocator.distanceBetween(
       pos.latitude,
       pos.longitude,
@@ -421,8 +425,9 @@ class _MatchScreenState extends State<MatchScreen> {
       if (match.eventType != _selectedEventType) return false;
       if (match.eventType == 'open_match' && _eventEnded(match)) return false;
       if (_selectedSport != 'Semua' &&
-          match.jenis.toLowerCase() != _selectedSport.toLowerCase())
+          match.jenis.toLowerCase() != _selectedSport.toLowerCase()) {
         return false;
+      }
       if (q.isNotEmpty) {
         final hay =
             '${match.title} ${match.venueName} ${match.fieldName} ${match.jenis} ${match.tanggal} ${match.venueAddress}'
@@ -440,13 +445,15 @@ class _MatchScreenState extends State<MatchScreen> {
         if (_dateFilter == 'today') {
           if (!(dt.year == now.year &&
               dt.month == now.month &&
-              dt.day == now.day))
+              dt.day == now.day)) {
             return false;
+          }
         } else if (_dateFilter == 'week') {
           final end = now.add(const Duration(days: 7));
           if (dt.isBefore(DateTime(now.year, now.month, now.day)) ||
-              dt.isAfter(end))
+              dt.isAfter(end)) {
             return false;
+          }
         }
       }
 
@@ -465,26 +472,30 @@ class _MatchScreenState extends State<MatchScreen> {
         if (_statusFilter == 'closed' && !started && !full) return false;
         final mode = match.modeLabel.toLowerCase();
         if (_typeFilter == 'santai' &&
-            !(mode.contains('santai') || mode.contains('fun')))
+            !(mode.contains('santai') || mode.contains('fun'))) {
           return false;
+        }
         if (_typeFilter == 'kompetitif' &&
             !(mode.contains('kompetitif') ||
                 mode.contains('competitive') ||
-                mode.contains('turnamen')))
+                mode.contains('turnamen'))) {
           return false;
+        }
       } else {
         // event filters
         final status = match.statusLabel.toLowerCase();
         if (_statusFilter == 'open' &&
             !(status.contains('buka') ||
                 status.contains('open') ||
-                status.contains('aktif')))
+                status.contains('aktif'))) {
           return false;
+        }
         if (_statusFilter == 'closed' &&
             !(status.contains('tutup') ||
                 status.contains('selesai') ||
-                status.contains('closed')))
+                status.contains('closed'))) {
           return false;
+        }
       }
       return true;
     }).toList();
@@ -513,11 +524,6 @@ class _MatchScreenState extends State<MatchScreen> {
     return filtered;
   }
 
-  List<String> _sportOptions(List<MatchModel> matches) {
-    // Filter cabang olahraga dibatasi sesuai kebutuhan saat ini.
-    return const ['Semua', 'Futsal', 'Badminton'];
-  }
-
   Widget _buildEventTabs() {
     final tabs = [
       ('open_match', 'Open Match', Icons.groups_rounded),
@@ -544,7 +550,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   decoration: BoxDecoration(
-                    color: selected ? const Color(0xFF00A32A) : Colors.white,
+                    color: selected ? AppColors.primary : Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
@@ -891,7 +897,7 @@ class _MatchScreenState extends State<MatchScreen> {
                     Navigator.pop(ctx, true);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00A32A),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                   ),
                   child: const Text('Gabung Tim'),
@@ -991,14 +997,9 @@ class _MatchScreenState extends State<MatchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        title: const Text(
-          "Event",
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
+      backgroundColor: AppColors.background,
+      appBar: ArenaAppBar(
+        title: 'Event',
         centerTitle: true,
         actions: [
           if (!_isGuest)
@@ -1017,7 +1018,7 @@ class _MatchScreenState extends State<MatchScreen> {
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Tambah'),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF00A32A),
+                  foregroundColor: AppColors.primary,
                   textStyle: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -1043,7 +1044,7 @@ class _MatchScreenState extends State<MatchScreen> {
                               hintText: 'Cari nama, venue, atau lokasi...',
                               prefixIcon: const Icon(
                                 Icons.search,
-                                color: Color(0xFF00A32A),
+                                color: AppColors.primary,
                               ),
                               filled: true,
                               fillColor: Colors.white,
@@ -1066,7 +1067,7 @@ class _MatchScreenState extends State<MatchScreen> {
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
                                 borderSide: const BorderSide(
-                                  color: Color(0xFF00A32A),
+                                  color: AppColors.primary,
                                   width: 1.2,
                                 ),
                               ),
@@ -1084,11 +1085,11 @@ class _MatchScreenState extends State<MatchScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: const Icon(
                             Icons.tune_rounded,
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
@@ -1129,8 +1130,7 @@ class _MatchScreenState extends State<MatchScreen> {
 
                       final matches = _filteredEvents(snapshot.data ?? []);
                       if (matches.isEmpty) {
-                        return RefreshIndicator(
-                          color: const Color(0xFF00A32A),
+                        return ArenaRefreshIndicator(
                           onRefresh: () async => _refreshData(force: true),
                           child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
@@ -1140,8 +1140,7 @@ class _MatchScreenState extends State<MatchScreen> {
                         );
                       }
 
-                      return RefreshIndicator(
-                        color: const Color(0xFF00A32A),
+                      return ArenaRefreshIndicator(
                         onRefresh: () async => _refreshData(force: true),
                         child: ListView.builder(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -1163,18 +1162,12 @@ class _MatchScreenState extends State<MatchScreen> {
   Widget _buildEmptyEventState() {
     final isOpenMatch = _selectedEventType == 'open_match';
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFEAF2EC)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F2D22).withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.subtle,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1183,39 +1176,39 @@ class _MatchScreenState extends State<MatchScreen> {
             width: 96,
             height: 96,
             decoration: const BoxDecoration(
-              color: Color(0xFFEAF7EE),
+              color: AppColors.lightGreen,
               shape: BoxShape.circle,
             ),
             child: Icon(
-              isOpenMatch ? Icons.groups_rounded : Icons.emoji_events_rounded,
-              color: const Color(0xFF00A32A),
-              size: 44,
+              isOpenMatch ? Icons.sports_soccer_rounded : Icons.emoji_events_rounded,
+              color: AppColors.primary,
+              size: 46,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           Text(
-            isOpenMatch ? 'Belum ada Open Match' : 'Belum ada Turnamen',
+            isOpenMatch ? 'Main Bareng, Lebih Seru!' : 'Belum ada Turnamen',
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1E2A2B),
+              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             isOpenMatch
-                ? 'Buat open match dari booking yang sudah lunas atau tarik ke bawah untuk menyegarkan.'
+                ? 'Belum ada pertandingan terbuka saat ini. Ajak pemain lain dan temukan teman bermain baru.'
                 : 'Turnamen dari admin akan muncul di sini. Tarik ke bawah untuk menyegarkan.',
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: Color(0xFF64748B),
+              fontSize: 13.5,
+              height: 1.55,
+              color: AppColors.textSecondary,
             ),
           ),
           if (isOpenMatch && !_isGuest) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -1230,16 +1223,6 @@ class _MatchScreenState extends State<MatchScreen> {
                 },
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Buat Open Match'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00A32A),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                ),
               ),
             ),
           ],
@@ -1469,7 +1452,7 @@ class _MatchScreenState extends State<MatchScreen> {
                                                         : 'BERGABUNG DI MATCH')))),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF00A32A),
+                            backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
                             disabledBackgroundColor: (isJoined || isCreator)
                                 ? const Color(0xFF9E9E9E)
@@ -1603,55 +1586,11 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 
-  Widget _overlayBadge(
-    String text,
-    Color bg, {
-    Color textColor = Colors.white,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: textColor,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  Widget _iconLine(IconData icon, String text) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 15, color: const Color(0xFF64748B)),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Color(0xFF475569),
-              height: 1.3,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _eventInfoRow(IconData icon, String text) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 15, color: const Color(0xFF64748B)),
+        Icon(icon, size: 15, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -1679,8 +1618,8 @@ class _MatchScreenState extends State<MatchScreen> {
       bg = const Color(0xFFE8F0FF);
       fg = const Color(0xFF2563EB);
     } else if (isJoined) {
-      bg = const Color(0xFFEAF7EE);
-      fg = const Color(0xFF00A32A);
+      bg = AppColors.lightGreen;
+      fg = AppColors.primary;
     } else if (isFull) {
       bg = const Color(0xFFFFF1F2);
       fg = const Color(0xFFDC2626);
@@ -1717,7 +1656,7 @@ class _MatchScreenState extends State<MatchScreen> {
               : (match.statusLabel.isNotEmpty
                     ? match.statusLabel.toUpperCase()
                     : 'OPEN'));
-    final color = isStarted || isFull ? Colors.orange : const Color(0xFF00A32A);
+    final color = isStarted || isFull ? Colors.orange : AppColors.primary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -1756,7 +1695,7 @@ class _MatchScreenState extends State<MatchScreen> {
       child: Text(
         isTournament ? 'TURNAMEN' : 'OPEN MATCH',
         style: TextStyle(
-          color: isTournament ? Colors.amber.shade800 : const Color(0xFF00A32A),
+          color: isTournament ? Colors.amber.shade800 : AppColors.primary,
           fontSize: 10,
           fontWeight: FontWeight.bold,
         ),
@@ -1783,3 +1722,6 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 }
+
+
+

@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -172,7 +172,7 @@ class ApiClient {
         })
         .where((s) => s.isNotEmpty)
         .join(' <- ');
-    print(
+    debugPrint(
       '[ApiClient] ${DateTime.now().millisecondsSinceEpoch}ms $method $path -> $statusCode | $trace',
     );
   }
@@ -439,3 +439,4 @@ class ApiClient {
     });
   }
 }
+

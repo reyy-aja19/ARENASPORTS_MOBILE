@@ -369,7 +369,7 @@ class ApiService {
         'start_time': startTime,
         'hours': hours,
         'payment_method': paymentMethod,
-        if (discountVoucherId != null) 'discount_voucher_id': discountVoucherId,
+        'discount_voucher_id': ?discountVoucherId,
         if (promoId != null && promoId.toString().isNotEmpty) 'promo_id': promoId.toString(),
       },
     );
@@ -422,7 +422,7 @@ class ApiService {
       '/bookings/$bookingId/extension',
       body: {
         'hours': hours,
-        if (playtimeVoucherId != null) 'playtime_voucher_id': playtimeVoucherId,
+        'playtime_voucher_id': ?playtimeVoucherId,
       },
     );
     final map = _map(data);

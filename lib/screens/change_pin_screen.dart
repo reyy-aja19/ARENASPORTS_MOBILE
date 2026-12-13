@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 
 import '../services/app_lock_service.dart';
@@ -169,11 +170,11 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(_hasPin ? 'Ubah PIN' : 'Buat PIN'),
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1E2A2B),
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
       ),
       body: _loading
@@ -229,7 +230,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
                       child: ElevatedButton(
                         onPressed: _saving ? null : _save,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00A32A),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -286,3 +287,4 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
     );
   }
 }
+

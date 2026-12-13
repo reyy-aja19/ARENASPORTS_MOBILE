@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 /// Warna aksen utama aplikasi (hijau ARENASPORTS).
-const Color kDialogAccent = Color(0xFF00A32A);
+const Color kDialogAccent = AppColors.primary;
 
 /// Warna aksen untuk aksi berbahaya (hapus, keluar, batal permanen).
 const Color kDialogDanger = Color(0xFFE53935);
@@ -57,7 +58,7 @@ class AppDialogShell extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E2A2B),
+                  color: AppColors.textPrimary,
                 ),
               ),
               if (message != null) ...[
@@ -295,7 +296,7 @@ Future<({int rating, String comment})?> showAppRatingDialog(
                 decoration: InputDecoration(
                   hintText: 'Tulis ulasan (opsional)',
                   filled: true,
-                  fillColor: const Color(0xFFF5F7FA),
+                  fillColor: AppColors.background,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -350,3 +351,4 @@ Future<({int rating, String comment})?> showAppRatingDialog(
   );
   return result;
 }
+

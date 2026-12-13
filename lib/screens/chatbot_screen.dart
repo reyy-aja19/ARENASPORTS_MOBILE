@@ -1,13 +1,18 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../models/field_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../services/session_service.dart';
+import '../theme/app_theme.dart';
+import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/areno_logo.dart';
+import '../widgets/points_category_card.dart';
 import 'detail_screen.dart';
 
 class ChatbotScreen extends StatefulWidget {
@@ -19,35 +24,120 @@ class ChatbotScreen extends StatefulWidget {
 
 class _ChatbotScreenState extends State<ChatbotScreen> {
   final TextEditingController _inputController = TextEditingController();
+  final FocusNode _inputFocus = FocusNode();
   final ScrollController _scrollController = ScrollController();
   final List<ChatMessage> _messages = [];
+
   bool _isTyping = false;
   bool _isLocating = false;
+  bool _isOffline = false;
   double? _latitude;
   double? _longitude;
+  String? _firstName;
 
-  static const List<String> _quickCommands = [
-    'Info lapangan',
-    'Harga lapangan',
-    'Cara booking',
-    'Pembayaran',
-    'Poin dan reward',
-    'Open match',
+  static const List<({String label, IconData icon, String prompt})>
+  _quickActions = [
+    (
+      label: 'Cari Lapangan',
+      icon: Icons.search_rounded,
+      prompt: 'Rekomendasi lapangan terdekat',
+    ),
+    (
+      label: 'Cek Harga',
+      icon: Icons.sell_outlined,
+      prompt: 'Harga sewa lapangan',
+    ),
+    (
+      label: 'Info Promo',
+      icon: Icons.local_offer_outlined,
+      prompt: 'Info promo terbaru',
+    ),
+    (
+      label: 'Bantuan Booking',
+      icon: Icons.event_available_outlined,
+      prompt: 'Cara booking lapangan',
+    ),
+    (
+      label: 'Poin & Reward',
+      icon: Icons.star_outline_rounded,
+      prompt: 'Poin dan reward',
+    ),
+    (
+      label: 'Pertanyaan Lainnya',
+      icon: Icons.help_outline_rounded,
+      prompt: '__other__',
+    ),
+  ];
+
+  static const List<({String label, IconData icon, String prompt})>
+  _suggestionChips = [
+    (
+      label: 'Promo terbaru',
+      icon: Icons.local_offer_outlined,
+      prompt: 'Info promo terbaru',
+    ),
+    (
+      label: 'Booking sekarang',
+      icon: Icons.calendar_today_rounded,
+      prompt: 'Cara booking lapangan',
+    ),
+    (
+      label: 'Poin saya',
+      icon: Icons.stars_rounded,
+      prompt: 'Cara mendapatkan dan menukar poin reward',
+    ),
+    (
+      label: 'Open match',
+      icon: Icons.groups_rounded,
+      prompt: 'Apa itu open match dan cara ikutnya?',
+    ),
   ];
 
   @override
   void initState() {
     super.initState();
-    _addBotMessage(
-      'Halo! Saya Arena Assistant. Saya bisa membantu info lapangan, harga, '
-      'fasilitas, jadwal, booking, pembayaran, poin, dan open match.',
-    );
+    _initGreeting();
     _detectLocation(silent: true);
+  }
+
+  Future<void> _initGreeting() async {
+    String? firstName;
+    try {
+      final user = await SessionService.currentUser();
+      final rawName = (user?['name'] ?? '').toString().trim();
+      if (rawName.isNotEmpty) {
+        firstName = rawName.split(RegExp(r'\s+')).first;
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _firstName = firstName;
+      if (_messages.isEmpty) {
+        _addInitialGreeting();
+      }
+    });
+  }
+
+  void _addInitialGreeting() {
+    final namePart = _firstName != null && _firstName!.isNotEmpty
+        ? ', $_firstName'
+        : '';
+    _messages.add(
+      ChatMessage(
+        text:
+            'Halo$namePart! 👋 Saya ArenaSports AI. Saya siap membantu kamu mencari lapangan, melakukan booking, dan menjawab pertanyaan seputar ArenaSports.',
+        isUser: false,
+        time: DateTime.now(),
+        showQuickActions: true,
+      ),
+    );
   }
 
   @override
   void dispose() {
     _inputController.dispose();
+    _inputFocus.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -55,6 +145,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   void _addBotMessage(
     String text, {
     List<Map<String, dynamic>> courts = const [],
+    bool isError = false,
+    bool isOffline = false,
+    String? retryText,
   }) {
     _messages.add(
       ChatMessage(
@@ -62,6 +155,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         isUser: false,
         time: DateTime.now(),
         courts: courts,
+        isError: isError,
+        isOffline: isOffline,
+        retryText: retryText,
       ),
     );
   }
@@ -71,12 +167,12 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   Future<void> _scrollToBottom() async {
-    await Future.delayed(const Duration(milliseconds: 100));
+    await Future.delayed(const Duration(milliseconds: 90));
     if (_scrollController.hasClients) {
       _scrollController.animateTo(
         _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
       );
     }
   }
@@ -90,6 +186,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         if (!silent && mounted) {
           _showSnackBar(
             'Aktifkan layanan lokasi untuk mencari venue terdekat.',
+            AppColors.warning,
           );
         }
         return;
@@ -102,7 +199,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         if (!silent && mounted) {
-          _showSnackBar('Izin lokasi tidak diberikan.');
+          _showSnackBar('Izin lokasi tidak diberikan.', AppColors.warning);
         }
         return;
       }
@@ -120,28 +217,49 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       });
       if (!silent) {
         _showSnackBar(
-          'Lokasi aktif. Venue terdekat akan dipertimbangkan.',
-          const Color(0xFF00A32A),
+          'Lokasi aktif. Rekomendasi venue terdekat diperbarui.',
+          AppColors.primary,
         );
       }
     } on TimeoutException {
-      if (!silent && mounted) _showSnackBar('Waktu mendapatkan lokasi habis.');
+      if (!silent && mounted) {
+        _showSnackBar('Waktu mendapatkan lokasi habis.', AppColors.warning);
+      }
     } catch (_) {
       if (!silent && mounted) {
-        _showSnackBar('Lokasi tidak dapat diambil. Coba lagi.');
+        _showSnackBar(
+          'Lokasi tidak dapat diambil. Coba lagi.',
+          AppColors.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _isLocating = false);
     }
   }
 
-  Future<void> _sendMessage(String text) async {
+  bool _looksLikeOfflineError(Object error) {
+    final msg = error.toString().toLowerCase();
+    return msg.contains('socketexception') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('network') ||
+        msg.contains('connection') ||
+        msg.contains('koneksi') ||
+        msg.contains('internet') ||
+        msg.contains('timeout');
+  }
+
+  Future<void> _sendMessage(String text, {bool skipDuplicateUser = false}) async {
     final message = text.trim();
     if (message.isEmpty || _isTyping) return;
 
-    _addUserMessage(message);
+    if (!skipDuplicateUser) {
+      _addUserMessage(message);
+    }
     _inputController.clear();
-    setState(() => _isTyping = true);
+    setState(() {
+      _isTyping = true;
+      _isOffline = false;
+    });
     await _scrollToBottom();
 
     try {
@@ -168,19 +286,28 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       setState(() {
         _addBotMessage(
           reply == null || reply.isEmpty
-              ? 'Maaf, saya belum memahami pertanyaan itu.'
+              ? 'Maaf, saya belum memahami pertanyaan itu. Coba tanyakan dengan kata kunci lain ya.'
               : reply,
           courts: courts,
         );
         _isTyping = false;
+        _isOffline = false;
       });
     } catch (e) {
       if (!mounted) return;
+      final offline = _looksLikeOfflineError(e);
+      final errorText = e is ApiException
+          ? e.message
+          : (offline
+                ? 'Tidak ada koneksi internet. Periksa jaringan kamu lalu coba lagi.'
+                : 'Maaf, asisten sedang mengalami kendala. Coba lagi beberapa saat.');
       setState(() {
+        _isOffline = offline;
         _addBotMessage(
-          e is ApiException
-              ? e.message
-              : 'Maaf, asisten sedang tidak dapat dihubungi. Coba lagi nanti.',
+          errorText,
+          isError: true,
+          isOffline: offline,
+          retryText: message,
         );
         _isTyping = false;
       });
@@ -188,10 +315,191 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     await _scrollToBottom();
   }
 
+  void _handleQuickAction(String prompt) {
+    if (prompt == '__other__') {
+      _openMoreTopicsSheet();
+      return;
+    }
+    _sendMessage(prompt);
+  }
+
+  void _openMoreTopicsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        const topics = [
+          (
+            'Metode Pembayaran',
+            'Apa saja metode pembayaran yang tersedia?',
+            Icons.payments_outlined,
+          ),
+          (
+            'Gabung Open Match',
+            'Bagaimana cara gabung atau buat Open Match?',
+            Icons.groups_outlined,
+          ),
+          (
+            'Daftarkan Venue',
+            'Bagaimana cara mendaftarkan venue olahraga saya?',
+            Icons.storefront_outlined,
+          ),
+          (
+            'Perpanjang Jam Main',
+            'Bagaimana cara perpanjang durasi booking?',
+            Icons.more_time_rounded,
+          ),
+        ];
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Topik Bantuan Lainnya',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Pilih pertanyaan cepat atau tulis pertanyaanmu sendiri.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ...topics.map((item) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _sendMessage(item.$2);
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: AppColors.lightGreen,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                item.$3,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.$1,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    item.$2,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 4),
+                AppSecondaryButton(
+                  label: 'Tulis Pertanyaan Sendiri',
+                  icon: Icons.edit_outlined,
+                  softFill: true,
+                  height: 44,
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    _inputFocus.requestFocus();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _resetConversation() {
+    setState(() {
+      _messages.clear();
+      _isOffline = false;
+      _addInitialGreeting();
+    });
+  }
+
+  void _clearConversationToEmpty() {
+    setState(() {
+      _messages.clear();
+      _isOffline = false;
+    });
+  }
+
   void _openVenue(Map<String, dynamic> court) {
     final venueId = (court['venue_id'] as num?)?.toInt();
     if (venueId == null) {
-      _showSnackBar('Detail venue tidak tersedia untuk lapangan ini.');
+      _showSnackBar(
+        'Detail venue tidak tersedia untuk lapangan ini.',
+        AppColors.error,
+      );
       return;
     }
 
@@ -202,22 +510,24 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       price: (court['price'] as num?)?.toInt() ?? 0,
       imageUrl: court['image_url']?.toString(),
       address: court['venue_address']?.toString(),
+      rating: (court['rating'] as num?)?.toDouble() ?? 0,
+      reviewCount: (court['review_count'] as num?)?.toInt() ?? 0,
+      distanceKm: (court['distance_km'] as num?)?.toDouble(),
     );
 
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => DetailScreen(field: field)),
+      MaterialPageRoute(builder: (_) => DetailScreen(field: field)),
     );
   }
 
-  String _formatPrice(int price) {
-    return price.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]}.',
-    );
+  String _formatTime(DateTime time) {
+    final hh = time.hour.toString().padLeft(2, '0');
+    final mm = time.minute.toString().padLeft(2, '0');
+    return '$hh.$mm';
   }
 
-  void _showSnackBar(String message, [Color color = Colors.red]) {
+  void _showSnackBar(String message, [Color color = AppColors.error]) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -230,111 +540,649 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const ArenoLogo(size: 36, animate: true),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'Areno - Asisten Virtual',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: _latitude == null ? 'Aktifkan lokasi' : 'Perbarui lokasi',
-            onPressed: _isLocating ? null : () => _detectLocation(),
-            icon: _isLocating
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Icon(
-                    _latitude == null
-                        ? Icons.location_off_outlined
-                        : Icons.location_on,
-                  ),
-          ),
-        ],
-        backgroundColor: const Color(0xFF00A32A),
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
+      backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
       body: Column(
         children: [
+          _buildHeader(),
+          if (_isOffline) _buildOfflineBanner(),
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length + (_isTyping ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (_isTyping && index == _messages.length) {
-                  return _buildTypingBubble();
-                }
-                final msg = _messages[index];
-                return _buildMessageBubble(msg);
-              },
-            ),
+            child: _messages.isEmpty
+                ? _buildEmptyState()
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    itemCount: _messages.length + (_isTyping ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (_isTyping && index == _messages.length) {
+                        return _buildTypingBubble();
+                      }
+                      final msg = _messages[index];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildMessageBubble(msg),
+                          if (msg.showQuickActions) ...[
+                            const SizedBox(height: 12),
+                            _buildQuickActionsCard(),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
           ),
-          _buildRecommendedCommands(),
+          _buildQuickSuggestionsBar(),
           _buildInputArea(),
         ],
       ),
     );
   }
 
-  Widget _buildMessageBubble(ChatMessage msg) {
-    return Align(
-      alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment: msg.isUser
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
+  Widget _buildHeader() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primary, AppColors.darkGreen],
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
+          child: Row(
+            children: [
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Kembali',
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.4),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const ArenoLogo(size: 36, animate: true),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: _isOffline
+                            ? AppColors.warning
+                            : const Color(0xFF34D399),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.primary, width: 2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Flexible(
+                          child: Text(
+                            'ArenaSports AI',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: _isOffline
+                                      ? AppColors.warning
+                                      : const Color(0xFF34D399),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _isOffline ? 'Offline' : 'Online',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Asisten Booking Lapangan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: _latitude == null
+                    ? 'Aktifkan lokasi'
+                    : 'Perbarui lokasi',
+                onPressed: _isLocating ? null : () => _detectLocation(),
+                icon: _isLocating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(
+                        _latitude == null
+                            ? Icons.location_off_outlined
+                            : Icons.location_on_rounded,
+                        color: Colors.white,
+                        size: 21,
+                      ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Menu lainnya',
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  color: Colors.white,
+                ),
+                onSelected: (value) {
+                  if (value == 'reset') {
+                    _resetConversation();
+                  } else if (value == 'clear') {
+                    _clearConversationToEmpty();
+                  } else if (value == 'location') {
+                    _detectLocation();
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'reset',
+                    child: Row(
+                      children: [
+                        Icon(Icons.refresh_rounded, size: 18),
+                        SizedBox(width: 10),
+                        Text('Mulai Percakapan Baru'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'location',
+                    child: Row(
+                      children: [
+                        Icon(Icons.my_location_rounded, size: 18),
+                        SizedBox(width: 10),
+                        Text('Perbarui Lokasi GPS'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'clear',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline_rounded, size: 18),
+                        SizedBox(width: 10),
+                        Text('Bersihkan Layar Chat'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOfflineBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: AppColors.warning.withValues(alpha: 0.18),
+      child: Row(
         children: [
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.78,
-            ),
-            decoration: BoxDecoration(
-              color: msg.isUser
-                  ? const Color(0xFF00A32A)
-                  : Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(16),
-            ),
+          const Icon(
+            Icons.wifi_off_rounded,
+            size: 16,
+            color: Color(0xFF925E00),
+          ),
+          const SizedBox(width: 8),
+          const Expanded(
             child: Text(
-              msg.text,
+              'Koneksi internet terputus. Periksa jaringan kamu.',
               style: TextStyle(
-                color: msg.isUser ? Colors.white : Colors.black87,
-                height: 1.35,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF784E00),
               ),
             ),
           ),
-          if (msg.courts.isNotEmpty)
-            SizedBox(
-              height: 128,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.only(bottom: 8, right: 8),
-                itemCount: msg.courts.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) =>
-                    _buildCourtCard(msg.courts[index]),
+          TextButton(
+            onPressed: _resetConversation,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF784E00),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'Reset',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          const SizedBox(height: 16),
+          Container(
+            width: 72,
+            height: 72,
+            padding: const EdgeInsets.all(10),
+            decoration: const BoxDecoration(
+              color: AppColors.lightGreen,
+              shape: BoxShape.circle,
+            ),
+            child: const ArenoLogo(size: 50, animate: true),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Mulai Chat dengan ArenaSports AI',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Tanyakan jadwal, harga lapangan, promo aktif, atau minta rekomendasi venue terdekat.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _buildQuickActionsCard(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickActionsCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.lightGreen.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.auto_awesome_rounded,
+                size: 16,
+                color: AppColors.primary,
+              ),
+              SizedBox(width: 6),
+              Text(
+                'Apa yang ingin kamu lakukan?',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _quickActions.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              mainAxisExtent: 64,
+            ),
+            itemBuilder: (context, index) {
+              final action = _quickActions[index];
+              return Material(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: () => _handleQuickAction(action.prompt),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          action.icon,
+                          size: 19,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          action.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessageBubble(ChatMessage msg) {
+    final timeStr = _formatTime(msg.time);
+
+    if (msg.isUser) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 12, 8),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.76,
+            ),
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(18),
+                topRight: Radius.circular(4),
+                bottomLeft: Radius.circular(18),
+                bottomRight: Radius.circular(18),
               ),
             ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  msg.text,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      timeStr,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.white.withValues(alpha: 0.78),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.done_all_rounded,
+                      size: 13,
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final bubbleColor = msg.isError
+        ? (msg.isOffline
+              ? const Color(0xFFFFF8E8)
+              : const Color(0xFFFEF2F2))
+        : AppColors.surface;
+    final bubbleBorder = msg.isError
+        ? (msg.isOffline
+              ? AppColors.warning.withValues(alpha: 0.5)
+              : AppColors.error.withValues(alpha: 0.4))
+        : AppColors.border;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: const ArenoLogo(size: 24, animate: false),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.78,
+                  ),
+                  decoration: BoxDecoration(
+                    color: bubbleColor,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(4),
+                      topRight: Radius.circular(18),
+                      bottomLeft: Radius.circular(18),
+                      bottomRight: Radius.circular(18),
+                    ),
+                    border: Border.all(color: bubbleBorder),
+                    boxShadow: AppShadows.subtle,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (msg.isError)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                msg.isOffline
+                                    ? Icons.wifi_off_rounded
+                                    : Icons.error_outline_rounded,
+                                size: 15,
+                                color: msg.isOffline
+                                    ? const Color(0xFFB26A00)
+                                    : AppColors.error,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                msg.isOffline
+                                    ? 'Koneksi Terputus'
+                                    : 'Gagal Memuat Jawaban',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: msg.isOffline
+                                      ? const Color(0xFFB26A00)
+                                      : AppColors.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Text(
+                        msg.text,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 13.5,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            timeStr,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          if (msg.isError && msg.retryText != null) ...[
+                            const SizedBox(width: 12),
+                            InkWell(
+                              onTap: () => _sendMessage(
+                                msg.retryText!,
+                                skipDuplicateUser: true,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.refresh_rounded,
+                                      size: 13,
+                                      color: AppColors.primary,
+                                    ),
+                                    SizedBox(width: 3),
+                                    Text(
+                                      'Coba Lagi',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (msg.courts.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(left: 40),
+              child: SizedBox(
+                height: 128,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: msg.courts.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) =>
+                      _buildCourtCard(msg.courts[index]),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -346,157 +1194,281 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     final type = court['type']?.toString() ?? 'Umum';
     final price = (court['price'] as num?)?.toInt() ?? 0;
     final distance = (court['distance_km'] as num?)?.toDouble();
+    final rating = (court['rating'] as num?)?.toDouble() ?? 0;
+    final address = court['venue_address']?.toString();
     final image = court['image_url']?.toString();
 
-    return InkWell(
-      onTap: () => _openVenue(court),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 210,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: AppNetworkImage(
-                image,
-                width: 52,
-                height: 52,
-                fit: BoxFit.cover,
-                errorWidget: _courtPlaceholder(),
+    final displayTitle = (venueName != null && venueName.isNotEmpty)
+        ? '$venueName • $name'
+        : name;
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => _openVenue(court),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: 266,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.subtle,
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AppNetworkImage(
+                  image,
+                  width: 86,
+                  height: 106,
+                  fit: BoxFit.cover,
+                  errorWidget: _courtPlaceholder(type),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.lightGreen,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                type,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            if (rating > 0) ...[
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 12,
+                                color: AppColors.warning,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                rating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          distance != null
+                              ? '${distance.toStringAsFixed(1)} km${address != null && address.isNotEmpty ? ' • $address' : ''}'
+                              : (address?.isNotEmpty == true
+                                    ? address!
+                                    : 'Tersedia di ArenaSports'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  if (venueName != null && venueName.isNotEmpty)
-                    Text(
-                      venueName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey.shade600,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            price > 0
+                                ? '${formatRupiah(price)}/jam'
+                                : 'Cek jadwal',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lightGreen,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Lihat Detail',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              SizedBox(width: 3),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 11,
+                                color: AppColors.primary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  Text(type, style: const TextStyle(fontSize: 11)),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Rp ${_formatPrice(price)}/jam',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF00A32A),
-                    ),
-                  ),
-                  if (distance != null)
-                    Text(
-                      '${distance.toStringAsFixed(1)} km',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _courtPlaceholder() {
+  Widget _courtPlaceholder(String sport) {
     return Container(
-      width: 52,
-      height: 52,
-      color: const Color(0xFFE6F5EA),
-      child: const Icon(Icons.sports_soccer, color: Color(0xFF00A32A)),
+      width: 86,
+      height: 106,
+      color: AppColors.lightGreen,
+      child: Icon(
+        PointsCategoryCard.iconForSport(sport),
+        color: AppColors.primary,
+        size: 30,
+      ),
     );
   }
 
   Widget _buildTypingBubble() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.grey.shade200,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation(Color(0xFF00A32A)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.25),
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              'Areno mengetik...',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey.shade600,
-                fontStyle: FontStyle.italic,
+            child: const ArenoLogo(size: 24, animate: true),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(18),
+                bottomLeft: Radius.circular(18),
+                bottomRight: Radius.circular(18),
               ),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppShadows.subtle,
             ),
-          ],
-        ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _TypingDots(),
+                SizedBox(width: 8),
+                Text(
+                  'Mengetik...',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildRecommendedCommands() {
-    return SizedBox(
-      height: 54,
-      child: ListView.builder(
+  Widget _buildQuickSuggestionsBar() {
+    return Container(
+      height: 44,
+      color: AppColors.background,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        itemCount: _quickCommands.length,
-        itemBuilder: (context, i) {
-          final command = _quickCommands[i];
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ActionChip(
-              label: Text(
-                command,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        itemCount: _suggestionChips.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final chip = _suggestionChips[index];
+          return Material(
+            color: AppColors.lightGreen,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: _isTyping ? null : () => _sendMessage(chip.prompt),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.16),
+                  ),
                 ),
-              ),
-              avatar: const Icon(
-                Icons.sports_outlined,
-                size: 16,
-                color: Color(0xFF00A32A),
-              ),
-              backgroundColor: Colors.grey.shade100,
-              onPressed: () => _sendMessage(command),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: Colors.grey.shade300),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(chip.icon, size: 14, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    Text(
+                      chip.label,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.darkGreen,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -506,48 +1478,162 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   Widget _buildInputArea() {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _inputController,
-                onSubmitted: _sendMessage,
-                textInputAction: TextInputAction.send,
-                decoration: InputDecoration(
-                  hintText: 'Ketik pertanyaan...',
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
                     borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
+                    border: Border.all(color: AppColors.border),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        tooltip: 'Topik bantuan',
+                        onPressed: _isTyping ? null : _openMoreTopicsSheet,
+                        icon: const Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: AppColors.textSecondary,
+                          size: 22,
+                        ),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _inputController,
+                          focusNode: _inputFocus,
+                          minLines: 1,
+                          maxLines: 4,
+                          onSubmitted: _sendMessage,
+                          onTap: _scrollToBottom,
+                          textInputAction: TextInputAction.send,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textPrimary,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Tulis pesan...',
+                            hintStyle: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 14,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 4,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFF00A32A),
-                shape: BoxShape.circle,
+              const SizedBox(width: 8),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: _isTyping
+                      ? AppColors.primary.withValues(alpha: 0.45)
+                      : AppColors.primary,
+                  shape: BoxShape.circle,
+                  boxShadow: _isTyping
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.28),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                ),
+                child: IconButton(
+                  tooltip: 'Kirim pesan',
+                  icon: const Icon(
+                    Icons.send_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  onPressed: _isTyping
+                      ? null
+                      : () => _sendMessage(_inputController.text),
+                ),
               ),
-              child: IconButton(
-                icon: const Icon(Icons.send, color: Colors.white),
-                onPressed: _isTyping
-                    ? null
-                    : () => _sendMessage(_inputController.text),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _TypingDots extends StatefulWidget {
+  const _TypingDots();
+
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (index) {
+            final phase = (_controller.value - index * 0.2) % 1.0;
+            final active = phase >= 0 && phase <= 0.5;
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: active
+                    ? AppColors.primary
+                    : AppColors.primary.withValues(alpha: 0.28),
+                shape: BoxShape.circle,
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }
@@ -557,11 +1643,19 @@ class ChatMessage {
   final bool isUser;
   final DateTime time;
   final List<Map<String, dynamic>> courts;
+  final bool showQuickActions;
+  final bool isError;
+  final bool isOffline;
+  final String? retryText;
 
   ChatMessage({
     required this.text,
     required this.isUser,
     required this.time,
     this.courts = const [],
+    this.showQuickActions = false,
+    this.isError = false,
+    this.isOffline = false,
+    this.retryText,
   });
 }

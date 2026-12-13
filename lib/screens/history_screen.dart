@@ -1,6 +1,6 @@
-﻿import 'dart:async';
+import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/booking_model.dart';
 import '../services/api_client.dart';
@@ -14,6 +14,8 @@ import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/guest_access_overlay.dart';
 import '../widgets/skeleton_loading.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'payment_screen.dart';
 import 'ticket_screen.dart';
@@ -36,14 +38,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   final Map<int, String> _extendBlockReasonByBookingId = {};
   bool _checkingExtendAvailability = false;
 
-  static const _filters = <({String key, String label})>[
-    (key: 'semua', label: 'Semua'),
-    (key: 'menunggu_pembayaran', label: 'Menunggu Pembayaran'),
-    (key: 'menunggu_konfirmasi', label: 'Menunggu Konfirmasi'),
-    (key: 'lunas', label: 'Lunas'),
-    (key: 'selesai', label: 'Selesai'),
-    (key: 'dibatalkan', label: 'Dibatalkan'),
-  ];
 
   @override
   void initState() {
@@ -258,7 +252,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               boxShadow: selected
                   ? [
                       BoxShadow(
-                        color: const Color(0xFF00A32A).withValues(alpha: 0.22),
+                        color: AppColors.primary.withValues(alpha: 0.22),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       ),
@@ -270,7 +264,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               selected: selected,
               showCheckmark: false,
               onSelected: (_) => setState(() => _statusFilter = f.$1),
-              selectedColor: const Color(0xFF00A32A),
+              selectedColor: AppColors.primary,
               labelStyle: TextStyle(
                 color: selected ? Colors.white : const Color(0xFF475569),
                 fontWeight: FontWeight.w700,
@@ -280,8 +274,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               side: BorderSide(
                 color: selected
-                    ? const Color(0xFF00A32A)
-                    : const Color(0xFFE2E8F0),
+                    ? AppColors.primary
+                    : AppColors.border,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
@@ -298,7 +292,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7F6),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           'Riwayat Booking',
@@ -366,19 +360,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   }
                   final all = snapshot.data ?? const <BookingModel>[];
                   final filtered = _filteredBookings(all);
-                  const filters = [
-                    ('semua', 'Semua'),
-                    ('menunggu', 'Menunggu'),
-                    ('lunas', 'Lunas'),
-                    ('selesai', 'Selesai'),
-                    ('dibatalkan', 'Dibatalkan'),
-                  ];
                   return Column(
                     children: [
                       _buildFilterChips(),
                       Expanded(
-                        child: RefreshIndicator(
-                          color: const Color(0xFF00A32A),
+                        child: ArenaRefreshIndicator(
                           onRefresh: () => _refreshData(force: true),
                           child: filtered.isEmpty
                               ? ListView(
@@ -419,98 +405,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildFilterBar() {
-    return Container(
-      color: Colors.white,
-      child: SizedBox(
-        height: 56,
-        child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          scrollDirection: Axis.horizontal,
-          itemBuilder: (_, i) {
-            final f = _filters[i];
-            final selected = _statusFilter == f.key;
-            return ChoiceChip(
-              label: Text(f.label),
-              selected: selected,
-              onSelected: (_) => setState(() => _statusFilter = f.key),
-              selectedColor: const Color(0xFF00A32A),
-              showCheckmark: false,
-              labelStyle: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF44535A),
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
-              ),
-              backgroundColor: const Color(0xFFF3F6F5),
-              side: BorderSide(
-                color: selected
-                    ? const Color(0xFF00A32A)
-                    : const Color(0xFFDDE6E2),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-            );
-          },
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemCount: _filters.length,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(bool noData) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              size: 56,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              noData
-                  ? 'Belum ada riwayat booking.'
-                  : 'Tidak ada booking untuk filter ini.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey.shade700,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            if (noData) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Booking kamu akan muncul di sini.',
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Color _statusColor(String key) {
-    switch (key) {
-      case 'menunggu_pembayaran':
-        return const Color(0xFFF59E0B);
-      case 'menunggu_konfirmasi':
-        return const Color(0xFF2563EB);
-      case 'lunas':
-        return const Color(0xFF00A32A);
-      case 'selesai':
-        return const Color(0xFF64748B);
-      case 'dibatalkan':
-        return const Color(0xFFDC2626);
-      default:
-        return Colors.grey;
-    }
-  }
-
   Widget _statusBadge(String label, String statusKey, {bool compact = false}) {
     final color = _statusColorFromKey(statusKey);
     return Container(
@@ -546,7 +440,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       case 'capture':
       case 'success':
       case 'paid':
-        return const Color(0xFF00A32A);
+        return AppColors.primary;
       case 'selesai':
       case 'completed':
         return Colors.blueGrey;
@@ -575,7 +469,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFEAF2EC)),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF0F2D22).withValues(alpha: 0.05),
@@ -591,12 +485,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
             width: 96,
             height: 96,
             decoration: const BoxDecoration(
-              color: Color(0xFFEAF7EE),
+              color: AppColors.lightGreen,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.sports_soccer_rounded,
-              color: Color(0xFF00A32A),
+              color: AppColors.primary,
               size: 44,
             ),
           ),
@@ -607,7 +501,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1E2A2B),
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -633,7 +527,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 icon: const Icon(Icons.search_rounded, size: 18),
                 label: const Text('Cari Lapangan / Booking Sekarang'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00A32A),
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -650,8 +544,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
               label: const Text('Lihat Semua Booking'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF00A32A),
-                side: const BorderSide(color: Color(0xFF00A32A)),
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 18,
                   vertical: 12,
@@ -668,7 +562,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _historyCard(BookingModel booking) {
     final statusKey = booking.bookingStatusKey;
-    final statusColor = _statusColor(statusKey);
+    final statusColor = _statusColorFromKey(statusKey);
     final images = booking.galleryImages;
     final status = statusKey;
     final canPay =
@@ -718,7 +612,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF1E2A2B),
+                              color: AppColors.textPrimary,
                               height: 1.2,
                             ),
                           ),
@@ -1056,13 +950,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           Icon(
                             Icons.fullscreen_rounded,
                             size: 14,
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                           ),
                           SizedBox(width: 4),
                           Text(
                             'Lihat foto',
                             style: TextStyle(
-                              color: Color(0xFF00A32A),
+                              color: AppColors.primary,
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1204,7 +1098,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: OutlinedButton.icon(
                 onPressed: showTicket ? () => _openTicket(booking) : null,
                 icon: const Icon(Icons.confirmation_number_outlined, size: 18),
-                style: _outlineStyle(const Color(0xFF00A32A)),
+                style: _outlineStyle(AppColors.primary),
                 label: const Text('Lihat Tiket'),
               ),
             ),
@@ -1231,7 +1125,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       icon: const Icon(Icons.more_time_rounded, size: 18),
                       style: _outlineStyle(
                         extendBlocked
-                            ? const Color(0xFF94A3B8)
+                            ? const Color(0xFF8A9690)
                             : const Color(0xFF2563EB),
                       ),
                       label: Text(extendBlocked ? 'Tidak Bisa' : 'Perpanjang'),
@@ -1297,7 +1191,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               const Icon(
                 Icons.groups_outlined,
                 size: 16,
-                color: Color(0xFF00A32A),
+                color: AppColors.primary,
               ),
               const SizedBox(width: 6),
               Text(
@@ -1422,7 +1316,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E2A2B),
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -1451,7 +1345,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E2A2B),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1517,7 +1411,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       decoration: BoxDecoration(
                         color: const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1560,7 +1454,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 _detailAction(
                   icon: Icons.confirmation_number_outlined,
                   label: 'Lihat Tiket (bukti check-in)',
-                  color: const Color(0xFF00A32A),
+                  color: AppColors.primary,
                   enabled: booking.canShowTicket,
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -1932,7 +1826,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             title: const Row(
               children: [
-                Icon(Icons.more_time_rounded, color: Color(0xFF00A32A)),
+                Icon(Icons.more_time_rounded, color: AppColors.primary),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1951,7 +1845,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF5F7FA),
+                      color: AppColors.background,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -1962,7 +1856,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                            color: Color(0xFF1E2A2B),
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -1982,7 +1876,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1E2A2B),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1993,7 +1887,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       decoration: BoxDecoration(
                         color: const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Text(
                         'Belum ada voucher jam bermain yang bisa dipakai untuk venue ini.',
@@ -2005,7 +1899,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     )
                   else
                     DropdownButtonFormField<int?>(
-                      value: selectedVoucherId,
+                      initialValue: selectedVoucherId,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
@@ -2050,7 +1944,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF1E2A2B),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2069,7 +1963,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF7EE),
+                          color: AppColors.lightGreen,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
@@ -2077,7 +1971,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
@@ -2105,7 +1999,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF7EE),
+                      color: AppColors.lightGreen,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: const Color(0xFFBFE5CB)),
                     ),
@@ -2114,7 +2008,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       children: [
                         const Icon(
                           Icons.stars_rounded,
-                          color: Color(0xFF00A32A),
+                          color: AppColors.primary,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
@@ -2150,7 +2044,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   'voucherId': selectedVoucherId,
                 }),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00A32A),
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -2214,7 +2108,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             content: Text(
               'Perpanjangan berhasil dikonfirmasi. +${RewardRules.kBookingRewardPoints} Poin ditambahkan ke akun Anda.',
             ),
-            backgroundColor: const Color(0xFF00A32A),
+            backgroundColor: AppColors.primary,
           ),
         );
         return;
@@ -2344,12 +2238,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
           color: enabled ? Colors.white : const Color(0xFFF3F4F6),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: enabled ? const Color(0xFF00A32A) : const Color(0xFFE5E7EB),
+            color: enabled ? AppColors.primary : AppColors.border,
           ),
         ),
         child: Icon(
           icon,
-          color: enabled ? const Color(0xFF00A32A) : Colors.grey.shade400,
+          color: enabled ? AppColors.primary : Colors.grey.shade400,
         ),
       ),
     );
@@ -2386,7 +2280,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Terima kasih! Rating tersimpan.'),
-          backgroundColor: Color(0xFF00A32A),
+          backgroundColor: AppColors.primary,
         ),
       );
     } else {
@@ -2523,5 +2417,8 @@ class _PaymentCountdownState extends State<_PaymentCountdown> {
     );
   }
 }
+
+
+
 
 

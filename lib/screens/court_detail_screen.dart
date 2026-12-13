@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
@@ -11,6 +12,7 @@ import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../utils/auth_guard.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'checkout_screen.dart';
@@ -33,10 +35,9 @@ class CourtDetailScreen extends StatefulWidget {
 }
 
 class _CourtDetailScreenState extends State<CourtDetailScreen> {
-  static const int _maxHours = 8;
-  static const Color _green = Color(0xFF00A32A);
-  static const Color _dark = Color(0xFF1E2A2B);
-  static const Color _background = Color(0xFFF5F7FA);
+  static const Color _green = AppColors.primary;
+  static const Color _dark = AppColors.textPrimary;
+  static const Color _background = AppColors.background;
 
   late final CourtModel _court = widget.court;
   late final FieldModel _venue = widget.venue;
@@ -84,7 +85,6 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   List<AvailabilitySlot> get _slots => _availability?.slots ?? const [];
 
-  String get _closing => _availability?.closing ?? '23:00';
 
   int get _pricePerHour => _priceForDateTime(
         _selectedDate,
@@ -155,12 +155,6 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return hour * 60 + minute;
   }
 
-  String _formatMinutes(int minutes) {
-    final hour = (minutes ~/ 60).toString().padLeft(2, '0');
-    final minute = (minutes % 60).toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
-
   String _formatRupiah(int value) =>
       'Rp ${value.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (match) => '${match[1]}.')}';
 
@@ -187,7 +181,6 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return selected;
   }
 
-  int get _selectedHours => _selectedSlots.length;
 
   int get _selectedTotalPrice {
     final slots = _selectedSlotObjects;
@@ -213,17 +206,6 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       if (c.promoId == id) return c.name;
     }
     return 'Promo terpilih';
-  }
-
-  bool get _isSelectionContiguous {
-    final selected = _selectedSlotObjects;
-    if (selected.length <= 1) return true;
-    for (var i = 1; i < selected.length; i++) {
-      if (_toMinutes(selected[i].startTime) != _toMinutes(selected[i - 1].endTime)) {
-        return false;
-      }
-    }
-    return true;
   }
 
   List<List<AvailabilitySlot>> get _contiguousGroups {
@@ -376,6 +358,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       final quote = _promoQuote;
       final total = quote?.total ?? group.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
       final original = quote?.originalTotal ?? total;
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -438,7 +421,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${groups.length} booking berhasil dibuat. Silakan selesaikan pembayaran di riwayat booking.'),
-          backgroundColor: const Color(0xFF00A32A),
+          backgroundColor: AppColors.primary,
         ),
       );
       Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
@@ -482,8 +465,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 120),
+      body: ArenaRefreshIndicator(
+        onRefresh: _fetchSlots,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 120),
         children: [
           _buildGallery(),
           Padding(
@@ -505,6 +490,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
         ],
       ),
+        ),
       bottomNavigationBar: _buildBottomBar(),
     );
   }
@@ -642,15 +628,15 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         children: [
           Row(
             children: [
-              _chip(_court.type, background: const Color(0xFFEAF7EE)),
+              _chip(_court.type, background: AppColors.lightGreen),
               const SizedBox(width: 8),
               _chip(
                 _court.status,
                 background: _court.status.toLowerCase() == 'tersedia'
-                    ? const Color(0xFFEAF7EE)
+                    ? AppColors.lightGreen
                     : const Color(0xFFFFF4E5),
                 foreground: _court.status.toLowerCase() == 'tersedia'
-                    ? const Color(0xFF008C35)
+                    ? AppColors.primary
                     : const Color(0xFFB45309),
               ),
               const Spacer(),
@@ -1051,7 +1037,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           foreground = const Color(0xFF14532D);
         } else {
           border = const Color(0xFF16A34A);
-          background = const Color(0xFFDCFCE7);
+          background = AppColors.lightGreen;
           foreground = const Color(0xFF166534);
         }
 
@@ -1100,7 +1086,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
-            value: _selectedPromoId == null
+            initialValue: _selectedPromoId == null
                 ? 'none'
                 : (_selectedPromoId == 'auto' ? 'auto' : _selectedPromoId.toString()),
             isExpanded: true,
@@ -1544,8 +1530,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Widget _chip(
     String text, {
-    Color background = const Color(0xFFEAF7EE),
-    Color foreground = const Color(0xFF008C35),
+    Color background = AppColors.lightGreen,
+    Color foreground = AppColors.primary,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -1564,3 +1550,5 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     );
   }
 }
+
+

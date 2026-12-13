@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 
 import '../app_navigator.dart';
@@ -18,7 +19,7 @@ class AppLockScreen extends StatefulWidget {
 }
 
 class _AppLockScreenState extends State<AppLockScreen> {
-  static const _green = Color(0xFF00A32A);
+  static const _green = AppColors.primary;
   static const _darkGreen = Color(0xFF073B31);
 
   final PinService _pinService = PinService.instance;
@@ -670,3 +671,4 @@ class _AppLockScreenState extends State<AppLockScreen> {
     );
   }
 }
+

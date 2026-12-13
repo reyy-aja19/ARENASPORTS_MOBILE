@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../screens/app_lock_screen.dart';
 import '../services/app_lock_service.dart';

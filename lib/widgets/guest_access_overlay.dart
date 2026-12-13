@@ -1,6 +1,8 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
+import 'app_ui.dart';
 
 class GuestAccessOverlay extends StatelessWidget {
   final bool isGuest;
@@ -25,45 +27,58 @@ class GuestAccessOverlay extends StatelessWidget {
           imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
           child: IgnorePointer(child: child),
         ),
-        ColoredBox(color: Colors.white.withValues(alpha: 0.45)),
+        ColoredBox(color: Colors.white.withValues(alpha: 0.55)),
         Center(
           child: Container(
             constraints: const BoxConstraints(maxWidth: 340),
             margin: const EdgeInsets.all(24),
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppShadows.soft,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.lock_outline, size: 36, color: Color(0xFF00A32A)),
-                const SizedBox(height: 12),
-                Text(message, textAlign: TextAlign.center),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => Navigator.pushNamed(context, '/login'),
-                    icon: const Icon(Icons.login),
-                    label: const Text('Login'),
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: const BoxDecoration(
+                    color: AppColors.lightGreen,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.lock_outline_rounded,
+                    size: 28,
+                    color: AppColors.primary,
                   ),
                 ),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.pushNamed(context, '/register'),
-                    icon: const Icon(Icons.person_add_alt_1),
-                    label: const Text('Daftar'),
+                const SizedBox(height: 14),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                    height: 1.45,
                   ),
+                ),
+                const SizedBox(height: 20),
+                AppPrimaryButton(
+                  label: 'Login',
+                  icon: Icons.login_rounded,
+                  height: 46,
+                  onPressed: () => Navigator.pushNamed(context, '/login'),
+                ),
+                const SizedBox(height: 10),
+                AppSecondaryButton(
+                  label: 'Daftar',
+                  icon: Icons.person_add_alt_1_rounded,
+                  height: 46,
+                  onPressed: () => Navigator.pushNamed(context, '/register'),
                 ),
               ],
             ),

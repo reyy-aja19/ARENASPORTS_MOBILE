@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 /// Menampilkan banner notifikasi di bagian atas layar, mirip notifikasi sistem
 /// Android, lalu otomatis hilang.
@@ -7,7 +8,7 @@ void showTopBanner(
   required String title,
   String? message,
   IconData icon = Icons.notifications_active_rounded,
-  Color color = const Color(0xFF00A32A),
+  Color color = AppColors.primary,
   Duration duration = const Duration(seconds: 4),
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
@@ -174,7 +175,7 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF1E2A2B),
+                                    color: AppColors.textPrimary,
                                     height: 1.2,
                                   ),
                                   maxLines: 1,
@@ -227,3 +228,4 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
     );
   }
 }
+

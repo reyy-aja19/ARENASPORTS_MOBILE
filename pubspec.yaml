@@ -67,7 +67,9 @@ dependencies:
   pdf: ^3.11.3
   printing: ^5.14.2
   shimmer: ^3.0.0
+  google_fonts: ^6.2.1
 
+  material_ui: any
 dependency_overrides:
   archive: ^4.7.1
 

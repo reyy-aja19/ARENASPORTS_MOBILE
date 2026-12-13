@@ -1,6 +1,8 @@
-﻿import 'dart:async';
+import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/match_api.dart';
@@ -226,7 +228,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 34),
                         ),
                         const SizedBox(height: 14),
-                        const Text('Chat Terkunci', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
+                        const Text('Chat Terkunci', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
                         const SizedBox(height: 8),
                         Text(_accessError ?? 'Chat hanya untuk peserta yang sudah bergabung.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, height: 1.4)),
                       ],
@@ -236,9 +238,8 @@ class _ChatScreenState extends State<ChatScreen> {
               : Column(
               children: [
                 Expanded(
-                  child: RefreshIndicator(
+                  child: ArenaRefreshIndicator(
                     onRefresh: _refreshChat,
-                    color: const Color(0xFF00A32A),
                     child: _messages.isEmpty
                         ? ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
@@ -298,7 +299,7 @@ class _ChatScreenState extends State<ChatScreen> {
         margin: const EdgeInsets.symmetric(vertical: 5),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isMe ? const Color(0xFF00A32A) : Colors.white,
+          color: isMe ? AppColors.primary : Colors.white,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(12),
             topRight: const Radius.circular(12),
@@ -325,7 +326,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
-                  color: Color(0xFF00A32A),
+                  color: AppColors.primary,
                 ),
               ),
             if (!isMe) const SizedBox(height: 3),
@@ -366,7 +367,7 @@ class _ChatScreenState extends State<ChatScreen> {
               onPressed: _isSending ? null : _handleAttachment,
               icon: const Icon(
                 Icons.attach_file_rounded,
-                color: Color(0xFF00A32A),
+                color: AppColors.primary,
               ),
               tooltip: 'Kirim gambar',
             ),
@@ -393,7 +394,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             const SizedBox(width: 8),
             CircleAvatar(
-              backgroundColor: const Color(0xFF00A32A),
+              backgroundColor: AppColors.primary,
               radius: 22,
               child: IconButton(
                 icon: _isSending
@@ -415,3 +416,4 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 }
+

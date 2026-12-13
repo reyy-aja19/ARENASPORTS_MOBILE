@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 import '../services/api_client.dart';
 import '../services/auth_api.dart';
@@ -105,7 +106,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (!mounted) return;
       _showSnackBar(
         'Password berhasil direset. Silakan login dengan password baru.',
-        const Color(0xFF00A32A),
+        AppColors.primary,
       );
       Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
     } catch (e) {
@@ -142,7 +143,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF166534), Color(0xFF052E1A)],
+            colors: [AppColors.primary, AppColors.darkGreen],
           ),
         ),
         child: SafeArea(
@@ -196,7 +197,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         const SizedBox(height: 20),
         const Text(
           'Tautan tidak valid',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1E2A2B)),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
@@ -212,7 +213,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           child: ElevatedButton(
             onPressed: () => Navigator.pushReplacementNamed(context, '/forgot-password'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00A32A),
+              backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
             child: const Text(
@@ -241,15 +242,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: const Color(0xFFEAF7EE),
+            color: AppColors.lightGreen,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Icon(Icons.lock_open_rounded, color: Color(0xFF00A32A), size: 28),
+          child: const Icon(Icons.lock_open_rounded, color: AppColors.primary, size: 28),
         ),
         const SizedBox(height: 20),
         const Text(
           'Buat Password Baru',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1E2A2B)),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
         ),
         const SizedBox(height: 8),
         Text(
@@ -281,7 +282,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           child: ElevatedButton(
             onPressed: _isSaving ? null : _submit,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00A32A),
+              backgroundColor: AppColors.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
             child: _isSaving
@@ -314,7 +315,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       obscureText: !visible,
       onChanged: onChanged,
       style: const TextStyle(
-        color: Color(0xFF1E2A2B),
+        color: AppColors.textPrimary,
         fontWeight: FontWeight.w600,
         fontSize: 15,
       ),
@@ -348,7 +349,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
-            color: hasError ? const Color(0xFFDC2626) : const Color(0xFF00A32A),
+            color: hasError ? const Color(0xFFDC2626) : AppColors.primary,
             width: 1.5,
           ),
         ),
@@ -364,3 +365,4 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     );
   }
 }
+

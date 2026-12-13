@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Import Screens
 import 'screens/login_screen.dart';
@@ -13,13 +13,13 @@ import 'screens/change_pin_screen.dart';
 import 'screens/terms_screen.dart';
 import 'screens/privacy_screen.dart';
 import 'screens/request_admin_screen.dart';
-// REVISI: Import payment_screen.dart dihapus dari sini karena sudah tidak digunakan di main.dart
 import 'screens/history_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/match_screen.dart';
 import 'screens/point_screen.dart';
 import 'screens/chatbot_screen.dart';
 import 'screens/success_auth_screen.dart';
+import 'widgets/arena_bottom_nav_bar.dart';
 import 'widgets/areno_chatbot_button.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/keep_alive_page.dart';
@@ -28,6 +28,7 @@ import 'firebase_options.dart';
 import 'services/deep_link_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
+import 'theme/app_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 // Catatan: ScheduleScreen dan CheckoutScreen tidak di-import di sini
@@ -56,56 +57,7 @@ class SportsFieldApp extends StatelessWidget {
       builder: (context, child) => AppLockGate(
         child: child ?? const SizedBox.shrink(),
       ),
-      theme: ThemeData(
-        useMaterial3: true,
-        primaryColor: const Color(0xFF00A32A),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF00A32A),
-          primary: const Color(0xFF00A32A),
-          surface: Colors.white,
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF8F9FA),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF1E293B),
-          elevation: 0,
-          scrolledUnderElevation: 1,
-          centerTitle: true,
-          titleTextStyle: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF1E293B),
-            letterSpacing: -0.2,
-          ),
-        ),
-        dialogTheme: DialogThemeData(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          titleTextStyle: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1E2A2B),
-          ),
-          contentTextStyle: TextStyle(
-            fontSize: 14,
-            height: 1.45,
-            color: Colors.grey.shade700,
-          ),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          contentTextStyle: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
+      theme: AppTheme.light(),
       initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),
@@ -148,7 +100,7 @@ class MainNavigation extends StatefulWidget {
 }
 
 class _MainNavigationState extends State<MainNavigation> {
-  static const int _initialIndex = 2; // Default ke Home
+  static const int _initialIndex = 0; // Default ke Beranda (Home)
   static const Duration _pageSwitchDuration = Duration(milliseconds: 320);
   static const Curve _pageSwitchCurve = Curves.easeOutCubic;
 
@@ -163,9 +115,14 @@ class _MainNavigationState extends State<MainNavigation> {
     super.initState();
     _pageController = PageController(initialPage: _initialIndex);
     _pages = [
+      KeepAlivePage(
+        child: HomeScreen(
+          onProfileTap: _goToProfile,
+          onRewardsTap: _goToRewards,
+        ),
+      ),
       const KeepAlivePage(child: HistoryScreen()),
       const KeepAlivePage(child: MatchScreen()),
-      KeepAlivePage(child: HomeScreen(onProfileTap: _goToProfile)),
       KeepAlivePage(child: PointScreen(refreshSignal: _pointRefreshSignal)),
       const KeepAlivePage(child: ProfileScreen()),
     ];
@@ -180,6 +137,10 @@ class _MainNavigationState extends State<MainNavigation> {
 
   void _goToProfile() {
     _onNavTap(4);
+  }
+
+  void _goToRewards() {
+    _onNavTap(3);
   }
 
   void _onNavTap(int index) {
@@ -244,151 +205,17 @@ class _MainNavigationState extends State<MainNavigation> {
             ),
           ),
           Positioned(
-            bottom:
-                kBottomNavigationBarHeight +
-                MediaQuery.of(context).padding.bottom +
-                4,
-            right: 12,
-            child: const ArenoChatbotButton(),
+            bottom: 14,
+            right: 16,
+            child: ArenoChatbotButton(showGreeting: _index == 0),
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 20,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildNavItem(0, Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Booking'),
-                _buildNavItem(1, Icons.groups_outlined, Icons.groups_rounded, 'Match'),
-                _buildNavItem(2, Icons.home_outlined, Icons.home_rounded, 'Home', isCenter: true),
-                _buildNavItem(3, Icons.stars_outlined, Icons.stars_rounded, 'Poin'),
-                _buildNavItem(4, Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(int index, IconData icon, IconData activeIcon, String label, {bool isCenter = false}) {
-    final isSelected = _index == index;
-    final color = isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8);
-
-    Widget labelWidget = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        label,
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          color: isCenter && isSelected ? const Color(0xFF00A32A) : color,
-        ),
-      ),
-    );
-
-    if (isCenter) {
-      final iconColor = isSelected ? Colors.white : const Color(0xFF94A3B8);
-      final homeLabelColor = isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8);
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => _onNavTap(index),
-          behavior: HitTestBehavior.opaque,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isSelected
-                        ? const [Color(0xFF00C853), Color(0xFF00A32A)]
-                        : const [Colors.white, Colors.white],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSelected ? Colors.transparent : const Color(0xFFD7DEE5),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isSelected
-                          ? const Color(0xFF00A32A).withOpacity(0.35)
-                          : Colors.black.withOpacity(0.04),
-                      blurRadius: isSelected ? 10 : 4,
-                      offset: Offset(0, isSelected ? 4 : 2),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  isSelected ? activeIcon : icon,
-                  color: iconColor,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: homeLabelColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Expanded(
-      child: InkWell(
-        onTap: () => _onNavTap(index),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFFE8F8ED) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  isSelected ? activeIcon : icon,
-                  color: isSelected ? const Color(0xFF00A32A) : const Color(0xFF94A3B8),
-                  size: 24,
-                ),
-              ),
-              const SizedBox(height: 2),
-              labelWidget,
-            ],
-          ),
-        ),
+      bottomNavigationBar: ArenaBottomNavBar(
+        currentIndex: _index,
+        onTap: _onNavTap,
       ),
     );
   }
 }
+

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 /// Ikon yang mewakili nama fasilitas dari API.
 ///
@@ -81,7 +82,7 @@ class FacilityBadge extends StatelessWidget {
   const FacilityBadge({
     super.key,
     required this.name,
-    this.accentColor = const Color(0xFF00A32A),
+    this.accentColor = AppColors.primary,
     this.size = 60,
   });
 
@@ -136,3 +137,4 @@ class FacilityBadge extends StatelessWidget {
     );
   }
 }
+

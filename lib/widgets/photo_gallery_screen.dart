@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 import 'app_network_image.dart';
 
@@ -160,7 +161,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: selected
-                                ? const Color(0xFF00A32A)
+                                ? AppColors.primary
                                 : Colors.white24,
                             width: selected ? 2.5 : 1,
                           ),
@@ -184,3 +185,4 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
     );
   }
 }
+

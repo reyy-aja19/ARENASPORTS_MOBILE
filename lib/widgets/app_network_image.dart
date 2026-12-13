@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
 
@@ -116,7 +117,7 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
         height: 22,
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          color: Color(0xFF00A32A),
+          color: AppColors.primary,
         ),
       ),
     );
@@ -194,3 +195,4 @@ class _ImageLoadException implements Exception {
   @override
   String toString() => message;
 }
+

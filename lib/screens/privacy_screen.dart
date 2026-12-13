@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
@@ -6,7 +7,7 @@ class PrivacyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text("Kebijakan Privasi")),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -41,7 +42,7 @@ class PrivacyScreen extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
+                  color: AppColors.lightGreen,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Text(
@@ -70,7 +71,7 @@ class _PrivacyIntro extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF087F3C),
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(20),
       ),
       child: const Column(
@@ -130,10 +131,10 @@ class _PrivacySection extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF7EE),
+              color: AppColors.lightGreen,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: const Color(0xFF00A32A), size: 21),
+            child: Icon(icon, color: AppColors.primary, size: 21),
           ),
           const SizedBox(width: 13),
           Expanded(

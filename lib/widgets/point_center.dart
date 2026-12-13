@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
@@ -6,8 +6,10 @@ import '../services/session_service.dart';
 import '../utils/auth_guard.dart';
 import 'app_dialog.dart';
 import 'app_network_image.dart';
+import 'arena_refresh_indicator.dart';
 import 'skeleton_loading.dart';
 import '../screens/history_screen.dart';
+import '../theme/app_theme.dart';
 
 /// Konten poin dan reward berbasis API Laravel.
 class PointCenter extends StatefulWidget {
@@ -154,7 +156,7 @@ class _PointCenterState extends State<PointCenter> {
     final remaining = available - cost;
     final typeLabel = (reward['type_label'] ?? reward['benefit_label'] ?? 'Reward').toString();
     final stock = (reward['stock'] as num?)?.toInt();
-    final venueInfo = venueName == null ? 'ArenaSports (Global)' : venueName;
+    final venueInfo = venueName ?? 'ArenaSports (Global)';
     final imageUrl = _rewardImageUrl(reward);
 
     if (rewardId == 0) {
@@ -183,16 +185,16 @@ class _PointCenterState extends State<PointCenter> {
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: AppNetworkImage(imageUrl, width: double.infinity, height: 140, fit: BoxFit.cover,
-                errorWidget: Container(height: 140, color: const Color(0xFFF1F5F9), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 40))),
+                errorWidget: Container(height: 140, color: const Color(0xFFF1F5F9), child: const Icon(Icons.card_giftcard, color: AppColors.primary, size: 40))),
             ),
             const SizedBox(height: 12),
-            Text(rewardName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: Color(0xFF1E2A2B))),
+            Text(rewardName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textPrimary)),
             const SizedBox(height: 4),
             Text(typeLabel, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
             const SizedBox(height: 12),
             _confirmRow('Poin diperlukan', '$cost poin'),
             _confirmRow('Saldo poin sekarang', '$available poin'),
-            _confirmRow('Sisa poin', '${remaining < 0 ? 0 : remaining} poin', valueColor: const Color(0xFF00A32A)),
+            _confirmRow('Sisa poin', '${remaining < 0 ? 0 : remaining} poin', valueColor: AppColors.primary),
             const SizedBox(height: 6),
             Text('Berlaku di: $venueInfo', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
           ],
@@ -201,7 +203,7 @@ class _PointCenterState extends State<PointCenter> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             child: const Text('Konfirmasi Penukaran'),
           ),
         ],
@@ -245,7 +247,7 @@ class _PointCenterState extends State<PointCenter> {
       child: Row(
         children: [
           Expanded(child: Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade700))),
-          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: valueColor ?? const Color(0xFF1E2A2B))),
+          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: valueColor ?? AppColors.textPrimary)),
         ],
       ),
     );
@@ -275,7 +277,7 @@ class _PointCenterState extends State<PointCenter> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF7EE),
+              color: AppColors.lightGreen,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: const Color(0xFFBFE5CB)),
             ),
@@ -285,7 +287,7 @@ class _PointCenterState extends State<PointCenter> {
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.2,
-                color: Color(0xFF007A2A),
+                color: AppColors.primary,
               ),
             ),
           ),
@@ -349,8 +351,7 @@ class _PointCenterState extends State<PointCenter> {
     }).toList();
     final visibleVouchers = _voucherFilter == 'active' ? activeVouchers : (_voucherFilter == 'used' ? usedVouchers : expiredVouchers);
 
-    return RefreshIndicator(
-      color: const Color(0xFF00A32A),
+    return ArenaRefreshIndicator(
       onRefresh: _initializeScreen,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -376,8 +377,8 @@ class _PointCenterState extends State<PointCenter> {
                       visualDensity: VisualDensity.compact,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       side: const WidgetStatePropertyAll(BorderSide(color: Color(0xFFDCE7DF))),
-                      backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFFEAF7EE) : Colors.white),
-                      foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFF007A2A) : const Color(0xFF475569)),
+                      backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.lightGreen : Colors.white),
+                      foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.primary : const Color(0xFF475569)),
                     ),
                   ),
                 ),
@@ -394,8 +395,8 @@ class _PointCenterState extends State<PointCenter> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     icon: _isRefreshing
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00A32A)))
-                        : const Icon(Icons.refresh, color: Color(0xFF007A2A), size: 20),
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
+                        : const Icon(Icons.refresh, color: AppColors.primary, size: 20),
                   ),
                 ),
               ],
@@ -408,7 +409,7 @@ class _PointCenterState extends State<PointCenter> {
         else if (_rewardsError != null)
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECEFF3))),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
             child: Column(children: [
               Text(_rewardsError!, textAlign: TextAlign.center),
               TextButton.icon(onPressed: _initializeScreen, icon: const Icon(Icons.refresh), label: const Text('Coba Lagi')),
@@ -447,7 +448,7 @@ class _PointCenterState extends State<PointCenter> {
           Row(
             children: [
               const Expanded(
-                child: Text('Riwayat Penukaran', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1E2A2B))),
+                child: Text('Riwayat Penukaran', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
               ),
               Text('${_redemptions.length} item', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
             ],
@@ -473,10 +474,10 @@ class _PointCenterState extends State<PointCenter> {
         label: Text(label),
         selected: selected,
         onSelected: (_) => setState(() => _rewardFilter = value),
-        selectedColor: const Color(0xFF00A32A),
+        selectedColor: AppColors.primary,
         labelStyle: TextStyle(color: selected ? Colors.white : const Color(0xFF475569), fontWeight: FontWeight.w600, fontSize: 12),
         backgroundColor: Colors.white,
-        side: BorderSide(color: selected ? const Color(0xFF00A32A) : const Color(0xFFE2E8F0)),
+        side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
         showCheckmark: false,
         visualDensity: VisualDensity.compact,
       );
@@ -491,10 +492,10 @@ class _PointCenterState extends State<PointCenter> {
         label: Text('$label ($count)'),
         selected: selected,
         onSelected: (_) => setState(() => _voucherFilter = value),
-        selectedColor: const Color(0xFF00A32A),
+        selectedColor: AppColors.primary,
         labelStyle: TextStyle(color: selected ? Colors.white : const Color(0xFF475569), fontWeight: FontWeight.w600, fontSize: 12),
         backgroundColor: Colors.white,
-        side: BorderSide(color: selected ? const Color(0xFF00A32A) : const Color(0xFFE2E8F0)),
+        side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
         showCheckmark: false,
         visualDensity: VisualDensity.compact,
       );
@@ -508,7 +509,7 @@ class _PointCenterState extends State<PointCenter> {
   Widget _buildEmptyState(IconData icon, String title, String subtitle) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECEFF3))),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
       child: Column(children: [
         Icon(icon, size: 42, color: const Color(0xFF9CA3AF)),
         const SizedBox(height: 10),
@@ -523,52 +524,82 @@ class _PointCenterState extends State<PointCenter> {
     final globalBalances = _pointBalances.where(_isGlobalBalance).toList();
     final venueBalances = _pointBalances.where((b) => !_isGlobalBalance(b)).toList();
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF00A32A),
-        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, Color(0xFF0B6A3A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(color: AppColors.primary.withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8)),
+        ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
-            width: 42, height: 42,
-            decoration: BoxDecoration(color: Colors.white.withOpacity(0.16), borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.stars_rounded, color: Color(0xFFFDE68A), size: 24),
+            width: 44, height: 44,
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFDE68A), size: 24),
           ),
           const SizedBox(width: 12),
-          const Expanded(child: Text('Arena Rewards', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Arena Rewards', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+              SizedBox(height: 2),
+              Text('Kumpulkan poin dari setiap booking', style: TextStyle(color: Colors.white70, fontSize: 11.5)),
+            ]),
+          ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: Colors.white.withOpacity(0.16), borderRadius: BorderRadius.circular(999)),
-            child: const Text('Loyalty', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
+            child: const Text('Member', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
           ),
         ]),
-        const SizedBox(height: 14),
-        const Text('Total Poin Tersedia', style: TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 2),
-        Text('$_userPoints', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, height: 1.1)),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
+        const Text('Total Poin Tersedia', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 4),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('$_userPoints', style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800, height: 1.0)),
+          const SizedBox(width: 6),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text('poin', style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+        const SizedBox(height: 18),
         Row(children: [
-          _summaryMetric('Diperoleh', '$_totalEarnedPoints'),
+          _summaryMetric('Total Diperoleh', '$_totalEarnedPoints'),
           const SizedBox(width: 10),
-          _summaryMetric('Ditukarkan', '$_totalSpentPoints'),
+          _summaryMetric('Total Ditukarkan', '$_totalSpentPoints'),
         ]),
         if (_pointBalances.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          if (globalBalances.isNotEmpty) ...[
-            _balanceSectionTitle('Poin Global'),
-            ...globalBalances.map(_buildPointBalanceRow),
-          ],
-          if (venueBalances.isNotEmpty) ...[
-            if (globalBalances.isNotEmpty) const SizedBox(height: 4),
-            _balanceSectionTitle('Poin per Venue Asal'),
-            ...venueBalances.map(_buildPointBalanceRow),
-          ],
-          if (_pointExpiryNote().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(_pointExpiryNote(), style: const TextStyle(color: Colors.white70, fontSize: 10.5, height: 1.3)),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
             ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (globalBalances.isNotEmpty) ...[
+                _balanceSectionTitle('Poin Global'),
+                ...globalBalances.map(_buildPointBalanceRow),
+              ],
+              if (venueBalances.isNotEmpty) ...[
+                if (globalBalances.isNotEmpty) const SizedBox(height: 6),
+                _balanceSectionTitle('Poin per Venue Asal'),
+                ...venueBalances.map(_buildPointBalanceRow),
+              ],
+              if (_pointExpiryNote().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(_pointExpiryNote(), style: const TextStyle(color: Colors.white70, fontSize: 10.5, height: 1.35)),
+                ),
+            ]),
+          ),
         ],
       ]),
     );
@@ -614,7 +645,7 @@ class _PointCenterState extends State<PointCenter> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(color: Colors.white.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -660,7 +691,7 @@ class _PointCenterState extends State<PointCenter> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: Colors.white.withOpacity(0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withOpacity(0.12))),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: 0.12))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
           const SizedBox(height: 4),
@@ -680,7 +711,7 @@ class _PointCenterState extends State<PointCenter> {
       ),
       child: Column(
         children: [
-          const Icon(Icons.lock_outline, size: 40, color: Color(0xFF00A32A)),
+          const Icon(Icons.lock_outline, size: 40, color: AppColors.primary),
           const SizedBox(height: 10),
           const Text(
             'Login diperlukan',
@@ -702,7 +733,7 @@ class _PointCenterState extends State<PointCenter> {
               if (authenticated && mounted) _initializeScreen();
             },
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF00A32A),
+              backgroundColor: AppColors.primary,
             ),
             child: const Text('Login'),
           ),
@@ -733,8 +764,8 @@ class _PointCenterState extends State<PointCenter> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFECEFF3)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 3))],
+          border: Border.all(color: AppColors.border),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 3))],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -744,7 +775,7 @@ class _PointCenterState extends State<PointCenter> {
               child: Stack(
                 children: [
                   AppNetworkImage(imageUrl, width: double.infinity, height: 110, fit: BoxFit.cover,
-                    errorWidget: Container(height: 110, color: const Color(0xFFF3F7F4), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 34))),
+                    errorWidget: Container(height: 110, color: AppColors.lightGreen, child: const Icon(Icons.card_giftcard, color: AppColors.primary, size: 34))),
                   Positioned(top: 8, left: 8, child: _typeBadge(typeLabel, type)),
                 ],
               ),
@@ -753,7 +784,7 @@ class _PointCenterState extends State<PointCenter> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E2A2B), height: 1.2)),
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textPrimary, height: 1.2)),
                   const SizedBox(height: 4),
                   Text(
                     description.isNotEmpty ? description : (reward['benefit_label'] ?? '').toString(),
@@ -769,7 +800,7 @@ class _PointCenterState extends State<PointCenter> {
                     style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569), fontWeight: FontWeight.w500),
                   ),
                   const Spacer(),
-                  Text('$cost Poin', style: const TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w800, fontSize: 13)),
+                  Text('$cost Poin', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 13)),
                   if (stock != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -782,7 +813,7 @@ class _PointCenterState extends State<PointCenter> {
                     child: ElevatedButton(
                       onPressed: canRedeem && !_isProcessingRedeem ? () => _handleRedeem(reward) : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00A32A),
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         disabledBackgroundColor: const Color(0xFFE9ECEF),
                         disabledForegroundColor: const Color(0xFF6B7280),
@@ -836,19 +867,19 @@ class _PointCenterState extends State<PointCenter> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: AppNetworkImage(imageUrl, width: double.infinity, height: 170, fit: BoxFit.cover,
-                  errorWidget: Container(height: 170, color: const Color(0xFFF3F7F4), child: const Icon(Icons.card_giftcard, color: Color(0xFF00A32A), size: 44))),
+                  errorWidget: Container(height: 170, color: AppColors.lightGreen, child: const Icon(Icons.card_giftcard, color: AppColors.primary, size: 44))),
               ),
               const SizedBox(height: 14),
               _typeBadge(typeLabel, type),
               const SizedBox(height: 8),
-              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
               const SizedBox(height: 10),
               _detailInfoRow('Jumlah poin', '$cost poin'),
               _detailInfoRow('Masa berlaku', validity),
               _detailInfoRow('Venue asal poin', venueName),
               _detailInfoRow('Stok', stock == null ? 'Tersedia' : (stock <= 0 ? 'Habis' : stock.toString())),
               const SizedBox(height: 10),
-              const Text('Syarat penukaran', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1E2A2B))),
+              const Text('Syarat penukaran', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
               const SizedBox(height: 6),
               Text(
                 (terms != null && terms.isNotEmpty) ? terms : ((description != null && description.isNotEmpty) ? description : 'Tukarkan poin sesuai jumlah yang dibutuhkan. Tunjukkan kode redeem ke admin venue saat digunakan.'),
@@ -861,7 +892,7 @@ class _PointCenterState extends State<PointCenter> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () { Navigator.pop(ctx); _handleRedeem(reward); },
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A), padding: const EdgeInsets.symmetric(vertical: 12)),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 12)),
                   child: const Text('Tukar Poin Ini', style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
@@ -877,7 +908,7 @@ class _PointCenterState extends State<PointCenter> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600))),
-        Expanded(child: Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E2A2B)))),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary))),
       ]),
     );
   }
@@ -887,7 +918,7 @@ class _PointCenterState extends State<PointCenter> {
     Color fg;
     if (type == 'physical') { bg = const Color(0xFFEFF6FF); fg = const Color(0xFF1D4ED8); }
     else if (type == 'discount_voucher') { bg = const Color(0xFFFFF7ED); fg = const Color(0xFFC2410C); }
-    else { bg = const Color(0xFFEAF7EE); fg = const Color(0xFF007A2A); }
+    else { bg = AppColors.lightGreen; fg = AppColors.primary; }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
@@ -937,18 +968,18 @@ class _PointCenterState extends State<PointCenter> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFECEFF3)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 42, height: 42,
-            decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(12)),
-            child: Icon(type == 'physical' ? Icons.inventory_2_outlined : Icons.confirmation_number_outlined, color: const Color(0xFF00A32A)),
+            decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(12)),
+            child: Icon(type == 'physical' ? Icons.inventory_2_outlined : Icons.confirmation_number_outlined, color: AppColors.primary),
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF1E2A2B))),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
             const SizedBox(height: 2),
             Text(typeLabel, style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
           ])),
@@ -978,7 +1009,7 @@ class _PointCenterState extends State<PointCenter> {
             Expanded(
               child: FilledButton(
                 onPressed: () => _showUseVoucherInfo(type, venueName),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A), padding: const EdgeInsets.symmetric(vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                 child: const Text('Gunakan', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
@@ -993,7 +1024,7 @@ class _PointCenterState extends State<PointCenter> {
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(children: [
         SizedBox(width: 92, child: Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600))),
-        Expanded(child: Text(value, style: const TextStyle(fontSize: 11.5, color: Color(0xFF1E2A2B), fontWeight: FontWeight.w500))),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 11.5, color: AppColors.textPrimary, fontWeight: FontWeight.w500))),
       ]),
     );
   }
@@ -1023,7 +1054,7 @@ class _PointCenterState extends State<PointCenter> {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
               }
             },
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A32A)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             child: Text(isDiscount ? 'Ke Booking' : 'Buka Riwayat'),
           ),
         ],
@@ -1035,8 +1066,8 @@ class _PointCenterState extends State<PointCenter> {
     final isGlobal = venueName == null || venueName.trim().isEmpty;
     final label = isGlobal ? 'Semua Venue ArenaSports' : venueName;
     final icon = isGlobal ? Icons.public : Icons.store_mall_directory_outlined;
-    final bg = isGlobal ? const Color(0xFFF1F5F9) : const Color(0xFFEAF7EE);
-    final fg = isGlobal ? const Color(0xFF475569) : const Color(0xFF007A2A);
+    final bg = isGlobal ? const Color(0xFFF1F5F9) : AppColors.lightGreen;
+    final fg = isGlobal ? const Color(0xFF475569) : AppColors.primary;
 
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1155,7 +1186,7 @@ class _PointCenterState extends State<PointCenter> {
           children: [
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB))),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
               child: Image.network(
                 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(code)}',
                 width: 180,
@@ -1176,5 +1207,8 @@ class _PointCenterState extends State<PointCenter> {
 
   
 }
+
+
+
 
 

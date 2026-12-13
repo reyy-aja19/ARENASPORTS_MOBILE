@@ -1,10 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/skeleton_loading.dart';
 import '../utils/auth_guard.dart';
 import 'checkout_screen.dart';
@@ -148,19 +151,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         : _slots.any((slot) => slot.available);
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text(
-          "Pilih Jadwal",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-        ),
-        leading: const BackButton(color: Colors.black),
-        backgroundColor: Colors.white,
-        elevation: 0,
+      backgroundColor: AppColors.background,
+      appBar: ArenaAppBar(
+        title: 'Pilih Jadwal',
+        centerTitle: false,
         actions: [
           IconButton(
             onPressed: _fetchSlots,
-            icon: const Icon(Icons.refresh, color: Color(0xFF00A32A)),
+            icon: const Icon(Icons.refresh, color: AppColors.primary),
+            tooltip: 'Muat ulang',
           ),
         ],
       ),
@@ -171,7 +170,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
             child: Text(
               "${widget.namaLapangan}\nPilih hingga $_maxHours jam berurutan",
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
+              style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
             ),
           ),
           const Padding(
@@ -204,13 +203,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 20),
               padding: const EdgeInsets.all(15),
               decoration: BoxDecoration(
-                color: const Color(0xFF00A32A).withValues(alpha: 0.1),
+                color: AppColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: const Color(0xFF00A32A)),
+                border: Border.all(color: AppColors.primary),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.calendar_today, color: Color(0xFF00A32A)),
+                  const Icon(Icons.calendar_today, color: AppColors.primary),
                   const SizedBox(width: 15),
                   Text(
                     DateFormat('dd MMMM yyyy').format(selectedDate),
@@ -231,7 +230,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
           ),
           Expanded(
-            child: _isLoadingSlots
+            child: ArenaRefreshIndicator(
+              onRefresh: _fetchSlots,
+              child: _isLoadingSlots
                 ? const AppSkeleton(
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 20),
@@ -307,7 +308,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         borderColor = Colors.grey.shade400;
                         textColor = Colors.grey.shade600;
                       } else if (isSelected) {
-                        bgColor = const Color(0xFF00A32A);
+                        bgColor = AppColors.primary;
                         borderColor = Colors.grey.shade300;
                         textColor = Colors.white;
                       } else {
@@ -394,13 +395,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       );
                     },
                   ),
+                ),
           ),
           Container(
             padding: const EdgeInsets.all(20),
             child: ElevatedButton(
               onPressed: _selectedTimes.isEmpty ? null : _continueToCheckout,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00A32A),
+                backgroundColor: AppColors.primary,
                 minimumSize: const Size(double.infinity, 55),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
@@ -423,3 +425,4 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 }
+

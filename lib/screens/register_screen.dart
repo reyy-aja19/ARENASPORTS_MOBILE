@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -86,7 +87,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF166534), Color(0xFF052E1A)],
+            colors: [AppColors.primary, AppColors.darkGreen],
           ),
         ),
         child: SafeArea(
@@ -165,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.6,
-              color: Color(0xFF2F855A),
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(height: 10),
@@ -174,7 +175,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1E2A2B),
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 5),
@@ -247,7 +248,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: const Text(
                   'Masuk',
                   style: TextStyle(
-                    color: Color(0xFF00A32A),
+                    color: AppColors.primary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -271,7 +272,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       obscureText: isPassword,
       keyboardType: keyboardType,
       style: const TextStyle(
-        color: Color(0xFF1E2A2B),
+        color: AppColors.textPrimary,
         fontWeight: FontWeight.w600,
         fontSize: 15,
       ),
@@ -287,7 +288,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF00A32A), width: 1.5),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
     );
@@ -301,7 +302,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return ElevatedButton(
       onPressed: enabled ? onPressed : null,
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF00A32A),
+        backgroundColor: AppColors.primary,
         minimumSize: const Size(double.infinity, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
@@ -421,3 +422,4 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 }
+

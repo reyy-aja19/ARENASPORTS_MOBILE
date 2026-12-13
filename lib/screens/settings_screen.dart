@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/api_client.dart';
@@ -154,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 
       if (!mounted) return;
-      _showSnackBar('Profil berhasil diperbarui.', const Color(0xFF00A32A));
+      _showSnackBar('Profil berhasil diperbarui.', AppColors.primary);
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -240,7 +241,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildAvatarPreview(String initials) {
+  Widget _buildAvatarPreview() {
     final bytes = _avatarBytes;
     if (bytes != null && bytes.isNotEmpty) {
       return ClipOval(
@@ -251,7 +252,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return UserAvatar(
       url: _avatarUrl,
       radius: 54,
-      initials: initials,
+      name: nameController.text,
       onTap: (_avatarUrl?.isNotEmpty ?? false) ? _openAvatarPhoto : null,
     );
   }
@@ -273,25 +274,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFF5F7F8),
+
+    return Scaffold(
+        backgroundColor: AppColors.background,
         appBar: AppBar(title: const Text('Edit Profil')),
         body: const ProfileSkeleton(),
       );
     }
 
-    final initials = nameController.text.trim().isEmpty
-        ? 'U'
-        : nameController.text
-              .trim()
-              .split(RegExp(r'\s+'))
-              .take(2)
-              .map((e) => e[0])
-              .join()
-              .toUpperCase();
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F8),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Edit Profil'),
         leading: IconButton(
@@ -322,10 +314,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Stack(
                       alignment: Alignment.bottomRight,
                       children: [
-                        _buildAvatarPreview(initials),
+                        _buildAvatarPreview(),
                         Container(
                           decoration: const BoxDecoration(
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                             shape: BoxShape.circle,
                           ),
                           child: IconButton(
@@ -388,7 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         labelText: 'Nama Lengkap',
                         prefixIcon: const Icon(
                           Icons.person_outline,
-                          color: Color(0xFF00A32A),
+                          color: AppColors.primary,
                         ),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
@@ -407,7 +399,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: const BorderSide(
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                             width: 1.5,
                           ),
                         ),
@@ -421,7 +413,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         labelText: 'Email',
                         prefixIcon: const Icon(
                           Icons.email_outlined,
-                          color: Color(0xFF00A32A),
+                          color: AppColors.primary,
                         ),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
@@ -440,7 +432,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: const BorderSide(
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                             width: 1.5,
                           ),
                         ),
@@ -454,7 +446,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         labelText: 'No. HP / WhatsApp',
                         prefixIcon: const Icon(
                           Icons.phone_outlined,
-                          color: Color(0xFF00A32A),
+                          color: AppColors.primary,
                         ),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
@@ -473,7 +465,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: const BorderSide(
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                             width: 1.5,
                           ),
                         ),
@@ -486,7 +478,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: ElevatedButton(
                         onPressed: _isSaving ? null : _saveProfile,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00A32A),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -535,3 +527,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
+

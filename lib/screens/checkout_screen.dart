@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
 import '../utils/auth_guard.dart';
 import '../constants/reward_rules.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/top_banner.dart';
 import 'payment_screen.dart';
 
@@ -254,17 +257,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text(
-          "Konfirmasi Pesanan",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: const BackButton(color: Colors.black),
+      backgroundColor: AppColors.background,
+      appBar: const ArenaAppBar(
+        title: 'Konfirmasi Pesanan',
+        centerTitle: false,
       ),
-      body: SingleChildScrollView(
+      body: ArenaRefreshIndicator(
+        onRefresh: _loadDiscountVouchers,
+        child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,7 +275,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
@@ -319,13 +319,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF7EE),
+                            color: AppColors.lightGreen,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(
                             Icons.payments_outlined,
                             size: 16,
-                            color: Color(0xFF00A32A),
+                            color: AppColors.primary,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -335,7 +335,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E2A2B),
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
@@ -347,7 +347,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 _formatRupiah(_originalTotal),
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: Colors.grey,
+                                  color: AppColors.textSecondary,
                                   decoration: TextDecoration.lineThrough,
                                 ),
                               ),
@@ -356,7 +356,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF00A32A),
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
@@ -373,13 +373,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF7EE),
+                color: AppColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFBFE5CB)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.stars_rounded, color: Color(0xFF00A32A), size: 20),
+                  const Icon(Icons.stars_rounded, color: AppColors.primary, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -405,13 +405,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   border: Border.all(color: const Color(0xFFBFE5CB)),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.selectedPromoName ?? 'Promo', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1E2A2B))),
+                  Text(widget.selectedPromoName ?? 'Promo', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
                   if ((widget.promoLabel ?? '').isNotEmpty)
                     Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.promoLabel!, style: const TextStyle(fontSize: 12, color: Color(0xFF166534)))),
                   if (widget.bonusHours > 0)
                     Padding(padding: const EdgeInsets.only(top: 6), child: Text('Bonus: Gratis +${widget.bonusHours} jam', style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600))),
                   const SizedBox(height: 8),
-                  Text('Promo tidak dapat digabung dengan voucher.', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                  Text('Promo tidak dapat digabung dengan voucher.', style: TextStyle(fontSize: 12, color: AppColors.textPrimary)),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(
@@ -430,21 +430,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: AppColors.border),
               ),
               child: _loadingVouchers
                   ? const Padding(
                       padding: EdgeInsets.all(8),
-                      child: Center(child: CircularProgressIndicator(color: Color(0xFF00A32A))),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
                     )
                   : _hasPromo
-                      ? Text('Voucher tidak bisa dipakai bersama promo. Hapus promo jika ingin memakai voucher.', style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
+                      ? Text('Voucher tidak bisa dipakai bersama promo. Hapus promo jika ingin memakai voucher.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13))
                       : _discountVouchers.isEmpty
-                          ? Text('Belum ada voucher diskon yang bisa dipakai.', style: TextStyle(color: Colors.grey.shade600, fontSize: 13))
+                          ? Text('Belum ada voucher diskon yang bisa dipakai.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13))
                           : DropdownButtonFormField<int?>(
-                              value: _selectedVoucherId,
+                              initialValue: _selectedVoucherId,
                               isExpanded: true,
                               decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
                               hint: const Text('Pilih voucher diskon'),
@@ -469,7 +469,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             if (_discountAmount > 0) ...[
               const SizedBox(height: 8),
-              Text('Diskon: -${_formatRupiah(_discountAmount)}', style: const TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.w600)),
+              Text('Diskon: -${_formatRupiah(_discountAmount)}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
             ],
 
             const SizedBox(height: 24),
@@ -493,7 +493,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               title: 'Bayar di Tempat',
               subtitle: 'Bayar langsung saat datang ke venue',
               icon: Icons.storefront_outlined,
-              accent: const Color(0xFF00A32A),
+              accent: AppColors.primary,
             ),
 
             const SizedBox(height: 16),
@@ -502,7 +502,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF7EE),
+                color: AppColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -510,7 +510,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const Icon(
                     Icons.lock_outline_rounded,
                     size: 16,
-                    color: Color(0xFF00A32A),
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -519,7 +519,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       "sampai pembayaran dikonfirmasi admin venue.",
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade700,
+                        color: AppColors.textPrimary,
                         height: 1.35,
                       ),
                     ),
@@ -529,11 +529,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ],
         ),
+        ),
       ),
       bottomNavigationBar: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.06),
@@ -557,7 +558,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
-                            color: Colors.white,
+                            color: AppColors.surface,
                             strokeWidth: 2,
                           ),
                         )
@@ -574,15 +575,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               ? 'Lanjut ke Pembayaran'
                               : 'Konfirmasi Booking'),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00A32A),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey.shade300,
+                    disabledBackgroundColor: AppColors.border,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -627,7 +628,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _sectionTitle(String text, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: const Color(0xFF00A32A)),
+        Icon(icon, size: 18, color: AppColors.primary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -635,7 +636,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             style: const TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 16,
-              color: Color(0xFF1E2A2B),
+              color: AppColors.textPrimary,
             ),
             overflow: TextOverflow.ellipsis,
           ),
@@ -656,10 +657,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF7EE),
+              color: AppColors.lightGreen,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, size: 16, color: const Color(0xFF00A32A)),
+            child: Icon(icon, size: 16, color: AppColors.primary),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -668,7 +669,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               children: [
                 Text(
                   label,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -676,7 +677,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E2A2B),
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ],
@@ -705,7 +706,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           color: selected ? accent.withValues(alpha: 0.05) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? accent : Colors.grey.shade200,
+            color: selected ? accent : AppColors.border,
             width: selected ? 1.6 : 1,
           ),
           boxShadow: selected
@@ -739,7 +740,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: Color(0xFF1E2A2B),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -747,7 +748,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     subtitle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade600,
+                      color: AppColors.textSecondary,
                       height: 1.3,
                     ),
                   ),
@@ -761,7 +762,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: selected ? accent : Colors.grey.shade400,
+                  color: selected ? accent : AppColors.textSecondary,
                   width: 2,
                 ),
               ),
@@ -784,3 +785,4 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 }
+

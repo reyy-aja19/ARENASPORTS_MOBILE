@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 import '../models/promo_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/skeleton_loading.dart';
 import 'detail_screen.dart';
 
@@ -84,14 +87,11 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
   Widget build(BuildContext context) {
     final promo = _promo;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: const Text('Detail Promo', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: const BackButton(color: Colors.black),
-      ),
-      body: _loading && promo == null
+      backgroundColor: AppColors.background,
+      appBar: const ArenaAppBar(title: 'Detail Promo'),
+      body: ArenaRefreshIndicator(
+        onRefresh: _load,
+        child: _loading && promo == null
           ? const DetailPageSkeleton()
           : _error != null && promo == null
               ? Center(
@@ -115,9 +115,9 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
                     else
                       Container(
                         height: 180,
-                        color: const Color(0xFFEAF7EE),
+                        color: AppColors.lightGreen,
                         alignment: Alignment.center,
-                        child: const Icon(Icons.local_offer_rounded, size: 64, color: Color(0xFF00A32A)),
+                        child: const Icon(Icons.local_offer_rounded, size: 64, color: AppColors.primary),
                       ),
                     Padding(
                       padding: const EdgeInsets.all(16),
@@ -125,13 +125,13 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Wrap(spacing: 8, runSpacing: 8, children: [
-                            _chip(promo.valueLabel ?? promo.typeLabel ?? 'Promo', const Color(0xFF00A32A)),
+                            _chip(promo.valueLabel ?? promo.typeLabel ?? 'Promo', AppColors.primary),
                             _chip(promo.displayStatus ?? promo.status ?? 'Aktif', Colors.blueGrey),
                             if (promo.remainingQuota != null)
                               _chip('Sisa kuota ${promo.remainingQuota}', Colors.orange),
                           ]),
                           const SizedBox(height: 12),
-                          Text(promo.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF1E2A2B))),
+                          Text(promo.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
                           const SizedBox(height: 6),
                           Text(promo.scopeLabel, style: TextStyle(color: Colors.grey.shade700, fontWeight: FontWeight.w600)),
                           if ((promo.description ?? '').isNotEmpty) ...[
@@ -161,13 +161,14 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
                           if (_loading)
                             const Padding(
                               padding: EdgeInsets.only(top: 16),
-                              child: Center(child: CircularProgressIndicator(color: Color(0xFF00A32A))),
+                              child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
                             ),
                         ],
                       ),
                     ),
                   ],
                 ),
+        ),
       bottomNavigationBar: promo == null
           ? null
           : SafeArea(
@@ -181,7 +182,7 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
                     icon: const Icon(Icons.calendar_month_rounded),
                     label: const Text('Booking Sekarang', style: TextStyle(fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00A32A),
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
@@ -218,8 +219,9 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 110, child: Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 12))),
-        Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF1E2A2B)))),
+        Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.textPrimary))),
       ]),
     );
   }
 }
+

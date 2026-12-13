@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
 
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
@@ -6,7 +7,7 @@ class TermsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text("Syarat & Ketentuan")),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -46,7 +47,7 @@ class TermsScreen extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EE),
+                  color: AppColors.lightGreen,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Text(
@@ -85,7 +86,7 @@ class _LegalIntro extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF087F3C),
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -140,7 +141,7 @@ class _LegalSection extends StatelessWidget {
         children: [
           Text(
             number,
-            style: const TextStyle(color: Color(0xFF00A32A), fontWeight: FontWeight.bold),
+            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
           ),
           const SizedBox(width: 14),
           Expanded(

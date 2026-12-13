@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arena_refresh_indicator.dart';
 
 import '../services/api_client.dart';
 import '../services/api_service.dart';
@@ -262,7 +264,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await AppLockService.instance.refresh();
       await _refreshSecurityState();
       if (!mounted) return;
-      _showSnackBar('Kunci aplikasi diaktifkan.', const Color(0xFF00A32A));
+      _showSnackBar('Kunci aplikasi diaktifkan.', AppColors.primary);
       return;
     }
 
@@ -272,7 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await AppLockService.instance.refresh();
     await _refreshSecurityState();
     if (!mounted) return;
-    _showSnackBar('Kunci aplikasi dinonaktifkan.', const Color(0xFF00A32A));
+    _showSnackBar('Kunci aplikasi dinonaktifkan.', AppColors.primary);
   }
 
   Future<void> _toggleBiometrics(bool value) async {
@@ -304,7 +306,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       _showSnackBar(
         'Biometrik diaktifkan. Data biometrik tetap di perangkat Anda.',
-        const Color(0xFF00A32A),
+        AppColors.primary,
       );
       return;
     }
@@ -312,7 +314,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await PinService.instance.setBiometricEnabled(false);
     await _refreshSecurityState();
     if (!mounted) return;
-    _showSnackBar('Biometrik dinonaktifkan.', const Color(0xFF00A32A));
+    _showSnackBar('Biometrik dinonaktifkan.', AppColors.primary);
   }
 
   Future<void> _selectLockTimeout() async {
@@ -333,14 +335,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
-            for (final option in const [0, 60, 300, 900])
-              RadioListTile<int>(
-                value: option,
-                groupValue: _lockTimeoutSeconds,
-                activeColor: const Color(0xFF00A32A),
-                title: Text(_timeoutLabelFor(option)),
-                onChanged: (value) => Navigator.pop(sheetContext, value),
+            RadioGroup<int>(
+              groupValue: _lockTimeoutSeconds,
+              onChanged: (value) => Navigator.pop(sheetContext, value),
+              child: Column(
+                children: [
+                  for (final option in const [0, 60, 300, 900])
+                    RadioListTile<int>(
+                      value: option,
+                      activeColor: AppColors.primary,
+                      title: Text(_timeoutLabelFor(option)),
+                    ),
+                ],
               ),
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -415,6 +423,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (confirmed && mounted) _handleLogout();
   }
 
+  // Initials handled directly by UserAvatar(name: ...)
+  // ignore: unused_element
   String _getInitials(String name) {
     if (name.trim().isEmpty) return 'U';
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -434,7 +444,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final avatarUrl = _avatarUrl();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: _isLoading
             ? const ProfileSkeleton()
@@ -442,15 +452,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ? _buildGuestProfile()
             : userData == null && _loadError != null
             ? _buildLoadError()
-            : RefreshIndicator(
+            : ArenaRefreshIndicator(
                 onRefresh: _loadProfile,
-                color: const Color(0xFF00A32A),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 16,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -510,7 +516,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   UserAvatar(
                                     url: avatarUrl,
                                     radius: 30,
-                                    initials: _getInitials(userName),
+                                    name: userName,
                                     onTap: avatarUrl == null
                                         ? null
                                         : () => _openAvatarPhoto(avatarUrl),
@@ -603,8 +609,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               title: 'Total Booking',
                               value: '$bookingCount',
                               icon: Icons.sports_tennis_rounded,
-                              iconColor: const Color(0xFF00A32A),
-                              iconBg: const Color(0xFFE8F8ED),
+                              iconColor: AppColors.primary,
+                              iconBg: AppColors.lightGreen,
                             ),
                           ),
                         ],
@@ -793,13 +799,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) {
     final iconColor = destructive
         ? const Color(0xFFDC2626)
-        : const Color(0xFF64748B);
+        : AppColors.textSecondary;
     final titleColor = destructive
         ? const Color(0xFFDC2626)
-        : const Color(0xFF1E293B);
+        : AppColors.textPrimary;
     final trailingColor = destructive
         ? const Color(0xFFFCA5A5)
-        : const Color(0xFF94A3B8);
+        : const Color(0xFF8A9690);
 
     return Material(
       color: Colors.transparent,
@@ -832,7 +838,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           fontSize: 11,
                           color: destructive
                               ? const Color(0xFFEF4444)
-                              : const Color(0xFF94A3B8),
+                              : const Color(0xFF8A9690),
                         ),
                       ),
                     ],
@@ -858,7 +864,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          Icon(icon, size: 22, color: const Color(0xFF64748B)),
+          Icon(icon, size: 22, color: AppColors.textSecondary),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -888,9 +894,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Switch(
             value: value,
             activeThumbColor: Colors.white,
-            activeTrackColor: const Color(0xFF00A32A),
+            activeTrackColor: AppColors.primary,
             inactiveThumbColor: Colors.white,
-            inactiveTrackColor: const Color(0xFFE2E8F0),
+            inactiveTrackColor: AppColors.border,
             onChanged: onChanged,
           ),
         ],
@@ -959,9 +965,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildLoadError() {
-    return RefreshIndicator(
+    return ArenaRefreshIndicator(
       onRefresh: _loadProfile,
-      color: const Color(0xFF00A32A),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(24),
@@ -995,7 +1000,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Coba Lagi'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00A32A),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
@@ -1022,7 +1027,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const Icon(
               Icons.account_circle_outlined,
               size: 72,
-              color: Color(0xFF00A32A),
+              color: AppColors.primary,
             ),
             const SizedBox(height: 18),
             const Text(
@@ -1047,7 +1052,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(Icons.login),
                 label: const Text('Login'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00A32A),
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -1064,8 +1069,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(Icons.person_add_alt_1),
                 label: const Text('Daftar'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF00A32A),
-                  side: const BorderSide(color: Color(0xFF00A32A)),
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -1079,3 +1084,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 }
+
