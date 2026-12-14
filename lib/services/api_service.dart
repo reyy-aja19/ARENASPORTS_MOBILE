@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../models/booking_model.dart';
 import '../models/field_model.dart';
 import '../models/notification_model.dart';
+import '../models/popup_banner_model.dart';
 import '../models/promo_model.dart';
 import 'api_client.dart';
 import 'session_service.dart';
@@ -574,6 +575,27 @@ class ApiService {
     final data = await ApiClient.instance.get('/promos/$promoId', auth: false);
     final map = _map(data);
     return PromoModel.fromJson(_map(map['promo']));
+  }
+
+  /// Popup banner promo/event untuk Home Screen.
+  /// Gagal diam-diam (koneksi/timeout/data kosong) agar tidak mengganggu UX.
+  Future<List<PopupBanner>> popupBanners() async {
+    try {
+      final data = await ApiClient.instance.get(
+        '/mobile/popup-banners',
+        auth: false,
+      );
+      final list = data is List
+          ? data
+          : (data is Map ? (data['data'] as List? ?? const []) : const []);
+      return list
+          .whereType<Map>()
+          .map((item) => PopupBanner.fromJson(Map<String, dynamic>.from(item)))
+          .where((banner) => banner.id > 0 && banner.targetId > 0)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<void> registerDeviceToken({

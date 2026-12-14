@@ -5,23 +5,28 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/field_model.dart';
+import '../models/match_model.dart';
 import '../models/notification_model.dart';
+import '../models/popup_banner_model.dart';
 import '../models/promo_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../services/push_notification_service.dart';
+import '../services/match_api.dart';
 import '../services/session_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/points_category_card.dart';
+import '../widgets/promo_popup_dialog.dart';
 import '../widgets/promo_ticket_logo.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/venue_card.dart';
 import 'detail_screen.dart';
+import 'match_detail_screen.dart';
 import 'nearby_venues_screen.dart';
 import 'notification_screen.dart';
 import 'promo_detail_screen.dart';
@@ -105,6 +110,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _bootstrap();
     SessionService.dataRevision.addListener(_onSessionChanged);
     _startCarouselAutoPlay();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPopupBanners();
+    });
   }
 
   Future<void> _bootstrap() async {
@@ -547,6 +555,53 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     _openPromos();
+  }
+
+  Future<void> _checkPopupBanners() async {
+    try {
+      final banners = await ApiService.instance.popupBanners();
+      if (!mounted || banners.isEmpty) return;
+
+      final selected = await PromoPopupDialog.show(context, banners);
+      if (!mounted || selected == null) return;
+
+      await _openPopupBannerDetail(selected);
+    } catch (_) {
+      // Silent: pop-up tidak boleh mengganggu Home Screen.
+    }
+  }
+
+  Future<void> _openPopupBannerDetail(PopupBanner banner) async {
+    try {
+      if (banner.isPromo) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PromoDetailScreen(promoId: banner.targetId),
+          ),
+        );
+        return;
+      }
+
+      if (banner.isEvent) {
+        final matches = await MatchApi.fetchMatches();
+        MatchModel? found;
+        for (final item in matches) {
+          if (item.id == banner.targetId && item.eventType == 'tournament') {
+            found = item;
+            break;
+          }
+        }
+        if (!mounted || found == null) return;
+        final match = found;
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => MatchDetailScreen(match: match)),
+        );
+      }
+    } catch (_) {
+      // Silent: navigasi gagal tidak memunculkan error pop-up.
+    }
   }
 
   int get _carouselSlideCount =>
