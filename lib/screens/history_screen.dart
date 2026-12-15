@@ -767,6 +767,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   _PaymentCountdown(
                     expiresAt: booking.paymentExpiresAt!,
                     isCash: booking.isCashPayment,
+                    onExpired: () => Future<void>.delayed(const Duration(seconds: 2), () {
+                      if (mounted) _refreshData(force: true);
+                    }),
                   ),
                 ],
                 if (_pendingExtension(booking) case final pending?)
@@ -775,6 +778,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     _PaymentCountdown(
                       expiresAt: expiresAt,
                       isCash: pending.isCash,
+                      onExpired: () => Future<void>.delayed(const Duration(seconds: 2), () {
+                        if (mounted) _refreshData(force: true);
+                      }),
                     ),
                   ],
                 const SizedBox(height: 14),
@@ -2295,9 +2301,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
 }
 
 class _PaymentCountdown extends StatefulWidget {
-  const _PaymentCountdown({required this.expiresAt, this.isCash = false});
+  const _PaymentCountdown({required this.expiresAt, this.isCash = false, this.onExpired});
   final DateTime expiresAt;
   final bool isCash;
+  final VoidCallback? onExpired;
 
   @override
   State<_PaymentCountdown> createState() => _PaymentCountdownState();
@@ -2306,6 +2313,7 @@ class _PaymentCountdown extends StatefulWidget {
 class _PaymentCountdownState extends State<_PaymentCountdown> {
   Timer? _timer;
   late Duration _remaining;
+  bool _expiredNotified = false;
 
   @override
   void initState() {
@@ -2317,7 +2325,10 @@ class _PaymentCountdownState extends State<_PaymentCountdown> {
   @override
   void didUpdateWidget(covariant _PaymentCountdown oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.expiresAt != widget.expiresAt) _tick();
+    if (oldWidget.expiresAt != widget.expiresAt) {
+      _expiredNotified = false;
+      _tick();
+    }
   }
 
   void _tick() {
@@ -2327,6 +2338,10 @@ class _PaymentCountdownState extends State<_PaymentCountdown> {
     setState(() => _remaining = next);
     if (next == Duration.zero) {
       _timer?.cancel();
+      if (!_expiredNotified) {
+        _expiredNotified = true;
+        widget.onExpired?.call();
+      }
     }
   }
 

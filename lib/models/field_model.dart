@@ -111,6 +111,9 @@ class FieldModel {
   final List<String> operatingDays;
   final String? googleMapsUrl;
   final String? slug;
+  final bool hasActivePromo;
+  final int activePromoCount;
+  final String? promoLabel;
 
   const FieldModel({
     required this.id,
@@ -142,6 +145,9 @@ class FieldModel {
     this.operatingDays = const [],
     this.googleMapsUrl,
     this.slug,
+    this.hasActivePromo = false,
+    this.activePromoCount = 0,
+    this.promoLabel,
   });
 
   /// True jika venue beroperasi secara normal.
@@ -306,6 +312,15 @@ class FieldModel {
       operatingDays: operatingDays,
       googleMapsUrl: _string(json['google_maps_url']),
       slug: _string(json['slug']),
+      hasActivePromo: json['has_active_promo'] == true ||
+          _int(json['active_promo_count']) > 0 ||
+          (json['active_promo'] is Map),
+      activePromoCount: _int(json['active_promo_count']) != 0
+          ? _int(json['active_promo_count'])
+          : (json['has_active_promo'] == true ? 1 : 0),
+      promoLabel: _string(json['promo_label']) ??
+          _string(json['active_promo_label']) ??
+          (json['active_promo'] is Map ? _string((json['active_promo'] as Map)['value_label']) : null),
     );
   }
 

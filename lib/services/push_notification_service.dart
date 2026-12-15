@@ -3,12 +3,14 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../app_navigator.dart';
 import '../firebase_options.dart';
+import '../screens/match_detail_screen.dart';
+import '../screens/promo_detail_screen.dart';
+import '../services/match_api.dart';
 import 'api_service.dart';
 import 'session_service.dart';
 
@@ -211,25 +213,15 @@ class PushNotificationService {
     final type = (data['type'] ?? '').toString().trim().toLowerCase();
     final url = (data['url'] ?? '').toString().trim();
     final urlLower = url.toLowerCase();
-    final referenceId =
-        (data['reference_id'] ??
-                data['booking_id'] ??
-                data['payment_id'] ??
-                data['extension_id'] ??
-                data['open_match_id'] ??
-                data['event_id'] ??
-                data['reward_id'] ??
-                data['redemption_id'] ??
-                '')
-            .toString()
-            .trim();
-    final bookingId = (data['booking_id'] ?? '').toString().trim();
+    final referenceId = (data['reference_id'] ?? '').toString().trim();
+    final bookingId = (data['booking_id'] ?? referenceId).toString().trim();
+    final openMatchId = (data['open_match_id'] ?? (type.contains('open_match') || type.contains('event') ? referenceId : '')).toString().trim();
+    final promoId = (data['promo_id'] ?? (type.contains('promo') ? referenceId : '')).toString().trim();
 
     final nav = appNavigatorKey.currentState;
     if (nav == null) return;
 
-    // Cegah navigasi ganda saat notifikasi di-tap berulang dalam waktu singkat.
-    final key = '$action|$type|$referenceId|$urlLower';
+    final key = '$action|$type|$referenceId|$urlLower|$bookingId|$openMatchId|$promoId';
     final now = DateTime.now();
     if (_lastNavigationKey == key &&
         _lastNavigationAt != null &&
@@ -244,17 +236,20 @@ class PushNotificationService {
       if (type.isNotEmpty) type,
       if (urlLower.isNotEmpty) urlLower,
     ];
-    bool matches(List<String> keywords) =>
-        haystack.any((value) => keywords.any(value.contains));
+    bool matches(List<String> keywords) => haystack.any((value) => keywords.any(value.contains));
     bool urlMatches(List<String> keywords) => keywords.any(urlLower.contains);
 
-    // Booking, pembayaran, dan perpanjangan -> riwayat booking.
+    // Booking, pembayaran, perpanjangan, pengingat, perubahan jadwal, expired -> riwayat booking.
     if (matches(const [
           'booking',
           'payment',
           'pembayaran',
           'extension',
           'perpanjangan',
+          'reminder',
+          'reschedule',
+          'expired',
+          'dibatalkan',
         ]) ||
         urlMatches(const ['/bookings', '/pembayaran', '/booking'])) {
       nav.pushNamed(
@@ -267,31 +262,52 @@ class PushNotificationService {
       return;
     }
 
-    // Open match, event, reward/poin, dan venue -> beranda.
-    if (matches(const [
-          'open_match',
-          'openmatch',
-          'event',
-          'reward',
-          'redemption',
-          'point',
-          'poin',
-          'venue',
-        ]) ||
-        urlMatches(const [
-          'open-match',
-          'openmatch',
-          'event',
-          'reward',
-          'poin',
-          '/venue',
-        ])) {
+    // Promo -> detail promo.
+    if (matches(const ['promo']) || urlMatches(const ['/promo'])) {
+      final id = int.tryParse(promoId.isNotEmpty ? promoId : referenceId);
+      if (id != null && id > 0) {
+        nav.pushNamed('/home');
+        nav.push(MaterialPageRoute(builder: (_) => PromoDetailScreen(promoId: id)));
+        return;
+      }
       nav.pushNamed('/home');
       return;
     }
 
-    // Default: buka home.
+    // Open match / event -> detail bila ID tersedia.
+    if (matches(const ['open_match', 'openmatch', 'event', 'match']) ||
+        urlMatches(const ['open-match', 'openmatch', 'event'])) {
+      final id = int.tryParse(openMatchId.isNotEmpty ? openMatchId : referenceId);
+      if (id != null && id > 0) {
+        _openMatchDetail(id);
+        return;
+      }
+      nav.pushNamed('/home');
+      return;
+    }
+
+    // Reward/poin/venue -> beranda.
+    if (matches(const ['reward', 'redemption', 'point', 'poin', 'venue']) ||
+        urlMatches(const ['reward', 'poin', '/venue'])) {
+      nav.pushNamed('/home');
+      return;
+    }
+
     nav.pushNamed('/home');
+  }
+
+  static Future<void> _openMatchDetail(int matchId) async {
+    final nav = appNavigatorKey.currentState;
+    if (nav == null) return;
+    nav.pushNamed('/home');
+    try {
+      final match = await MatchApi.matchDetail(matchId);
+      final navigator = appNavigatorKey.currentState;
+      if (navigator == null) return;
+      navigator.push(MaterialPageRoute(builder: (_) => MatchDetailScreen(match: match)));
+    } catch (_) {
+      // Fallback: user tetap di home.
+    }
   }
 
   static Future<void> registerTokenIfPossible() async {

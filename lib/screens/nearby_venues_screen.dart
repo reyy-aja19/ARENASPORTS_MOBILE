@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart' as ll;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/field_model.dart';
@@ -15,7 +17,7 @@ import '../widgets/venue_card.dart';
 import '../widgets/skeleton_loading.dart';
 import 'detail_screen.dart';
 
-/// Layar "Cari Lapangan" - pencarian venue dengan filter.
+/// Layar "Daftar Venue" - pencarian venue dengan filter dan peta sekitar.
 class NearbyVenuesScreen extends StatefulWidget {
   const NearbyVenuesScreen({super.key, this.initialQuery});
 
@@ -27,7 +29,7 @@ class NearbyVenuesScreen extends StatefulWidget {
 
 class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
   static const String _historyKey = 'search_venue_history';
-  static const List<String> _sports = ['Semua', 'Futsal', 'Badminton', 'Basket'];
+  static const List<String> _sports = ['Semua', 'Futsal', 'Badminton'];
   static const List<String> _priceOptions = ['Semua Harga', '< 50rb', '50rb - 100rb', '> 100rb'];
   static const List<String> _distanceOptions = ['Semua Jarak', '< 2 km', '2 - 5 km', '> 5 km'];
   static const List<String> _ratingOptions = ['Semua Rating', '4.5+', '4.0+', '3.5+'];
@@ -314,7 +316,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Cari Lapangan'),
+        title: const Text('Daftar Venue'),
         backgroundColor: AppColors.surface,
       ),
       body: ArenaRefreshIndicator(
@@ -344,6 +346,10 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
               ),
             ],
             const SizedBox(height: 10),
+            if (_position != null) ...[
+              _buildNearbyMap(),
+              const SizedBox(height: 20),
+            ],
             if (_history.isNotEmpty && queryEmpty) ...[
               _buildHistory(),
               const SizedBox(height: 20),
@@ -585,6 +591,102 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildNearbyMap() {
+    final position = _position;
+    if (position == null) return const SizedBox.shrink();
+
+    final center = ll.LatLng(position.latitude, position.longitude);
+    final venueMarkers = _results
+        .where((v) => v.latitude != null && v.longitude != null)
+        .take(40)
+        .map((venue) {
+      final point = ll.LatLng(venue.latitude!, venue.longitude!);
+      return Marker(
+        point: point,
+        width: 42,
+        height: 42,
+        child: GestureDetector(
+          onTap: () => _openVenue(venue),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.primary, width: 2),
+              boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2))],
+            ),
+            child: const Icon(Icons.location_on, color: AppColors.primary, size: 24),
+          ),
+        ),
+      );
+    }).toList();
+
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Peta Venue di Sekitarmu',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(999)),
+                child: Text('${venueMarkers.length} venue', style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            venueMarkers.isEmpty
+                ? 'Lokasi aktif, tapi belum ada venue dengan koordinat pada hasil ini.'
+                : 'Ketuk pin hijau untuk membuka detail venue.',
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 220,
+              child: FlutterMap(
+                options: MapOptions(initialCenter: center, initialZoom: 13),
+                children: [
+                  TileLayer(
+                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.arenasports.mobile',
+                  ),
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: center,
+                        width: 44,
+                        height: 44,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+                          ),
+                          child: const Icon(Icons.my_location, color: Colors.white, size: 20),
+                        ),
+                      ),
+                      ...venueMarkers,
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

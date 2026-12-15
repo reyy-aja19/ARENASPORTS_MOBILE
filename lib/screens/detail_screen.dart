@@ -603,10 +603,8 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                     ],
 
-                    if (_promos.isNotEmpty) ...[
-                      const SizedBox(height: 22),
-                      _buildPromoSection(),
-                    ],
+                    const SizedBox(height: 22),
+                    _buildPromoSection(),
 
                     // 5. Galeri Foto Venue (Thumbnail Slider)
                     if (images.isNotEmpty) ...[
@@ -720,6 +718,13 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Widget _buildPromoSection() {
+    final activePromos = _promos.where((p) {
+      final status = (p.displayStatus ?? p.status ?? '').toLowerCase();
+      if (status.contains('kedaluwarsa') || status.contains('expired') || status.contains('nonaktif') || status.contains('inactive')) {
+        return false;
+      }
+      return true;
+    }).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -732,24 +737,32 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ),
             Text(
-              '${_promos.length} promo',
+              '${activePromos.length} promo',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 168,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _promos.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final promo = _promos[index];
-              return _buildPromoCard(promo);
-            },
+        if (activePromos.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFF8FAF9), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB))),
+            child: const Text('Venue ini belum memiliki promo aktif saat ini.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          )
+        else
+          SizedBox(
+            height: 168,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: activePromos.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final promo = activePromos[index];
+                return _buildPromoCard(promo);
+              },
+            ),
           ),
-        ),
       ],
     );
   }

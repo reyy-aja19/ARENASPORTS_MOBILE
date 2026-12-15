@@ -101,28 +101,18 @@ class VenueCard extends StatelessWidget {
                       right: 8,
                       child: Row(
                         children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
+                          if (field.hasActivePromo)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: AppColors.primary,
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: Text(
-                                sport,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
+                              child: const Text(
+                                'PROMO',
+                                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
                               ),
                             ),
-                          ),
                           const Spacer(),
                           if (!isOperational)
                             Container(

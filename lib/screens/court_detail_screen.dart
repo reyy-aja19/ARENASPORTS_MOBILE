@@ -51,7 +51,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   String? _slotsError;
   List<PromoModel> _promos = const [];
   PromoQuoteModel? _promoQuote;
-  Object? _selectedPromoId; // null | 'auto' | int
+  int? _selectedPromoId; // null | int (promo dipilih user)
   bool _loadingQuote = false;
 
 
@@ -195,17 +195,24 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   int get _displayTotalPrice => _promoQuote?.total ?? _selectedTotalPrice;
   int get _displayOriginalPrice => _promoQuote?.originalTotal ?? _selectedTotalPrice;
 
-  String? _selectedPromoName() {
+  PromoModel? _selectedPromo() {
     final id = _selectedPromoId;
     if (id == null) return null;
-    if (id == 'auto') return 'Promo terbaik otomatis';
     for (final p in _promos) {
-      if (p.id == id) return p.name;
+      if (p.id == id) return p;
     }
+    return null;
+  }
+
+  String? _selectedPromoName() {
+    final selected = _selectedPromo();
+    if (selected != null) return selected.name;
+    final id = _selectedPromoId;
+    if (id == null) return null;
     for (final c in _promoQuote?.candidates ?? const []) {
       if (c.promoId == id) return c.name;
     }
-    return 'Promo terpilih';
+    return null;
   }
 
   List<List<AvailabilitySlot>> get _contiguousGroups {
@@ -227,6 +234,16 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return groups;
   }
 
+  List<PromoModel> _dedupePromos(List<PromoModel> promos) {
+    final seen = <int>{};
+    final out = <PromoModel>[];
+    for (final p in promos) {
+      if (p.id <= 0 || !seen.add(p.id)) continue;
+      out.add(p);
+    }
+    return out;
+  }
+
   Future<void> _fetchSlots() async {
     if (!mounted) return;
     setState(() {
@@ -241,12 +258,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       final data = await ApiService.instance.availability(
         _court.id,
         date,
-        promoId: _selectedPromoId,
       );
       if (!mounted) return;
       setState(() {
         _availability = data;
-        _promos = data.promos;
+        _promos = _dedupePromos(data.promos);
         _loadingSlots = false;
       });
     } on ApiException catch (e) {
@@ -265,7 +281,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     }
     // Promo hanya aman untuk 1 booking (slot berurutan).
     if (_contiguousGroups.length != 1) {
-      if (mounted) setState(() => _promoQuote = null);
+      if (mounted) {
+        setState(() {
+          _promoQuote = null;
+          if (_selectedPromoId != null) _selectedPromoId = null;
+        });
+      }
       return;
     }
     setState(() => _loadingQuote = true);
@@ -278,13 +299,37 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         selectedSlots: slots,
         startTime: slots.first,
         hours: slots.length,
-        promoId: _selectedPromoId,
+        promoId: _selectedPromoId, // null = harga normal (tanpa promo)
       );
       if (!mounted) return;
+      var quote = data.promoQuote;
+      // Jika promo terpilih ternyata tidak lagi memenuhi syarat, reset ke harga normal.
+      if (_selectedPromoId != null && (quote == null || quote.promoId != _selectedPromoId || (!quote.hasDiscount && !quote.hasBonus))) {
+        quote = null;
+        final normal = await ApiService.instance.availability(
+          _court.id,
+          date,
+          selectedSlots: slots,
+          startTime: slots.first,
+          hours: slots.length,
+        );
+        if (!mounted) return;
+        setState(() {
+          _availability = normal;
+          _promos = _dedupePromos(normal.promos);
+          _promoQuote = normal.promoQuote;
+          _selectedPromoId = null;
+          _loadingQuote = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Promo tidak memenuhi syarat untuk jadwal ini. Harga kembali normal.'), backgroundColor: Colors.orange),
+        );
+        return;
+      }
       setState(() {
         _availability = data;
-        _promos = data.promos;
-        _promoQuote = data.promoQuote;
+        _promos = _dedupePromos(data.promos);
+        _promoQuote = quote;
         _loadingQuote = false;
       });
     } on ApiException catch (e) {
@@ -292,6 +337,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       setState(() {
         _loadingQuote = false;
         _promoQuote = null;
+        _selectedPromoId = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
     } catch (_) {
@@ -1062,9 +1108,207 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     );
   }
 
+  String? _promoIneligibleReason(PromoModel promo) {
+    final hasSelection = _selectedSlots.isNotEmpty && _contiguousGroups.length == 1;
+    if (!hasSelection) return 'Pilih jam berurutan terlebih dahulu.';
+    if (promo.isQuotaExhausted) return 'Kuota promo sudah habis.';
+    final base = _selectedTotalPrice;
+    if (promo.minTransaction != null && base < promo.minTransaction!) {
+      return 'Minimum transaksi ${_formatRupiah(promo.minTransaction!)}.';
+    }
+    if (promo.minHours != null && _selectedSlots.length < promo.minHours!) {
+      return 'Minimum ${promo.minHours} jam.';
+    }
+    const dayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+    final dayName = dayNames[_selectedDate.weekday - 1];
+    if (promo.days.isNotEmpty && !promo.days.map((e) => e.toLowerCase()).contains(dayName.toLowerCase())) {
+      return 'Tidak berlaku pada hari ini.';
+    }
+    final slots = _selectedSlotObjects.map((s) => s.startTime).toList()..sort();
+    if (promo.startTime != null && promo.endTime != null && slots.isNotEmpty) {
+      final first = slots.first;
+      final lastEnd = _selectedSlotObjects.map((s) => s.endTime).toList()..sort();
+      final last = lastEnd.isNotEmpty ? lastEnd.last : first;
+      if (first.compareTo(promo.startTime!) < 0 || last.compareTo(promo.endTime!) > 0) {
+        return 'Berlaku ${promo.startTime}-${promo.endTime}.';
+      }
+    }
+    // Kandidat eligible dari backend jadi sumber kebenaran utama.
+    final candidates = _promoQuote?.candidates ?? const [];
+    if (candidates.isNotEmpty && !candidates.any((c) => c.promoId == promo.id)) {
+      return 'Tidak memenuhi syarat untuk jadwal ini.';
+    }
+    return null;
+  }
+
+  Future<void> _openPromoPicker() async {
+    final hasSelection = _selectedSlots.isNotEmpty;
+    final canUsePromo = hasSelection && _contiguousGroups.length == 1;
+    if (!canUsePromo) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih jam berurutan terlebih dahulu untuk memakai promo.')));
+      return;
+    }
+    if (_promos.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Venue ini belum memiliki promo aktif.')));
+      return;
+    }
+
+    // Pastikan quote kandidat terbaru tersedia.
+    await _refreshQuote();
+    if (!mounted) return;
+
+    final candidates = _promoQuote?.candidates ?? const [];
+    final bestId = candidates.isNotEmpty ? candidates.first.promoId : null;
+
+    final picked = await showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(99)))),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Pilih Promo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary))),
+                    if (_selectedPromoId != null)
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, -1),
+                        child: const Text('Hapus Promo'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text('Pilih satu promo, lalu konfirmasi dengan tombol Gunakan. Harga hanya berubah setelah promo diterapkan.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _promos.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final promo = _promos[index];
+                      final reason = _promoIneligibleReason(promo);
+                      final eligible = reason == null;
+                      final reasonText = reason ?? 'Promo tidak memenuhi syarat untuk jadwal ini.';
+                      final isBest = eligible && promo.id == bestId;
+                      final isSelected = promo.id == _selectedPromoId;
+                      PromoCandidateModel? candidate;
+                      for (final c in candidates) {
+                        if (c.promoId == promo.id) { candidate = c; break; }
+                      }
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: eligible ? const Color(0xFFF6FCF8) : const Color(0xFFF9FAFB),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: isSelected ? AppColors.primary : (eligible ? const Color(0xFFBFE5CB) : const Color(0xFFE5E7EB)), width: isSelected ? 1.6 : 1),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Container(
+                              width: 52, height: 52,
+                              decoration: BoxDecoration(color: eligible ? const Color(0xFFE7F7EC) : const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(12)),
+                              child: Icon(Icons.confirmation_number_outlined, color: eligible ? AppColors.primary : Colors.grey),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Row(children: [
+                                  Expanded(child: Text(promo.name, style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.textPrimary))),
+                                  if (isBest)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
+                                      child: const Text('Paling Untung', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+                                    ),
+                                ]),
+                                const SizedBox(height: 2),
+                                Text(promo.venueName?.isNotEmpty == true ? promo.venueName! : 'ARENASPORTS', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                const SizedBox(height: 6),
+                                Wrap(spacing: 6, runSpacing: 6, children: [
+                                  _promoChip(promo.valueLabel ?? promo.typeLabel ?? 'Promo', eligible ? AppColors.primary : Colors.grey),
+                                  if (promo.minTransaction != null && promo.minTransaction! > 0)
+                                    _promoChip('Min. ${_formatRupiah(promo.minTransaction!)}', Colors.blueGrey),
+                                  if (promo.maxDiscount != null && promo.maxDiscount! > 0)
+                                    _promoChip('Maks. ${_formatRupiah(promo.maxDiscount!)}', Colors.blueGrey),
+                                ]),
+                              ]),
+                            ),
+                          ]),
+                          const SizedBox(height: 8),
+                          Text('Berlaku: ${promo.periodLabel ?? '-'}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                          if ((promo.timeLabel ?? '').isNotEmpty)
+                            Text('Jam: ${promo.timeLabel}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                          if ((promo.terms ?? '').isNotEmpty)
+                            Padding(padding: const EdgeInsets.only(top: 4), child: Text(promo.terms!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary))),
+                          if (candidate != null && candidate.discount > 0)
+                            Padding(padding: const EdgeInsets.only(top: 6), child: Text('Estimasi hemat: ${_formatRupiah(candidate.discount)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF166534)))),
+                          const SizedBox(height: 10),
+                          Row(children: [
+                            Expanded(
+                              child: Text(
+                                eligible ? (isSelected ? 'Sedang dipakai' : 'Bisa digunakan') : 'Tidak memenuhi syarat',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: eligible ? const Color(0xFF166534) : const Color(0xFFB91C1C)),
+                              ),
+                            ),
+                            ElevatedButton(
+                              onPressed: eligible ? () => Navigator.pop(context, promo.id) : null,
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, disabledBackgroundColor: Colors.grey.shade200, disabledForegroundColor: Colors.grey.shade500, elevation: 0, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+                              child: Text(isSelected ? 'Pakai Lagi' : 'Gunakan'),
+                            ),
+                          ]),
+                          if (!eligible)
+                            Padding(padding: const EdgeInsets.only(top: 6), child: Text(reasonText, style: const TextStyle(fontSize: 11, color: Color(0xFFB91C1C)))),
+                        ]),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (picked == null || !mounted) return;
+    if (picked == -1) {
+      setState(() {
+        _selectedPromoId = null;
+        _promoQuote = null;
+      });
+      await _refreshQuote();
+      return;
+    }
+    setState(() => _selectedPromoId = picked);
+    await _refreshQuote();
+  }
+
+  Widget _promoChip(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(999), border: Border.all(color: color.withValues(alpha: 0.20))),
+      child: Text(text, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color)),
+    );
+  }
+
   Widget _buildPromoSelector() {
     final hasSelection = _selectedSlots.isNotEmpty;
     final canUsePromo = hasSelection && _contiguousGroups.length == 1;
+    final selected = _selectedPromo();
+    PromoCandidateModel? selectedCandidate;
+    for (final c in _promoQuote?.candidates ?? const <PromoCandidateModel>[]) {
+      if (c.promoId == _selectedPromoId) { selectedCandidate = c; break; }
+    }
+    final showPromoArea = _promos.isNotEmpty || _selectedPromoId != null;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -1076,59 +1320,55 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Promo', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Expanded(child: Text('Promo Venue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+              if (_selectedPromoId != null)
+                TextButton(onPressed: () async { setState(() { _selectedPromoId = null; _promoQuote = null; }); await _refreshQuote(); }, child: const Text('Hapus')),
+            ],
+          ),
           Text(
             canUsePromo
-                ? 'Pilih promo untuk jadwal ini. Harga final mengikuti perhitungan backend.'
+                ? 'Promo tidak otomatis dipakai. Pilih voucher promo dulu jika ingin menggunakannya.'
                 : 'Pilih jam berurutan terlebih dahulu untuk memakai promo.',
             style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedPromoId == null
-                ? 'none'
-                : (_selectedPromoId == 'auto' ? 'auto' : _selectedPromoId.toString()),
-            isExpanded: true,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            items: [
-              const DropdownMenuItem<String>(value: 'none', child: Text('Tanpa promo')),
-              const DropdownMenuItem<String>(value: 'auto', child: Text('Promo terbaik otomatis')),
-              ..._promos.map((p) => DropdownMenuItem<String>(
-                    value: p.id.toString(),
-                    child: Text('${p.name} (${p.valueLabel ?? p.typeLabel ?? 'Promo'})', overflow: TextOverflow.ellipsis),
-                  )),
-            ],
-            onChanged: !canUsePromo
-                ? null
-                : (value) {
-                    setState(() {
-                      if (value == null || value == 'none') {
-                        _selectedPromoId = null;
-                      } else if (value == 'auto') {
-                        _selectedPromoId = 'auto';
-                      } else {
-                        _selectedPromoId = int.tryParse(value);
-                      }
-                    });
-                    _refreshQuote();
-                  },
-          ),
-          if (_promoQuote?.label != null && _selectedPromoId != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _promoQuote!.label!,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600),
+          InkWell(
+            onTap: (!canUsePromo || !showPromoArea) ? null : _openPromoPicker,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: canUsePromo && showPromoArea ? const Color(0xFFF6FCF8) : const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _selectedPromoId != null ? const Color(0xFF86CFA0) : const Color(0xFFE5E7EB)),
               ),
+              child: Row(children: [
+                Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFE7F7EC), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.local_offer_outlined, color: AppColors.primary)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: !showPromoArea
+                      ? const Text('Belum ada promo aktif untuk venue ini.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary))
+                      : _selectedPromoId == null
+                          ? const Text('Pilih voucher promo', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary))
+                          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(selected?.name ?? _selectedPromoName() ?? 'Promo dipilih', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                              const SizedBox(height: 2),
+                              Text(
+                                selectedCandidate?.label ?? _promoQuote?.label ?? selected?.valueLabel ?? 'Promo diterapkan setelah dikonfirmasi.',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF166534)),
+                              ),
+                            ]),
+                ),
+                Icon(Icons.chevron_right_rounded, color: canUsePromo && showPromoArea ? AppColors.primary : Colors.grey),
+              ]),
             ),
-          if (hasSelection && canUsePromo && _promos.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Belum ada promo aktif untuk lapangan ini.', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          ),
+          if (canUsePromo && !showPromoArea)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Tidak ada promo yang bisa dipilih saat ini.', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
             ),
         ],
       ),

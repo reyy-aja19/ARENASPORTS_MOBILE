@@ -137,15 +137,10 @@ class BookingExtensionModel {
     return method == 'midtrans' || method == 'cash' || method == 'tunai';
   }
 
-  /// Batas pembayaran perpanjangan mengikuti web:
-  /// Tunai/Cash 60 menit, Midtrans 15 menit.
+  /// Batas pembayaran perpanjangan harus mengikuti backend.
+  /// Jika backend belum mengirim expires_at, jangan menebak durasi lokal.
   DateTime? get paymentExpiresAt {
-    final direct = expiredAt ?? payment?.expiresAt;
-    if (direct != null) return direct;
-    final created = createdAt;
-    if (created == null) return null;
-    final minutes = isCash ? 60 : 15;
-    return created.add(Duration(minutes: minutes));
+    return expiredAt ?? payment?.expiresAt;
   }
 
   factory BookingExtensionModel.fromJson(Map<String, dynamic> json) {
@@ -228,14 +223,10 @@ class BookingModel {
   bool get isCashPayment =>
       const {'cash', 'tunai'}.contains(paymentMethod.toLowerCase());
 
-  /// Batas pembayaran mengikuti web:
-  /// Cash/Tunai 60 menit, Midtrans 15 menit.
+  /// Batas pembayaran harus mengikuti backend (expires_at/payment_expires_at).
+  /// Jika backend tidak mengirimnya, UI tidak boleh menebak durasi statis.
   DateTime? get paymentExpiresAt {
-    final direct = expiresAt ?? payment?.expiresAt;
-    if (direct != null) return direct;
-    final created = createdAt;
-    if (created == null) return null;
-    return created.add(Duration(minutes: isCashPayment ? 60 : 15));
+    return expiresAt ?? payment?.expiresAt;
   }
 
   bool get isWaitingPayment {

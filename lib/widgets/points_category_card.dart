@@ -22,8 +22,6 @@ class PointsCategoryCard extends StatelessWidget {
   static const List<String> _fallbackSports = [
     'Futsal',
     'Badminton',
-    'Basket',
-    'Volleyball',
   ];
 
   static IconData iconForSport(String sport) {

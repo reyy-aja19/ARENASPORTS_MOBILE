@@ -274,6 +274,22 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       }
     } catch (e) {
       if (!mounted) return;
+      // Kompatibilitas: beberapa backend lama mengembalikan 404 saat belum ada pengajuan.
+      if (e is ApiException && e.statusCode == 404) {
+        final user = await SessionService.currentUser();
+        _userId = await SessionService.userId();
+        if (!mounted) return;
+        setState(() {
+          _application = null;
+          _canSubmit = true;
+          _existingDocumentTypes.clear();
+          _prefill(null, user: user);
+          _error = null;
+          _isLoading = false;
+        });
+        await _tryRestoreDraft(true);
+        return;
+      }
       setState(() {
         _error = e is ApiException ? e.message : 'Gagal memuat pengajuan: $e';
         _isLoading = false;

@@ -79,6 +79,27 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return end != null && DateTime.now().isAfter(end);
   }
 
+  String _contactDisplay(MatchModel match) {
+    final raw = match.contactWhatsapp.isNotEmpty ? match.contactWhatsapp : match.contactPhone;
+    return raw.trim();
+  }
+
+  String? _whatsappUrl(MatchModel match) {
+    final raw = _contactDisplay(match);
+    if (raw.isEmpty) return null;
+    var digits = raw.replaceAll(RegExp(r'[^0-9+]'), '').trim();
+    if (digits.startsWith('+')) digits = digits.substring(1);
+    digits = digits.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return null;
+    if (digits.startsWith('0')) {
+      digits = '62${digits.substring(1)}';
+    } else if (digits.startsWith('8')) {
+      digits = '62$digits';
+    }
+    if (digits.length < 8) return null;
+    return 'https://wa.me/$digits';
+  }
+
   String? _mapsUrl(MatchModel match) {
     final googleUrl = (match.googleMapsUrl ?? '').trim();
     if (googleUrl.isNotEmpty) return googleUrl;
@@ -294,6 +315,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               _infoRow(Icons.sports_soccer_outlined, 'Olahraga', match.jenis),
               _infoRow(Icons.group_outlined, 'Mode', match.modeLabel),
               _infoRow(Icons.person_outline, 'Penyelenggara', match.organizer),
+              if (_contactDisplay(match).isNotEmpty)
+                _infoRow(Icons.phone_outlined, 'WhatsApp Penyelenggara', _contactDisplay(match)),
               _infoRow(Icons.payments_outlined, 'Biaya', match.isTournament
                   ? (match.registrationFee == 0 ? 'GRATIS' : formatRupiah(match.registrationFee))
                   : (match.isFree ? 'GRATIS' : '${formatRupiah(match.biayaPerPemain ?? 0)} / ${match.capacityLabel}')),
@@ -441,21 +464,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   ),
                 ),
               ],
-              if (match.isTournament && (match.contactWhatsapp.isNotEmpty || match.contactPhone.isNotEmpty)) ...[
-                if (showRegister) const SizedBox(height: 8),
+              if (_whatsappUrl(match) != null) ...[
+                if (showRegister || showJoin || (match.isOpenMatch && (joined || isHost))) const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: OutlinedButton.icon(
-                    onPressed: () {
-                      final phone = match.contactWhatsapp.isNotEmpty ? match.contactWhatsapp : match.contactPhone;
-                      final normalized = phone.replaceAll(RegExp(r'[^0-9]'), '');
-                      final wa = normalized.startsWith('0') ? '62${normalized.substring(1)}' : normalized;
-                      _openExternal('https://wa.me/$wa');
-                    },
+                    onPressed: () => _openExternal(_whatsappUrl(match)!),
                     style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E), side: const BorderSide(color: Color(0xFF128C7E)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                     icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
-                    label: const Text('Hubungi Penyelenggara', style: TextStyle(fontWeight: FontWeight.w700)),
+                    label: const Text('Hubungi via WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],
