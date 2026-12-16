@@ -35,6 +35,7 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _isLoading = true;
   String? _error;
   List<PromoModel> _promos = const [];
+  final Map<int, String> _courtAvailabilityStatus = {};
 
   @override
   void initState() {
@@ -42,6 +43,43 @@ class _DetailScreenState extends State<DetailScreen> {
     _field = widget.field;
     _pageController = PageController();
     _loadDetail();
+  }
+
+  String _todayWibDate() {
+    final nowUtc = DateTime.now().toUtc();
+    final wib = nowUtc.add(const Duration(hours: 7));
+    final y = wib.year.toString().padLeft(4, '0');
+    final m = wib.month.toString().padLeft(2, '0');
+    final d = wib.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Future<void> _loadCourtAvailability(List<CourtModel> courts) async {
+    if (courts.isEmpty) return;
+    final date = _todayWibDate();
+    await Future.wait(courts.map((court) async {
+      if (!court.canBeBooked) {
+        if (!mounted) return;
+        setState(() {
+          _courtAvailabilityStatus[court.id] =
+              court.operationalStatus.toLowerCase() == 'beroperasi'
+                  ? 'Penuh'
+                  : court.operationalStatus;
+        });
+        return;
+      }
+      try {
+        final availability = await ApiService.instance.availability(court.id, date);
+        final hasAvailable = availability.slots.any((s) => s.available);
+        final status = hasAvailable ? 'Tersedia' : 'Penuh';
+        if (!mounted) return;
+        setState(() {
+          _courtAvailabilityStatus[court.id] = status;
+        });
+      } catch (_) {
+        // Fallback ke status statis bila endpoint gagal.
+      }
+    }));
   }
 
   Future<void> _loadDetail() async {
@@ -57,6 +95,8 @@ class _DetailScreenState extends State<DetailScreen> {
         _promos = detail.promos;
         _isLoading = false;
       });
+      // Hitung status ketersediaan nyata (hari ini WIB) untuk tiap lapangan.
+      _loadCourtAvailability(detail.venue.courts);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -885,18 +925,36 @@ class _DetailScreenState extends State<DetailScreen> {
                   Positioned(
                     top: 10,
                     right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: !isOperate
-                            ? Colors.red.shade700
-                            : (canBook ? AppColors.primary : Colors.orange.shade700),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        !isOperate ? court.operationalStatus : (canBook ? 'Tersedia' : court.status),
-                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                      ),
+                    child: Builder(
+                      builder: (context) {
+                        final availabilityStatus = _courtAvailabilityStatus[court.id];
+                        final label = !isOperate
+                            ? 'Tidak Beroperasi'
+                            : (availabilityStatus ?? (canBook ? 'Tersedia' : 'Penuh'));
+                        final color = label == 'Tersedia'
+                            ? AppColors.primary
+                            : (label == 'Penuh'
+                                ? Colors.orange.shade700
+                                : Colors.red.shade700);
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            label,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                   if (court.areaType != null)

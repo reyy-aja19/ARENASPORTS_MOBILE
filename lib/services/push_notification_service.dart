@@ -83,15 +83,7 @@ class PushNotificationService {
     try {
       FirebaseMessaging.onMessage.listen((message) async {
         // Foreground: tampilkan local notif sekali per messageId.
-        final id = message.messageId;
-        if (id != null && _shownMessageIds.contains(id)) return;
-        if (id != null) {
-          _shownMessageIds.add(id);
-          if (_shownMessageIds.length > 200) {
-            _shownMessageIds.remove(_shownMessageIds.first);
-          }
-        }
-        await showRemoteNotification(message);
+        await showRemoteNotification(message, dedupeKey: message.messageId);
       });
 
       // Handle tap when app opened from background/terminated by notification
@@ -161,11 +153,42 @@ class PushNotificationService {
     );
   }
 
+  static int _notificationId(String? dedupeKey, String title, String body) {
+    final seed = (dedupeKey != null && dedupeKey.trim().isNotEmpty)
+        ? dedupeKey.trim()
+        : '$title|$body';
+    // Stable positive 31-bit id to avoid duplicate display from same key.
+    var hash = 0;
+    for (final code in seed.codeUnits) {
+      hash = ((hash * 31) + code) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
+  static bool _markShown(String? dedupeKey) {
+    final key = dedupeKey?.trim();
+    if (key == null || key.isEmpty) return true;
+    if (_shownMessageIds.contains(key)) return false;
+    _shownMessageIds.add(key);
+    if (_shownMessageIds.length > 300) {
+      _shownMessageIds.remove(_shownMessageIds.first);
+    }
+    return true;
+  }
+
   static Future<void> showLocalNotification({
     required String title,
     String? body,
     String? payload,
+    String? dedupeKey,
   }) async {
+    final safeTitle = title.trim().isEmpty ? 'ARENASPORTS' : title.trim();
+    final safeBody = (body ?? '').trim();
+    if (safeBody.isEmpty && safeTitle == 'ARENASPORTS') {
+      // Hindari notifikasi kosong/tanpa isi yang jelas.
+      return;
+    }
+
     const androidDetails = AndroidNotificationDetails(
       'arenasports_channel',
       'ARENASPORTS',
@@ -181,29 +204,44 @@ class PushNotificationService {
     );
 
     await _local.show(
-      DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title,
-      body,
+      _notificationId(dedupeKey, safeTitle, safeBody),
+      safeTitle,
+      safeBody.isEmpty ? null : safeBody,
       details,
       payload: payload,
     );
   }
 
-  static Future<void> showRemoteNotification(RemoteMessage message) async {
+  static Future<void> showRemoteNotification(
+    RemoteMessage message, {
+    String? dedupeKey,
+  }) async {
     final notification = message.notification;
-    final title =
-        notification?.title ??
-        message.data['title']?.toString() ??
-        'ARENASPORTS';
-    final body =
-        notification?.body ??
-        message.data['body']?.toString() ??
-        message.data['message']?.toString() ??
-        '';
+    final title = (notification?.title ??
+            message.data['title']?.toString() ??
+            '')
+        .trim();
+    final body = (notification?.body ??
+            message.data['body']?.toString() ??
+            message.data['message']?.toString() ??
+            '')
+        .trim();
+
+    // Payload tidak valid/kosong: jangan tampilkan notif kosong.
+    if (title.isEmpty && body.isEmpty) return;
+
+    final effectiveKey = (dedupeKey ?? message.messageId)?.trim();
+    if (!_markShown(effectiveKey)) return;
+
     final payload = jsonEncode(
       message.data.map((k, v) => MapEntry(k.toString(), v?.toString())),
     );
-    await showLocalNotification(title: title, body: body, payload: payload);
+    await showLocalNotification(
+      title: title.isEmpty ? 'ARENASPORTS' : title,
+      body: body,
+      payload: payload,
+      dedupeKey: effectiveKey,
+    );
   }
 
   static void _handleNotificationTapPayload(String? payload) {

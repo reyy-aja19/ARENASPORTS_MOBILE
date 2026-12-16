@@ -16,7 +16,7 @@ class AppDialogShell extends StatelessWidget {
   final Widget? content;
   final List<Widget> actions;
 
-  AppDialogShell({
+  const AppDialogShell({
     super.key,
     this.icon,
     this.accent = kDialogAccent,

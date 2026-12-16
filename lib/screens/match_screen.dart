@@ -1264,15 +1264,15 @@ class _MatchScreenState extends State<MatchScreen> {
         : (isJoined ? 'Sudah terdaftar' : (isFull ? 'Kuota penuh' : 'Terbuka'));
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF0F2D22).withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
         border: Border.all(color: const Color(0xFFEAF0EC)),
@@ -1292,7 +1292,7 @@ class _MatchScreenState extends State<MatchScreen> {
                       AppNetworkImage(
                         match.imageUrl!,
                         width: double.infinity,
-                        height: 150,
+                        height: 128,
                         fit: BoxFit.cover,
                         fallbackIcon: Icons.sports_soccer_rounded,
                       ),
@@ -1328,7 +1328,7 @@ class _MatchScreenState extends State<MatchScreen> {
                     ],
                   ),
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1346,7 +1346,7 @@ class _MatchScreenState extends State<MatchScreen> {
                           ],
                         ),
                       if ((match.imageUrl ?? '').isEmpty)
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1356,13 +1356,16 @@ class _MatchScreenState extends State<MatchScreen> {
                               children: [
                                 Text(
                                   match.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 16,
+                                    fontSize: 15,
+                                    height: 1.25,
                                     color: Color(0xFF1E293B),
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 4),
                                 Wrap(
                                   spacing: 6,
                                   runSpacing: 6,
@@ -1399,24 +1402,25 @@ class _MatchScreenState extends State<MatchScreen> {
                           _buildStatusBadge(isFull, isStarted, match),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       _eventInfoRow(
                         Icons.calendar_month_outlined,
-                        '$dateText\n$timeText',
+                        '$dateText • $timeText',
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       _eventInfoRow(Icons.location_on_outlined, locationText),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       _eventInfoRow(Icons.payments_outlined, priceText),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 5),
                       _eventInfoRow(Icons.groups_outlined, 'Kuota $quotaText'),
                       if (match.isTournament && match.prize.isNotEmpty) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 5),
                         _eventInfoRow(Icons.emoji_events_outlined, match.prize),
                       ],
-                      const Divider(height: 24),
+                      const Divider(height: 18),
                       SizedBox(
                         width: double.infinity,
+                        height: 44,
                         child: ElevatedButton.icon(
                           onPressed:
                               (isFull || isJoined || isCreator || isStarted)

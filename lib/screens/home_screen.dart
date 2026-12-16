@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
@@ -54,17 +54,17 @@ class _HomeScreenState extends State<HomeScreen> {
   static const List<(String badge, String title, String subtitle)>
   _fallbackBannerCopy = [
     (
-      'Promo Spesial ⚡',
+      'Promo Spesial âš¡',
       'Booking Lapangan\nLebih Mudah!',
-      'Main lebih seru, harga lebih hemat ✨',
+      'Main lebih seru, harga lebih hemat âœ¨',
     ),
     (
-      'Main Bareng ⚽',
+      'Main Bareng âš½',
       'Temukan Venue Terbaik\nDi Sekitarmu',
       'Cek jadwal real-time tanpa ribet',
     ),
     (
-      'Arena Rewards 🏆',
+      'Arena Rewards ðŸ†',
       'Kumpulkan Poin Setiap\nKali Booking!',
       'Tukar poin dengan voucher diskon',
     ),
@@ -82,6 +82,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String selectedCategory = 'Semua';
   String searchQuery = '';
   String _sortBy = _defaultSort;
+  double _minPrice = 0;
+  double _maxPrice = 500000;
+  double _maxDistanceKm = 25;
+  double _minRating = 0;
   Timer? _searchDebounce;
   final TextEditingController _searchController = TextEditingController();
   final PageController _carouselController = PageController(
@@ -403,7 +407,19 @@ class _HomeScreenState extends State<HomeScreen> {
           '${field.name} ${field.city ?? ''} ${field.address ?? ''}'
               .toLowerCase();
       final matchesQuery = query.isEmpty || haystack.contains(query);
-      return matchesCategory && matchesQuery;
+
+      final price = field.cheapestCourtPrice;
+      final matchesPrice = price <= 0
+          ? true
+          : (price >= _minPrice && price <= _maxPrice);
+
+      final dist = _distanceTo(field);
+      final matchesDistance = dist == null || dist <= _maxDistanceKm * 1000;
+
+      final rating = field.rating;
+      final matchesRating = _minRating <= 0 || rating >= _minRating;
+
+      return matchesCategory && matchesQuery && matchesPrice && matchesDistance && matchesRating;
     }).toList();
 
     if (_sortBy != 'default') {
@@ -518,27 +534,6 @@ class _HomeScreenState extends State<HomeScreen> {
     recommendedVenues = candidates.take(_recommendationLimit).toList();
   }
 
-  String _recommendationReason(FieldModel field) {
-    final distance = _distanceTo(field);
-    final trusted = field.reviewCount >= 3 && field.rating > 0;
-    if (distance != null && distance <= 3000) {
-      final km = (distance / 1000).toStringAsFixed(1);
-      return 'Terdekat - $km km';
-    }
-    if (trusted && field.rating >= 4.5) {
-      return 'Rating tinggi ${field.rating.toStringAsFixed(1)}';
-    }
-    if (field.reviewCount >= 5) {
-      return 'Populer - ${field.reviewCount} ulasan';
-    }
-    if (selectedCategory != 'Semua') {
-      return 'Cocok untuk $selectedCategory';
-    }
-    if (field.sports.isNotEmpty) {
-      return 'Pilihan ${field.sports.first}';
-    }
-    return 'Pilihan populer';
-  }
 
   void _openNearbyVenues() {
     Navigator.push(
@@ -642,6 +637,145 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  bool get _hasCustomSort => _sortBy != _defaultSort;
+
+  bool get _hasAdvancedFilters =>
+      selectedCategory != 'Semua' ||
+      _minPrice > 0 ||
+      _maxPrice < 500000 ||
+      _maxDistanceKm < 25 ||
+      _minRating > 0;
+
+  bool get _hasActiveFilters => _hasCustomSort || _hasAdvancedFilters;
+
+  void _openFilterSheet() {
+    var tempCategory = selectedCategory;
+    var tempMinPrice = _minPrice;
+    var tempMaxPrice = _maxPrice;
+    var tempMaxDistance = _maxDistanceKm;
+    var tempMinRating = _minRating;
+    var tempSort = _sortBy;
+    final categories = ['Semua', ..._backendSports];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Container(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+              decoration: BoxDecoration(
+                color: context.appColors.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    child: Row(children: [
+                      const Text('Filter & Urutkan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => setModalState(() {
+                          tempCategory = 'Semua'; tempMinPrice = 0; tempMaxPrice = 500000; tempMaxDistance = 25; tempMinRating = 0; tempSort = _defaultSort;
+                        }),
+                        child: const Text('Reset', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
+                      ),
+                    ]),
+                  ),
+                  const Divider(height: 20),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Urutkan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final option in const [('default','Default'),('nearest','Terdekat'),('cheapest','Termurah'),('expensive','Termahal'),('name','Nama A-Z')])
+                            _buildSheetChip(option.$2, tempSort == option.$1, () => setModalState(() => tempSort = option.$1)),
+                        ]),
+                        const SizedBox(height: 20),
+                        const Text('Kategori Olahraga', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final c in categories)
+                            _buildSheetChip(c, tempCategory.toLowerCase() == c.toLowerCase(), () => setModalState(() => tempCategory = c)),
+                        ]),
+                        const SizedBox(height: 20),
+                        Row(children: [
+                          const Text('Rentang Harga', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                          const Spacer(),
+                          Text('Rp ${tempMinPrice.toInt()} - Rp ${tempMaxPrice.toInt()}', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, fontWeight: FontWeight.w500)),
+                        ]),
+                        RangeSlider(
+                          values: RangeValues(tempMinPrice, tempMaxPrice), min: 0, max: 500000, divisions: 50,
+                          activeColor: AppColors.primary, inactiveColor: const Color(0xFFDDE8E2),
+                          labels: RangeLabels('Rp ${tempMinPrice.toInt()}', 'Rp ${tempMaxPrice.toInt()}'),
+                          onChanged: (v) => setModalState(() { tempMinPrice = v.start; tempMaxPrice = v.end; }),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          const Text('Jarak Maksimal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                          const Spacer(),
+                          Text('${tempMaxDistance.toInt()} km', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, fontWeight: FontWeight.w500)),
+                        ]),
+                        Slider(value: tempMaxDistance, min: 1, max: 50, divisions: 49, activeColor: AppColors.primary, inactiveColor: const Color(0xFFDDE8E2), label: '${tempMaxDistance.toInt()} km', onChanged: (v) => setModalState(() => tempMaxDistance = v)),
+                        const SizedBox(height: 8),
+                        const Text('Rating Minimal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          _buildSheetChip('Semua', tempMinRating == 0, () => setModalState(() => tempMinRating = 0)),
+                          for (final r in [4.5, 4.0, 3.5, 3.0])
+                            _buildSheetChip('â­ $r+', tempMinRating == r, () => setModalState(() => tempMinRating = r)),
+                        ]),
+                      ]),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(ctx).padding.bottom + 16),
+                    child: SizedBox(width: double.infinity, height: 48, child: ElevatedButton(
+                      onPressed: () {
+                        setState(() {
+                          selectedCategory = tempCategory; _minPrice = tempMinPrice; _maxPrice = tempMaxPrice; _maxDistanceKm = tempMaxDistance; _minRating = tempMinRating; _sortBy = tempSort;
+                          _applyFilters();
+                        });
+                        _persistFilters();
+                        Navigator.pop(ctx);
+                      },
+                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      child: const Text('Terapkan', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    )),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSheetChip(String label, bool selected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : context.appColors.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: selected ? AppColors.primary : const Color(0xFFDDE8E2)),
+        ),
+        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: selected ? Colors.white : context.appColors.textPrimary)),
+      ),
+    );
+  }
+
   String _sortSubtitle() {
     switch (_sortBy) {
       case 'default':
@@ -660,36 +794,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _resetSortToDefault() {
-    setState(() {
-      _sortBy = _defaultSort;
-      _applyFilters();
-    });
-    _persistFilters();
-  }
-
-  Future<void> _handleSortSelected(String value) async {
-    setState(() {
-      _sortBy = value;
-      _applyFilters();
-    });
-    await _persistFilters();
-    if (value == 'nearest' && userPosition == null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Lokasi diperlukan untuk menampilkan venue terdekat. Aktifkan GPS perangkat.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Nyalakan',
-            onPressed: () => _loadCurrentLocation(userInitiated: true),
-          ),
-        ),
-      );
-      _loadCurrentLocation(userInitiated: true);
-    }
-  }
 
   Widget _buildPromoCarousel() {
     final useApiPromos = _promos.isNotEmpty;
@@ -714,7 +818,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _fallbackBannerCopy[index % _fallbackBannerCopy.length];
 
               final badgeText = promo != null
-                  ? (promo.valueLabel ?? promo.typeLabel ?? 'Promo Spesial ⚡')
+                  ? (promo.valueLabel ?? promo.typeLabel ?? 'Promo Spesial âš¡')
                   : fallbackCopy.$1;
               final titleText = promo != null ? promo.name : fallbackCopy.$2;
               final subtitleText = promo != null
@@ -1106,7 +1210,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeader() {
-    final hasCustomSort = _sortBy != _defaultSort;
 
     return ClipRRect(
       borderRadius: const BorderRadius.only(
@@ -1162,8 +1265,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(
                                 _userName.isNotEmpty
-                                    ? 'Hai, $_userName 👋'
-                                    : 'Hai, siap main? 👋',
+                                    ? 'Hai, $_userName ðŸ‘‹'
+                                    : 'Hai, siap main? ðŸ‘‹',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1385,61 +1488,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        PopupMenuButton<String>(
-                          tooltip: 'Urutkan & Filter',
-                          initialValue: _sortBy,
-                          onSelected: (value) {
-                            if (value == '__reset__') {
-                              _resetSortToDefault();
-                              return;
-                            }
-                            _handleSortSelected(value);
-                          },
-                          itemBuilder: (context) => [
-                            for (final option in const [
-                              ('default', 'Default (Daftar Venue)'),
-                              ('nearest', 'Terdekat'),
-                              ('cheapest', 'Termurah'),
-                              ('expensive', 'Termahal'),
-                              ('name', 'Nama A-Z'),
-                            ])
-                              PopupMenuItem<String>(
-                                value: option.$1,
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      _sortBy == option.$1
-                                          ? Icons.radio_button_checked_rounded
-                                          : Icons.radio_button_off_rounded,
-                                      size: 18,
-                                      color: _sortBy == option.$1
-                                          ? AppColors.primary
-                                          : context.appColors.textSecondary,
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text(option.$2),
-                                  ],
-                                ),
-                              ),
-                            PopupMenuDivider(),
-                            PopupMenuItem<String>(
-                              value: '__reset__',
-                              enabled: hasCustomSort,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.restart_alt_rounded,
-                                    size: 18,
-                                    color: hasCustomSort
-                                        ? context.appColors.textPrimary
-                                        : context.appColors.textSecondary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  const Text('Reset urutan'),
-                                ],
-                              ),
-                            ),
-                          ],
+                        GestureDetector(
+                          onTap: _openFilterSheet,
                           child: Stack(
                             clipBehavior: Clip.none,
                             children: [
@@ -1449,31 +1499,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.25),
-                                  ),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
                                 ),
-                                child: Icon(
-                                  Icons.tune_rounded,
-                                  color: context.appColors.surface,
-                                  size: 22,
-                                ),
+                                child: Icon(Icons.tune_rounded, color: context.appColors.surface, size: 22),
                               ),
-                              if (hasCustomSort)
+                              if (_hasActiveFilters)
                                 Positioned(
-                                  right: -2,
-                                  top: -2,
+                                  right: -2, top: -2,
                                   child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.warning,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: AppColors.primary,
-                                        width: 1.5,
-                                      ),
-                                    ),
+                                    width: 10, height: 10,
+                                    decoration: BoxDecoration(color: AppColors.warning, shape: BoxShape.circle, border: Border.all(color: AppColors.primary, width: 1.5)),
                                   ),
                                 ),
                             ],

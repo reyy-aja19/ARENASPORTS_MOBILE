@@ -24,7 +24,7 @@ class CourtDetailScreen extends StatefulWidget {
   final CourtModel court;
   final FieldModel venue;
 
-  CourtDetailScreen({
+  const CourtDetailScreen({
     super.key,
     required this.court,
     required this.venue,
@@ -434,6 +434,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       final total = quote?.total ?? group.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
       final original = quote?.originalTotal ?? total;
       if (total <= 0) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Harga lapangan belum tersedia. Booking belum dapat diproses.'), backgroundColor: Colors.red),
         );

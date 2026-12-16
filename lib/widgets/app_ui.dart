@@ -432,7 +432,7 @@ class SectionHeader extends StatelessWidget {
 }
 
 class StatusBadge extends StatelessWidget {
-  StatusBadge({
+  const StatusBadge({
     super.key,
     required this.label,
     this.color,
@@ -559,7 +559,7 @@ class AppLoadingIndicator extends StatelessWidget {
 }
 
 class AppErrorState extends StatelessWidget {
-  AppErrorState({
+  const AppErrorState({
     super.key,
     required this.message,
     this.title = 'Terjadi Kendala',
@@ -638,7 +638,7 @@ class AppErrorState extends StatelessWidget {
 }
 
 class AppEmptyState extends StatelessWidget {
-  AppEmptyState({
+  const AppEmptyState({
     super.key,
     required this.icon,
     required this.title,

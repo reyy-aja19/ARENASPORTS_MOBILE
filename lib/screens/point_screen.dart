@@ -5,7 +5,7 @@ import '../widgets/app_ui.dart';
 import '../widgets/point_center.dart';
 
 class PointScreen extends StatelessWidget {
-  PointScreen({super.key, this.refreshSignal});
+  const PointScreen({super.key, this.refreshSignal});
 
   final Listenable? refreshSignal;
 

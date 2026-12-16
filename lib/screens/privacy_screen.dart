@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 class PrivacyScreen extends StatelessWidget {
-  PrivacyScreen({super.key});
+  const PrivacyScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

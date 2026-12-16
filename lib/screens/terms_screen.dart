@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 class TermsScreen extends StatelessWidget {
-  TermsScreen({super.key});
+  const TermsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -288,7 +288,7 @@ class VenueCard extends StatelessWidget {
                                         ),
                                       ),
                                       TextSpan(
-                                        text: formatRupiah(promoPrice),
+                                        text: 'Mulai ${formatRupiah(promoPrice)}',
                                         style: const TextStyle(
                                           color: Color(0xFFB42318),
                                           fontWeight: FontWeight.w800,

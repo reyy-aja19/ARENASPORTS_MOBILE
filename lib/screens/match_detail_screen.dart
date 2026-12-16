@@ -473,7 +473,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                     onPressed: () => _openExternal(_whatsappUrl(match)!),
                     style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E), side: const BorderSide(color: Color(0xFF128C7E)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                     icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
-                    label: const Text('Hubungi via WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                    label: const Text('Chat WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

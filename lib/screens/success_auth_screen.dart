@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 class SuccessAuthScreen extends StatefulWidget {
-  SuccessAuthScreen({super.key});
+  const SuccessAuthScreen({super.key});
 
   @override
   State<SuccessAuthScreen> createState() => _SuccessAuthScreenState();

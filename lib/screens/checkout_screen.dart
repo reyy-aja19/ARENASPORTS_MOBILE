@@ -400,76 +400,98 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   SizedBox(height: 12),
                   if (_discountTab == 'promo') ...[
                     if (_hasPromo)
-                      Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: context.appColors.lightGreen.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Color(0xFFBFE5CB)),
-                        ),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(widget.selectedPromoName ?? 'Promo dipilih', style: TextStyle(fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
-                          if ((widget.promoLabel ?? '').isNotEmpty)
-                            Padding(padding: EdgeInsets.only(top: 4), child: Text(widget.promoLabel!, style: TextStyle(fontSize: 12, color: Color(0xFF166534)))),
-                          if (_promoDiscountAmount > 0)
-                            Padding(padding: EdgeInsets.only(top: 4), child: Text('Diskon: -${_formatRupiah(_promoDiscountAmount)} (dari perhitungan server)', style: TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600))),
-                          if (widget.bonusHours > 0)
-                            Padding(padding: EdgeInsets.only(top: 6), child: Text('Bonus: Gratis +${widget.bonusHours} jam', style: TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600))),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(
-                              onPressed: () => setState(() => _promoId = null),
-                              child: Text('Hapus promo'),
-                            ),
-                          ),
-                        ]),
+                      _discountInfoCard(
+                        badge: 'Promo Venue',
+                        badgeColor: const Color(0xFF166534),
+                        badgeBg: const Color(0xFFE7F6EC),
+                        title: widget.selectedPromoName ?? 'Promo dipilih',
+                        subtitle: (widget.promoLabel ?? '').trim().isNotEmpty
+                            ? widget.promoLabel!
+                            : 'Promo dari venue untuk jadwal ini.',
+                        valueText: _promoDiscountAmount > 0
+                            ? '-${_formatRupiah(_promoDiscountAmount)}'
+                            : (widget.bonusHours > 0 ? '+${widget.bonusHours} jam' : null),
+                        note: widget.bonusHours > 0
+                            ? 'Bonus: Gratis +${widget.bonusHours} jam (dari perhitungan server).'
+                            : 'Diskon dihitung dan divalidasi oleh server.',
+                        onRemove: () => setState(() => _promoId = null),
+                        removeLabel: 'Hapus promo',
                       )
                     else
-                      Text(
-                        'Belum ada promo dipilih. Pilih promo dari halaman detail lapangan sebelum checkout.',
-                        style: TextStyle(color: context.appColors.textSecondary, fontSize: 13),
+                      _discountEmptyCard(
+                        icon: Icons.local_offer_outlined,
+                        title: 'Belum ada promo dipilih',
+                        subtitle:
+                            'Pilih promo dari halaman detail lapangan sebelum checkout.',
                       ),
                   ] else ...[
                     if (_loadingVouchers)
-                      Padding(
+                      const Padding(
                         padding: EdgeInsets.all(8),
-                        child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                        child: Center(
+                          child: CircularProgressIndicator(color: AppColors.primary),
+                        ),
                       )
                     else if (_discountVouchers.isEmpty)
-                      Text('Belum ada voucher diskon yang bisa dipakai untuk venue ini.', style: TextStyle(color: context.appColors.textSecondary, fontSize: 13))
-                    else
-                      DropdownButtonFormField<int?>(
-                        initialValue: _selectedVoucherId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
-                        hint: const Text('Pilih voucher reward'),
-                        items: [
-                          const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
-                          ..._discountVouchers.map((v) {
-                            final id = (v['id'] as num?)?.toInt();
-                            final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
-                            final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
-                            final venue = (v['venue'] ?? 'ARENASPORTS').toString();
-                            final isGlobal = (v['venue_id'] == null || (v['venue_id'] as num?)?.toInt() == 0);
-                            final badge = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
-                            return DropdownMenuItem<int?>(
-                              value: id,
-                              child: Text('$title ($percent%) - $badge', overflow: TextOverflow.ellipsis),
-                            );
-                          }),
-                        ],
-                        onChanged: (value) => setState(() {
-                          _selectedVoucherId = value;
-                          if (value != null) _promoId = null;
+                      _discountEmptyCard(
+                        icon: Icons.confirmation_number_outlined,
+                        title: 'Belum ada voucher reward',
+                        subtitle:
+                            'Voucher reward yang berlaku untuk venue ini akan muncul di sini.',
+                      )
+                    else ...[
+                      _discountChoiceCard(
+                        selected: _selectedVoucherId == null,
+                        badge: 'Reward',
+                        badgeColor: const Color(0xFF9A6700),
+                        badgeBg: const Color(0xFFFFF4DB),
+                        title: 'Tanpa voucher reward',
+                        subtitle: 'Gunakan harga normal tanpa voucher poin.',
+                        valueText: null,
+                        onTap: () => setState(() {
+                          _selectedVoucherId = null;
                         }),
                       ),
-                    if (_hasVoucher) ...[
-                      SizedBox(height: 8),
-                      Text(
-                        'Voucher dipilih. Potongan akhir dihitung dan divalidasi oleh server saat booking dikonfirmasi.',
-                        style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
-                      ),
+                      const SizedBox(height: 8),
+                      ..._discountVouchers.map((v) {
+                        final id = (v['id'] as num?)?.toInt();
+                        final title = (v['reward_title'] ??
+                                v['reward']?['title'] ??
+                                'Voucher')
+                            .toString();
+                        final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
+                        final venue = (v['venue'] ?? 'ARENASPORTS').toString();
+                        final isGlobal = (v['venue_id'] == null ||
+                            (v['venue_id'] as num?)?.toInt() == 0);
+                        final source = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
+                        final selected = id != null && _selectedVoucherId == id;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _discountChoiceCard(
+                            selected: selected,
+                            badge: 'Voucher Reward',
+                            badgeColor: const Color(0xFF9A6700),
+                            badgeBg: const Color(0xFFFFF4DB),
+                            title: title,
+                            subtitle: source,
+                            valueText: percent > 0 ? '$percent%' : null,
+                            onTap: () => setState(() {
+                              _selectedVoucherId = id;
+                              if (id != null) _promoId = null;
+                            }),
+                          ),
+                        );
+                      }),
+                      if (_hasVoucher) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Voucher dipilih. Potongan akhir dihitung dan divalidasi oleh server saat booking dikonfirmasi.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.appColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ],
                   ],
                 ],
@@ -721,6 +743,240 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _discountEmptyCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.appColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: context.appColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: context.appColors.lightGreen,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: AppColors.primary, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: context.appColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.appColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _discountInfoCard({
+    required String badge,
+    required Color badgeColor,
+    required Color badgeBg,
+    required String title,
+    required String subtitle,
+    String? valueText,
+    String? note,
+    required VoidCallback onRemove,
+    required String removeLabel,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.appColors.lightGreen.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFBFE5CB)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _discountSourceBadge(badge, badgeColor, badgeBg),
+              const Spacer(),
+              if (valueText != null)
+                Text(
+                  valueText,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF166534),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: context.appColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+          ),
+          if (note != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              note,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF166534),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onRemove,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(removeLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _discountChoiceCard({
+    required bool selected,
+    required String badge,
+    required Color badgeColor,
+    required Color badgeBg,
+    required String title,
+    required String subtitle,
+    required String? valueText,
+    required VoidCallback onTap,
+  }) {
+    final borderColor =
+        selected ? AppColors.primary : context.appColors.border;
+    final bg = selected
+        ? context.appColors.lightGreen.withValues(alpha: 0.45)
+        : context.appColors.surface;
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: selected ? 1.4 : 1),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _discountSourceBadge(badge, badgeColor, badgeBg),
+                    const SizedBox(height: 8),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: context.appColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.appColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: selected ? AppColors.primary : Colors.grey,
+                    size: 20,
+                  ),
+                  if (valueText != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      valueText,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF166534),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _discountSourceBadge(String text, Color color, Color bg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
       ),
     );
   }

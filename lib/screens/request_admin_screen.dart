@@ -16,7 +16,7 @@ import '../widgets/skeleton_loading.dart';
 import '../services/venue_application_draft_service.dart';
 
 class RequestAdminScreen extends StatefulWidget {
-  RequestAdminScreen({super.key});
+  const RequestAdminScreen({super.key});
 
   @override
   State<RequestAdminScreen> createState() => _RequestAdminScreenState();
