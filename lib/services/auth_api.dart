@@ -130,7 +130,15 @@ class AuthApi {
   static Future<Map<String, dynamic>> me() async {
     final data = await ApiClient.instance.get('/auth/me');
     final user = _userFrom(data);
-    if (user != null) await SessionService.updateUser(user);
+    if (user != null) {
+      try {
+        _ensureMobileUserRole(user);
+      } on ApiException {
+        await logout();
+        rethrow;
+      }
+      await SessionService.updateUser(user);
+    }
     return user ?? const {};
   }
 
@@ -185,9 +193,36 @@ class AuthApi {
       throw const ApiException('Respons login dari server tidak lengkap.');
     }
 
+    _ensureMobileUserRole(user);
+
     await SessionService.save(token: token, user: user);
     await PushNotificationService.registerTokenIfPossible();
     return user;
+  }
+
+  static void _ensureMobileUserRole(Map<String, dynamic> user) {
+    final role = (user['role'] ?? user['user_role'] ?? user['type'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    const blocked = {
+      'venue_admin',
+      'venueadmin',
+      'venue-admin',
+      'super_admin',
+      'superadmin',
+      'super-admin',
+      'admin',
+      'owner',
+      'pengelola',
+    };
+
+    if (blocked.contains(role)) {
+      throw const ApiException(
+        'Akun ini merupakan akun pengelola dan hanya dapat digunakan melalui website ARENASPORTS.',
+      );
+    }
   }
 
   static Map<String, dynamic>? _userFrom(dynamic data) {

@@ -16,7 +16,7 @@ import '../widgets/skeleton_loading.dart';
 import '../services/venue_application_draft_service.dart';
 
 class RequestAdminScreen extends StatefulWidget {
-  const RequestAdminScreen({super.key});
+  RequestAdminScreen({super.key});
 
   @override
   State<RequestAdminScreen> createState() => _RequestAdminScreenState();
@@ -815,8 +815,8 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        title: const Text('Pengajuan Pengelola Venue'),
-        backgroundColor: Colors.white,
+        title: Text('Pengajuan Pengelola Venue'),
+        backgroundColor: context.appColors.surface,
         foregroundColor: _dark,
         elevation: 0,
       ),
@@ -860,12 +860,12 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
 
   Widget _buildStartView() {
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       children: [
         Container(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.appColors.surface,
             borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
@@ -875,7 +875,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: AppColors.lightGreen,
+                  color: context.appColors.lightGreen,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
@@ -896,7 +896,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
               const SizedBox(height: 8),
               Text(
                 'Lengkapi data pemohon, data usaha, info venue, dan dokumen. Pengajuan akan diverifikasi Superadmin.',
-                style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+                style: TextStyle(color: context.appColors.textSecondary, height: 1.5),
               ),
               const SizedBox(height: 18),
               _benefitRow(
@@ -945,7 +945,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
           Expanded(
             child: Text(
               text,
-              style: TextStyle(color: Colors.grey.shade700, height: 1.4),
+              style: TextStyle(color: context.appColors.textSecondary, height: 1.4),
             ),
           ),
         ],
@@ -985,7 +985,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
 
   Widget _buildProgressHeader() {
     return Container(
-      color: Colors.white,
+      color: context.appColors.surface,
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -995,7 +995,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
               Expanded(
                 child: Text(
                   'Langkah ${_currentStep + 1} dari ${_steps.length}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                     color: _dark,
@@ -1005,17 +1005,17 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
               if (_lastDraftSavedAt != null)
                 Text(
                   'Draft tersimpan',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               value: (_currentStep + 1) / _steps.length,
               minHeight: 8,
-              backgroundColor: AppColors.border,
+              backgroundColor: context.appColors.border,
               valueColor: const AlwaysStoppedAnimation<Color>(_green),
             ),
           ),
@@ -1046,7 +1046,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                           size: 16,
                           color: active || done
                               ? Colors.white
-                              : Colors.grey.shade500,
+                              : context.appColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1059,7 +1059,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                           fontWeight: active
                               ? FontWeight.w700
                               : FontWeight.w500,
-                          color: active ? _green : Colors.grey.shade600,
+                          color: active ? _green : context.appColors.textSecondary,
                         ),
                       ),
                     ],
@@ -1077,8 +1077,8 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     final isLast = _currentStep == _steps.length - 1;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.appColors.surface,
         boxShadow: [
           BoxShadow(
             color: Color(0x12000000),
@@ -1094,7 +1094,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
               onPressed: _isSubmitting ? null : _prevStep,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 50),
-                side: BorderSide(color: Colors.grey.shade300),
+                side: BorderSide(color: context.appColors.border),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -1122,12 +1122,12 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 ),
               ),
               child: _isSubmitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: context.appColors.surface,
                       ),
                     )
                   : Text(
@@ -1746,7 +1746,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.appColors.surface,
           borderRadius: BorderRadius.circular(16),
         ),
         child: CheckboxListTile(
@@ -1772,7 +1772,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -1804,7 +1804,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
             width: 110,
             child: Text(
               label,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
             ),
           ),
           Expanded(
@@ -1840,7 +1840,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
   Future<void> _chooseDocument(String key) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.appColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1874,14 +1874,14 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     final exists = _hasDocument(label);
     final hasFile = picked != null || exists;
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: EdgeInsets.only(bottom: 14),
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: hasFile ? const Color(0xFFF3FBF5) : Colors.white,
+        color: hasFile ? Color(0xFFF3FBF5) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: hasFile ? const Color(0xFFB7E4C7) : AppColors.border,
+          color: hasFile ? Color(0xFFB7E4C7) : context.appColors.border,
         ),
       ),
       child: Column(
@@ -1931,7 +1931,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 : (hint ?? 'Unggah foto/scan jelas (JPG/PNG).'),
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey.shade600,
+              color: context.appColors.textSecondary,
               height: 1.35,
             ),
           ),
@@ -1946,7 +1946,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
                   height: 120,
-                  color: const Color(0xFFF3F4F6),
+                  color: context.appColors.surfaceMuted,
                   alignment: Alignment.center,
                   child: const Icon(Icons.image_outlined, color: Colors.grey),
                 ),
@@ -1960,10 +1960,10 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 height: 120,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: const Color(0xFFD1D5DB),
+                    color: Color(0xFFD1D5DB),
                     style: BorderStyle.solid,
                   ),
                 ),
@@ -1974,7 +1974,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.lightGreen,
+                        color: context.appColors.lightGreen,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
@@ -1996,7 +1996,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                       'Galeri atau kamera',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade500,
+                        color: context.appColors.textSecondary,
                       ),
                     ),
                   ],
@@ -2067,7 +2067,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.appColors.surface,
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
@@ -2093,7 +2093,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                   _statusMessage(status),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.grey.shade700,
+                    color: context.appColors.textSecondary,
                     height: 1.5,
                     fontSize: 13,
                   ),
@@ -2137,7 +2137,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade600,
+                      color: context.appColors.textSecondary,
                       height: 1.4,
                     ),
                   ),
@@ -2255,7 +2255,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                   shape: BoxShape.circle,
                   color: _green.withValues(alpha: 0.12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.hourglass_top_rounded,
                   color: _green,
                   size: 40,
@@ -2267,7 +2267,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 child: CircularProgressIndicator(
                   value: 0.25 + (t * 0.55),
                   strokeWidth: 5,
-                  backgroundColor: AppColors.lightGreen,
+                  backgroundColor: context.appColors.lightGreen,
                   valueColor: const AlwaysStoppedAnimation<Color>(_green),
                   strokeCap: StrokeCap.round,
                 ),
@@ -2375,7 +2375,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
             subtitle,
             style: TextStyle(
               fontSize: 13,
-              color: Colors.grey.shade600,
+              color: context.appColors.textSecondary,
               height: 1.4,
             ),
           ),
@@ -2389,7 +2389,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -2404,7 +2404,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(

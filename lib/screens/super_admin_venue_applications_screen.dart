@@ -281,17 +281,17 @@ class _SuperAdminVenueApplicationsScreenState
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : ArenaRefreshIndicator(
               onRefresh: _loadApplications,
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(16),
                     child: Row(
                       children: [
                         Expanded(
-                          child: _summaryCard('Total', '${_applications.length}', AppColors.textPrimary),
+                          child: _summaryCard('Total', '${_applications.length}', context.appColors.textPrimary),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -315,11 +315,11 @@ class _SuperAdminVenueApplicationsScreenState
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.assignment_outlined, size: 64, color: Colors.grey.shade400),
+                                Icon(Icons.assignment_outlined, size: 64, color: context.appColors.textSecondary),
                                 const SizedBox(height: 12),
                                 Text(
                                   _error != null ? _error! : 'Belum ada pengajuan venue.',
-                                  style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                                  style: TextStyle(color: context.appColors.textSecondary, fontSize: 14),
                                 ),
                               ],
                             ),
@@ -330,12 +330,12 @@ class _SuperAdminVenueApplicationsScreenState
                             itemBuilder: (context, index) {
                               final app = filtered[index];
                               return Card(
-                                margin: const EdgeInsets.only(bottom: 12),
+                                margin: EdgeInsets.only(bottom: 12),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(16),
+                                  padding: EdgeInsets.all(16),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -348,16 +348,16 @@ class _SuperAdminVenueApplicationsScreenState
                                               children: [
                                                 Text(
                                                   app.venueName,
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.bold,
-                                                    color: AppColors.textPrimary,
+                                                    color: context.appColors.textPrimary,
                                                   ),
                                                 ),
                                                 const SizedBox(height: 4),
                                                 Text(
                                                   'Pemohon: ${app.userName ?? app.userEmail ?? 'ID #${app.userId}'}',
-                                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                                  style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
                                                 ),
                                                 const SizedBox(height: 8),
                                                 Text(
@@ -380,7 +380,7 @@ class _SuperAdminVenueApplicationsScreenState
                                           Expanded(
                                             child: Text(
                                               '${app.city ?? '-'} / ${app.province ?? '-'}',
-                                              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                                              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
                                             ),
                                           ),
                                         ],
@@ -392,7 +392,7 @@ class _SuperAdminVenueApplicationsScreenState
                                           const SizedBox(width: 6),
                                           Text(
                                             app.contactPhone,
-                                            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                                            style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
                                           ),
                                         ],
                                       ),

@@ -1,6 +1,6 @@
 {
-    "name": "penyewaan_lapangan",
-    "short_name": "penyewaan_lapangan",
+    "name": "ArenaSports",
+    "short_name": "ArenaSports",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

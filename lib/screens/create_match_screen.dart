@@ -196,7 +196,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     labelText: label,
     hintText: hint,
     prefixIcon: Icon(icon, color: enabled ? Colors.green : Colors.grey),
-    fillColor: enabled ? Colors.white : Colors.grey.shade100,
+    fillColor: enabled ? Colors.white : context.appColors.surfaceMuted,
     filled: true,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     focusedBorder: OutlineInputBorder(
@@ -429,13 +429,13 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.all(12),
+        duration: Duration(milliseconds: 150),
+        padding: EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF0FAF4) : Colors.white,
+          color: selected ? Color(0xFFF0FAF4) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? AppColors.primary : const Color(0xFFDCE5DF),
+            color: selected ? AppColors.primary : Color(0xFFDCE5DF),
             width: selected ? 1.4 : 1,
           ),
         ),
@@ -449,9 +449,9 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   size: 18,
                   color: selected
                       ? AppColors.primary
-                      : AppColors.textSecondary,
+                      : context.appColors.textSecondary,
                 ),
-                const Spacer(),
+                Spacer(),
                 Icon(
                   selected
                       ? Icons.radio_button_checked
@@ -459,25 +459,25 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                   size: 18,
                   color: selected
                       ? AppColors.primary
-                      : const Color(0xFF8A9690),
+                      : Color(0xFF8A9690),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               title,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
                 color: selected
-                    ? const Color(0xFF14532D)
-                    : AppColors.textPrimary,
+                    ? Color(0xFF14532D)
+                    : context.appColors.textPrimary,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
             ),
           ],
         ),
@@ -536,13 +536,13 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                 labelStyle: TextStyle(
                   color: _coverImageSource == 'upload'
                       ? Colors.white
-                      : const Color(0xFF334155),
+                      : Color(0xFF334155),
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: AspectRatio(
@@ -557,7 +557,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                       fallbackIcon: Icons.image_outlined,
                     )
                   : Container(
-                      color: AppColors.lightGreen,
+                      color: context.appColors.lightGreen,
                       child: const Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -610,24 +610,24 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
             const SizedBox(height: 4),
             Text(
               _pickedCoverImage?.name ?? 'Belum ada file dipilih.',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 2),
             Text(
               'Format: JPG/JPEG/PNG/WebP. Maks 3MB.',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
             ),
           ] else if (_coverImageSource == 'default')
             Text(
               'Sistem akan memakai foto default dari lapangan/venue booking.',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
             )
           else
             Text(
               'Foto saat ini akan dipertahankan.',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
             ),
         ],
       ),
@@ -688,12 +688,12 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Colors.red, width: 1.6),
+                borderSide: BorderSide(color: Colors.red, width: 1.6),
               ),
               errorText: field.errorText,
             ),
             child: selected == null
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.symmetric(vertical: 2),
                     child: Text(
                       'Pilih booking untuk dijadikan Open Match',
@@ -711,7 +711,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     final picked = await showModalBottomSheet<BookingModel>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.appColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -883,7 +883,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFD7E8DC)),
         boxShadow: const [
@@ -935,7 +935,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.appColors.surface,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: const Color(0xFFD7E8DC)),
                   ),
@@ -1074,12 +1074,12 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
                   value,
                   style: TextStyle(
                     fontSize: 13,
-                    color: const Color(0xFF1F3A2E),
+                    color: Color(0xFF1F3A2E),
                     fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600,
                     height: 1.35,
                   ),
@@ -1097,14 +1097,14 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
     final booking = _selectedBooking;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.appColors.surface,
       appBar: AppBar(
         title: Text(
           _isEdit ? 'Edit Open Match' : 'Buat Match Baru',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: context.appColors.surface,
         foregroundColor: Colors.black,
       ),
       body: (_isLoadingBookings && widget.booking == null && !_isEdit)
@@ -1246,7 +1246,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                           : '1 orang = 1 slot. Cocok untuk mencari pemain tambahan.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade700,
+                        color: context.appColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -1405,7 +1405,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                             'Saran otomatis: ${_idr.format(_suggestedCost)} / pemain dari total booking.',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey.shade700,
+                              color: context.appColors.textSecondary,
                             ),
                           ),
                         ),
@@ -1443,8 +1443,8 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         top: false,
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: context.appColors.surface,
             boxShadow: [
               BoxShadow(
                 color: Color(0x12000000),

@@ -166,7 +166,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
@@ -189,15 +189,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: const Color(0xFFFEF2F2),
+            color: Color(0xFFFEF2F2),
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Icon(Icons.link_off_rounded, color: Color(0xFFDC2626), size: 36),
+          child: Icon(Icons.link_off_rounded, color: Color(0xFFDC2626), size: 36),
         ),
-        const SizedBox(height: 20),
-        const Text(
+        SizedBox(height: 20),
+        Text(
           'Tautan tidak valid',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: context.appColors.textPrimary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
@@ -222,10 +222,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         TextButton(
           onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false),
-          child: const Text(
+          child: Text(
             'Kembali ke Login',
             style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
           ),
@@ -242,15 +242,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: AppColors.lightGreen,
+            color: context.appColors.lightGreen,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Icon(Icons.lock_open_rounded, color: AppColors.primary, size: 28),
+          child: Icon(Icons.lock_open_rounded, color: AppColors.primary, size: 28),
         ),
-        const SizedBox(height: 20),
-        const Text(
+        SizedBox(height: 20),
+        Text(
           'Buat Password Baru',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: context.appColors.textPrimary),
         ),
         const SizedBox(height: 8),
         Text(
@@ -291,7 +291,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   )
-                : const Text(
+                : Text(
                     'Simpan Password Baru',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
                   ),
@@ -314,8 +314,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       controller: controller,
       obscureText: !visible,
       onChanged: onChanged,
-      style: const TextStyle(
-        color: AppColors.textPrimary,
+      style: TextStyle(
+        color: context.appColors.textPrimary,
         fontWeight: FontWeight.w600,
         fontSize: 15,
       ),

@@ -290,11 +290,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final showRegister = match.isTournament && !match.isRegistered && !match.isFull && !started && !ended;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
-        title: Text(match.isTournament ? 'Detail Turnamen' : 'Detail Open Match', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.textPrimary,
+        title: Text(match.isTournament ? 'Detail Turnamen' : 'Detail Open Match', style: TextStyle(fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
+        backgroundColor: context.appColors.surface,
+        foregroundColor: context.appColors.textPrimary,
         elevation: 0,
         actions: [
           IconButton(onPressed: _loading ? null : _refreshDetail, icon: const Icon(Icons.refresh)),
@@ -333,7 +333,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             _sectionCard(match.isTournament ? 'Pendaftar' : 'Peserta', Icons.groups_rounded, [
               if (match.isOpenMatch) ...[
                 if (match.participants.isEmpty && match.registrations.isEmpty)
-                  Text(match.isGroupMatch ? 'Belum ada tim lawan.' : 'Belum ada pemain bergabung.', style: TextStyle(color: Colors.grey.shade600, fontSize: 12))
+                  Text(match.isGroupMatch ? 'Belum ada tim lawan.' : 'Belum ada pemain bergabung.', style: TextStyle(color: context.appColors.textSecondary, fontSize: 12))
                 else ...[
                   ...match.registrations.map((r) => _personTile(
                         title: r.displayName,
@@ -349,7 +349,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 ],
               ] else ...[
                 if (match.registrations.isEmpty)
-                  Text('Belum ada pendaftar.', style: TextStyle(color: Colors.grey.shade600, fontSize: 12))
+                  Text('Belum ada pendaftar.', style: TextStyle(color: context.appColors.textSecondary, fontSize: 12))
                 else
                   ...match.registrations.map((r) => _personTile(
                         title: r.displayName,
@@ -364,7 +364,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 if (match.venueAddress.trim().isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(match.venueAddress, style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+                    child: Text(match.venueAddress, style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, height: 1.4)),
                   ),
                 if (match.venueLatitude != null && match.venueLongitude != null)
                   ClipRRect(
@@ -408,7 +408,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                     ),
                   )
                 else
-                  Text('Peta tidak tersedia.', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  Text('Peta tidak tersedia.', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
                 const SizedBox(height: 10),
                 if (_mapsUrl(match) != null)
                   OutlinedButton.icon(
@@ -491,19 +491,19 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final progress = (match.jumlahBergabung / total).clamp(0.0, 1.0);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE7ECE9)),
+        border: Border.all(color: Color(0xFFE7ECE9)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
             child: Stack(
               children: [
                 AppNetworkImage(match.imageUrl, width: double.infinity, height: 190, fit: BoxFit.cover,
-                  errorWidget: Container(height: 190, color: AppColors.lightGreen, child: const Center(child: Icon(Icons.sports_soccer, color: AppColors.primary, size: 48)))),
+                  errorWidget: Container(height: 190, color: context.appColors.lightGreen, child: Center(child: Icon(Icons.sports_soccer, color: AppColors.primary, size: 48)))),
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -514,7 +514,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 Positioned(
                   left: 12, top: 12,
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
-                    _badge(match.isTournament ? 'TURNAMEN' : 'OPEN MATCH', match.isTournament ? const Color(0xFFF59E0B) : AppColors.primary),
+                    _badge(match.isTournament ? 'TURNAMEN' : 'OPEN MATCH', match.isTournament ? Color(0xFFF59E0B) : AppColors.primary),
                     _badge(statusText, statusColor),
                   ]),
                 ),
@@ -522,24 +522,24 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
-                _badge(match.modeLabel, const Color(0xFF2563EB)),
-                if (joined) _badge('Sudah Bergabung', const Color(0xFF0F766E)),
+                _badge(match.modeLabel, Color(0xFF2563EB)),
+                if (joined) _badge('Sudah Bergabung', Color(0xFF0F766E)),
               ]),
-              const SizedBox(height: 10),
-              Text(match.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
-              const SizedBox(height: 6),
+              SizedBox(height: 10),
+              Text(match.title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: context.appColors.textPrimary)),
+              SizedBox(height: 6),
               Text(
                 match.fieldName.trim().isEmpty
                     ? match.venueName
                     : '${match.venueName}\n${match.fieldName}',
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                style: TextStyle(color: context.appColors.textSecondary, fontSize: 13),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Row(children: [
-                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(999), child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: AppColors.border, color: AppColors.primary))),
+                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(999), child: LinearProgressIndicator(value: progress, minHeight: 8, backgroundColor: context.appColors.border, color: AppColors.primary))),
                 const SizedBox(width: 10),
                 Text('${match.jumlahBergabung}/${match.jumlahPemain} ${match.capacityLabel}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
               ]),
@@ -558,7 +558,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               ],
               if (_loading) ...[
                 const SizedBox(height: 10),
-                const LinearProgressIndicator(minHeight: 2),
+                LinearProgressIndicator(minHeight: 2),
               ],
             ]),
           ),
@@ -569,11 +569,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
 
   Widget _sectionCard(String title, IconData icon, List<Widget> children) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE7ECE9)),
+        border: Border.all(color: Color(0xFFE7ECE9)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,11 +581,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           Row(
             children: [
               Icon(icon, size: 18, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+              SizedBox(width: 8),
+              Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: context.appColors.textPrimary)),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           ...children,
         ],
       ),
@@ -594,14 +594,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
 
   Widget _infoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: Colors.grey.shade600),
-          const SizedBox(width: 10),
-          SizedBox(width: 96, child: Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600))),
-          Expanded(child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary))),
+          Icon(icon, size: 16, color: context.appColors.textSecondary),
+          SizedBox(width: 10),
+          SizedBox(width: 96, child: Text(label, style: TextStyle(fontSize: 12, color: context.appColors.textSecondary))),
+          Expanded(child: Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.appColors.textPrimary))),
         ],
       ),
     );
@@ -622,7 +622,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: TextStyle(fontSize: 11, color: Colors.grey.shade700)),
+                Text(subtitle, style: TextStyle(fontSize: 11, color: context.appColors.textSecondary)),
               ],
             ),
           ),

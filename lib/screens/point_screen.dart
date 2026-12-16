@@ -5,14 +5,14 @@ import '../widgets/app_ui.dart';
 import '../widgets/point_center.dart';
 
 class PointScreen extends StatelessWidget {
-  const PointScreen({super.key, this.refreshSignal});
+  PointScreen({super.key, this.refreshSignal});
 
   final Listenable? refreshSignal;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: const ArenaAppBar(
         automaticallyImplyLeading: false,
         title: 'Poin & Voucher',

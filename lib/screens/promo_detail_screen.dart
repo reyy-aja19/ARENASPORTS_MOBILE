@@ -66,7 +66,7 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
     if (venueId == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih venue dari halaman Home, lalu pilih lapangan untuk memakai promo ini.')),
+        SnackBar(content: Text('Pilih venue dari halaman Home, lalu pilih lapangan untuk memakai promo ini.')),
       );
       return;
     }
@@ -87,40 +87,40 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
   Widget build(BuildContext context) {
     final promo = _promo;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: const ArenaAppBar(title: 'Detail Promo'),
       body: ArenaRefreshIndicator(
         onRefresh: _load,
         child: _loading && promo == null
-          ? const DetailPageSkeleton()
+          ? DetailPageSkeleton()
           : _error != null && promo == null
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: EdgeInsets.all(24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 8),
-                        TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Coba lagi')),
+                        SizedBox(height: 8),
+                        TextButton.icon(onPressed: _load, icon: Icon(Icons.refresh), label: Text('Coba lagi')),
                       ],
                     ),
                   ),
                 )
               : ListView(
-                  padding: const EdgeInsets.only(bottom: 100),
+                  padding: EdgeInsets.only(bottom: 100),
                   children: [
                     if (promo!.bannerUrl != null)
                       AppNetworkImage(promo.bannerUrl, height: 220, width: double.infinity, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
                     else
                       Container(
                         height: 180,
-                        color: AppColors.lightGreen,
+                        color: context.appColors.lightGreen,
                         alignment: Alignment.center,
-                        child: const Icon(Icons.local_offer_rounded, size: 64, color: AppColors.primary),
+                        child: Icon(Icons.local_offer_rounded, size: 64, color: AppColors.primary),
                       ),
                     Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -130,10 +130,10 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
                             if (promo.remainingQuota != null)
                               _chip('Sisa kuota ${promo.remainingQuota}', Colors.orange),
                           ]),
-                          const SizedBox(height: 12),
-                          Text(promo.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                          SizedBox(height: 12),
+                          Text(promo.name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.appColors.textPrimary)),
                           const SizedBox(height: 6),
-                          Text(promo.scopeLabel, style: TextStyle(color: Colors.grey.shade700, fontWeight: FontWeight.w600)),
+                          Text(promo.scopeLabel, style: TextStyle(color: context.appColors.textSecondary, fontWeight: FontWeight.w600)),
                           if ((promo.description ?? '').isNotEmpty) ...[
                             const SizedBox(height: 14),
                             Text(promo.description!, style: TextStyle(color: Colors.grey.shade800, height: 1.45)),
@@ -195,7 +195,7 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
 
   Widget _chip(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
       child: Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
     );
@@ -204,11 +204,11 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
   Widget _infoCard(String title, List<Widget> children) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE7ECE9))),
+      padding: EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Color(0xFFE7ECE9))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-        const SizedBox(height: 10),
+        Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        SizedBox(height: 10),
         ...children,
       ]),
     );
@@ -216,10 +216,10 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
 
   Widget _row(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 110, child: Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 12))),
-        Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.textPrimary))),
+        SizedBox(width: 110, child: Text(label, style: TextStyle(color: context.appColors.textSecondary, fontSize: 12))),
+        Expanded(child: Text(value, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: context.appColors.textPrimary))),
       ]),
     );
   }

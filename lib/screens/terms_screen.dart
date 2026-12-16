@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 class TermsScreen extends StatelessWidget {
-  const TermsScreen({super.key});
+  TermsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(title: const Text("Syarat & Ketentuan")),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -42,12 +42,12 @@ class TermsScreen extends StatelessWidget {
                 title: 'Perubahan ketentuan',
                 body: 'Pihak pengelola berhak mengubah ketentuan sewaktu-waktu.',
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
+                padding: EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.lightGreen,
+                  color: context.appColors.lightGreen,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Text(
@@ -133,7 +133,7 @@ class _LegalSection extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(15),
       ),
       child: Row(
@@ -150,7 +150,7 @@ class _LegalSection extends StatelessWidget {
               children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                 const SizedBox(height: 6),
-                Text(body, style: TextStyle(color: Colors.grey.shade700, height: 1.45)),
+                Text(body, style: TextStyle(color: context.appColors.textSecondary, height: 1.45)),
               ],
             ),
           ),

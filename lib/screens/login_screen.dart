@@ -233,11 +233,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         fit: BoxFit.contain,
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'ARENASPORTS',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.appColors.surface,
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                         ),
@@ -271,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
@@ -285,7 +285,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'SELAMAT DATANG KEMBALI',
             style: TextStyle(
               fontSize: 11,
@@ -294,13 +294,13 @@ class _LoginScreenState extends State<LoginScreen> {
               color: AppColors.primary,
             ),
           ),
-          const SizedBox(height: 10),
-          const Text(
+          SizedBox(height: 10),
+          Text(
             'Masuk ke akunmu',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
           ),
           const SizedBox(height: 5),
@@ -409,8 +409,8 @@ class _LoginScreenState extends State<LoginScreen> {
       obscureText: isPassword && !_passwordVisible,
       keyboardType: keyboardType,
       onChanged: onChanged,
-      style: const TextStyle(
-        color: AppColors.textPrimary,
+      style: TextStyle(
+        color: context.appColors.textPrimary,
         fontWeight: FontWeight.w600,
         fontSize: 15,
       ),
@@ -482,15 +482,15 @@ class _LoginScreenState extends State<LoginScreen> {
       onPressed: enabled ? onPressed : null,
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.primary,
-        minimumSize: const Size(double.infinity, 52),
+        minimumSize: Size(double.infinity, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 16,
-          color: Colors.white,
+          color: context.appColors.surface,
         ),
       ),
     );
@@ -500,10 +500,10 @@ class _LoginScreenState extends State<LoginScreen> {
     return OutlinedButton(
       onPressed: _isLoading ? null : _handleGoogleSignIn,
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(double.infinity, 52),
+        minimumSize: Size(double.infinity, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        side: BorderSide(color: Colors.grey.shade300),
-        backgroundColor: Colors.white,
+        side: BorderSide(color: context.appColors.border),
+        backgroundColor: context.appColors.surface,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,

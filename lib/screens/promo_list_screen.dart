@@ -48,47 +48,47 @@ class _PromoListScreenState extends State<PromoListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: ArenaAppBar(title: widget.title),
       body: ArenaRefreshIndicator(
         onRefresh: _load,
         child: _loading
-            ? const SkeletonListPage()
+            ? SkeletonListPage()
             : _error != null
-                ? ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Column(children: [Text(_error!, textAlign: TextAlign.center), TextButton(onPressed: _load, child: const Text('Coba lagi'))]))])
+                ? ListView(children: [Padding(padding: EdgeInsets.all(24), child: Column(children: [Text(_error!, textAlign: TextAlign.center), TextButton(onPressed: _load, child: Text('Coba lagi'))]))])
                 : _promos.isEmpty
                     ? ListView(children: const [SizedBox(height: 120), Center(child: Text('Belum ada promo aktif.'))])
                     : ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.all(16),
                         itemCount: _promos.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        separatorBuilder: (_, _) => SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           final promo = _promos[index];
                           return InkWell(
                             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PromoDetailScreen(promoId: promo.id, initialPromo: promo))),
                             borderRadius: BorderRadius.circular(14),
                             child: Container(
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE7ECE9))),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Color(0xFFE7ECE9))),
                               clipBehavior: Clip.antiAlias,
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 if (promo.bannerUrl != null)
                                   AppNetworkImage(promo.bannerUrl, height: 140, width: double.infinity, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
                                 else
-                                  Container(height: 100, color: AppColors.lightGreen, alignment: Alignment.center, child: const Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 34)),
+                                  Container(height: 100, color: context.appColors.lightGreen, alignment: Alignment.center, child: Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 34)),
                                 Padding(
-                                  padding: const EdgeInsets.all(12),
+                                  padding: EdgeInsets.all(12),
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     Row(children: [
-                                      Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(999)), child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700))),
-                                      const Spacer(),
-                                      if (promo.remainingQuota != null) Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                      Container(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: context.appColors.lightGreen, borderRadius: BorderRadius.circular(999)), child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700))),
+                                      Spacer(),
+                                      if (promo.remainingQuota != null) Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 11, color: context.appColors.textSecondary)),
                                     ]),
-                                    const SizedBox(height: 8),
-                                    Text(promo.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.textPrimary)),
+                                    SizedBox(height: 8),
+                                    Text(promo.name, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: context.appColors.textPrimary)),
                                     const SizedBox(height: 4),
-                                    Text(promo.scopeLabel, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                                    Text(promo.scopeLabel, style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
                                     const SizedBox(height: 2),
-                                    Text(promo.periodLabel ?? '-', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                                    Text(promo.periodLabel ?? '-', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
                                   ]),
                                 ),
                               ]),

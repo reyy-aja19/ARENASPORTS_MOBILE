@@ -107,7 +107,7 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
               padding: EdgeInsets.fromLTRB(10, topPadding + 6, 10, 0),
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.appColors.surface,
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
@@ -153,7 +153,7 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: Colors.grey.shade600,
+                                          color: context.appColors.textSecondary,
                                           letterSpacing: 0.3,
                                         ),
                                         maxLines: 1,
@@ -164,18 +164,18 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
                                       timeLabel,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: Colors.grey.shade500,
+                                        color: context.appColors.textSecondary,
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 2),
+                                SizedBox(height: 2),
                                 Text(
                                   widget.title,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
+                                    color: context.appColors.textPrimary,
                                     height: 1.2,
                                   ),
                                   maxLines: 1,
@@ -188,7 +188,7 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
                                     widget.message!,
                                     style: TextStyle(
                                       fontSize: 13,
-                                      color: Colors.grey.shade700,
+                                      color: context.appColors.textSecondary,
                                       height: 1.3,
                                     ),
                                     maxLines: 2,
@@ -210,7 +210,7 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
                               child: Icon(
                                 Icons.close_rounded,
                                 size: 18,
-                                color: Colors.grey.shade500,
+                                color: context.appColors.textSecondary,
                               ),
                             ),
                           ),

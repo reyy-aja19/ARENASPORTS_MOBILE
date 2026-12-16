@@ -4,6 +4,8 @@ import 'package:shimmer/shimmer.dart';
 class SkeletonPalette {
   static const base = Color(0xFFE5E7EB);
   static const highlight = Color(0xFFF5F6F8);
+  static const darkBase = Color(0xFF22302C);
+  static const darkHighlight = Color(0xFF2D3D38);
 }
 
 class AppSkeleton extends StatelessWidget {
@@ -13,9 +15,10 @@ class AppSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Shimmer.fromColors(
-      baseColor: SkeletonPalette.base,
-      highlightColor: SkeletonPalette.highlight,
+      baseColor: isDark ? SkeletonPalette.darkBase : SkeletonPalette.base,
+      highlightColor: isDark ? SkeletonPalette.darkHighlight : SkeletonPalette.highlight,
       period: period,
       child: child,
     );

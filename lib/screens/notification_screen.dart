@@ -167,11 +167,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
       case 'booking':
         return AppColors.primary;
       case 'friend':
-        return const Color(0xFF2563EB);
+        return Color(0xFF2563EB);
       case 'reward':
-        return const Color(0xFFF59E0B);
+        return Color(0xFFF59E0B);
       case 'chat':
-        return const Color(0xFF7C3AED);
+        return Color(0xFF7C3AED);
       default:
         return AppColors.primary;
     }
@@ -190,7 +190,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: ArenaAppBar(
         title: 'Notifikasi',
         centerTitle: false,
@@ -232,7 +232,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         Icon(
                           Icons.notifications_off_outlined,
                           size: 72,
-                          color: Colors.grey.shade400,
+                          color: context.appColors.textSecondary,
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -241,7 +241,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: Colors.grey.shade700,
+                            color: context.appColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -250,7 +250,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey.shade500,
+                            color: context.appColors.textSecondary,
                           ),
                         ),
                       ],
@@ -273,9 +273,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               color: Colors.red.shade400,
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.delete_outline,
-                              color: Colors.white,
+                              color: context.appColors.surface,
                             ),
                           ),
                           onDismissed: (_) => _delete(notif),
@@ -284,7 +284,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: context.appColors.surface,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: notif.isRead
@@ -352,7 +352,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                           notif.message,
                                           style: TextStyle(
                                             fontSize: 13,
-                                            color: Colors.grey.shade600,
+                                            color: context.appColors.textSecondary,
                                             height: 1.35,
                                           ),
                                         ),
@@ -361,7 +361,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                           _relativeTime(notif),
                                           style: TextStyle(
                                             fontSize: 11,
-                                            color: Colors.grey.shade400,
+                                            color: context.appColors.textSecondary,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),

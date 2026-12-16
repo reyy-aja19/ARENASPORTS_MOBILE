@@ -468,10 +468,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
                         size: 30,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Aplikasi Terkunci',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.appColors.surface,
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
                         ),
@@ -525,12 +525,12 @@ class _AppLockScreenState extends State<AppLockScreen> {
                             ),
                           ),
                           child: _checking
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: context.appColors.surface,
                                   ),
                                 )
                               : const Text(
@@ -561,10 +561,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       const SizedBox(height: 8),
                       TextButton(
                         onPressed: _checking ? null : _showForgotPin,
-                        child: const Text(
+                        child: Text(
                           'Lupa PIN?',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.appColors.surface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -626,9 +626,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
               child: Center(
                 child: IconButton(
                   onPressed: enabled ? _onBackspace : null,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.backspace_outlined,
-                    color: Colors.white,
+                    color: context.appColors.surface,
                     size: 24,
                   ),
                 ),

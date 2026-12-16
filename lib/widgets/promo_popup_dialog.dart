@@ -79,7 +79,7 @@ class _PromoPopupDialogState extends State<PromoPopupDialog> {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Material(
-            color: Colors.white,
+            color: context.appColors.surface,
             borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
             child: Stack(
@@ -136,12 +136,12 @@ class _PromoPopupDialogState extends State<PromoPopupDialog> {
                     child: InkWell(
                       customBorder: const CircleBorder(),
                       onTap: () => Navigator.of(context).pop(),
-                      child: const SizedBox(
+                      child: SizedBox(
                         width: 34,
                         height: 34,
                         child: Icon(
                           Icons.close_rounded,
-                          color: Colors.white,
+                          color: context.appColors.surface,
                           size: 20,
                         ),
                       ),
@@ -205,21 +205,21 @@ class _BannerCard extends StatelessWidget {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+            padding: EdgeInsets.fromLTRB(18, 16, 18, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color:
-                        isPromo ? AppColors.lightGreen : const Color(0xFFFFF4DB),
+                        isPromo ? context.appColors.lightGreen : Color(0xFFFFF4DB),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: isPromo
-                          ? const Color(0xFFB9E3CA)
-                          : const Color(0xFFF2D48A),
+                          ? Color(0xFFB9E3CA)
+                          : Color(0xFFF2D48A),
                     ),
                   ),
                   child: Text(
@@ -229,23 +229,23 @@ class _BannerCard extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
                       color:
-                          isPromo ? AppColors.primary : const Color(0xFF9A6700),
+                          isPromo ? AppColors.primary : Color(0xFF9A6700),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Text(
                   banner.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     height: 1.25,
-                    color: AppColors.textPrimary,
+                    color: context.appColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   description.isNotEmpty
                       ? description
@@ -254,10 +254,10 @@ class _BannerCard extends StatelessWidget {
                           : 'Lihat detail event dan jangan lewatkan keseruannya.'),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: AppColors.textSecondary,
+                    color: context.appColors.textSecondary,
                   ),
                 ),
                 const Spacer(),

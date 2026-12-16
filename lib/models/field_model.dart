@@ -114,6 +114,9 @@ class FieldModel {
   final bool hasActivePromo;
   final int activePromoCount;
   final String? promoLabel;
+  final String? activePromoType;
+  final double activePromoValue;
+  final double? activePromoMaxDiscount;
 
   const FieldModel({
     required this.id,
@@ -148,6 +151,9 @@ class FieldModel {
     this.hasActivePromo = false,
     this.activePromoCount = 0,
     this.promoLabel,
+    this.activePromoType,
+    this.activePromoValue = 0,
+    this.activePromoMaxDiscount,
   });
 
   /// True jika venue beroperasi secara normal.
@@ -171,6 +177,36 @@ class FieldModel {
       }
     }
     return cheapest;
+  }
+
+  /// Estimasi harga promo untuk tampilan card saja (sama seperti web).
+  /// BUKAN sumber kebenaran transaksi; final tetap dihitung backend saat booking.
+  int? get promoEstimatedPrice {
+    final minPrice = cheapestCourtPrice;
+    if (minPrice <= 0 || !hasActivePromo) return null;
+    final type = (activePromoType ?? '').toLowerCase().trim();
+    final value = activePromoValue;
+    if (type == 'percentage') {
+      final pct = value.clamp(1, 100).round();
+      var cut = (minPrice * pct / 100).floor();
+      final maxDiscount = activePromoMaxDiscount;
+      if (maxDiscount != null && maxDiscount > 0) {
+        cut = cut < maxDiscount.floor() ? cut : maxDiscount.floor();
+      }
+      final result = minPrice - cut;
+      return result > 0 && result < minPrice ? result : null;
+    }
+    if (type == 'nominal') {
+      final cut = value.round();
+      if (cut <= 0) return null;
+      final result = minPrice - (cut < minPrice ? cut : minPrice);
+      return result > 0 && result < minPrice ? result : null;
+    }
+    if (type == 'special_price' && value > 0) {
+      final special = value.round();
+      if (special > 0 && special < minPrice) return special;
+    }
+    return null;
   }
 
   /// Menampilkan pengelola jika tersedia.
@@ -321,6 +357,9 @@ class FieldModel {
       promoLabel: _string(json['promo_label']) ??
           _string(json['active_promo_label']) ??
           (json['active_promo'] is Map ? _string((json['active_promo'] as Map)['value_label']) : null),
+      activePromoType: json['active_promo'] is Map ? _string((json['active_promo'] as Map)['type']) : null,
+      activePromoValue: json['active_promo'] is Map ? (_double((json['active_promo'] as Map)['value']) ?? 0) : 0,
+      activePromoMaxDiscount: json['active_promo'] is Map ? _double((json['active_promo'] as Map)['max_discount']) : null,
     );
   }
 

@@ -319,8 +319,8 @@ class _PaymentScreenState extends State<PaymentScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: const ArenaAppBar(
+      backgroundColor: context.appColors.background,
+      appBar: ArenaAppBar(
         title: 'Pembayaran Midtrans',
         centerTitle: false,
       ),
@@ -329,9 +329,9 @@ class _PaymentScreenState extends State<PaymentScreen>
           children: [
             WebViewWidget(controller: _controller),
             if (_isLoading)
-              const Positioned.fill(
+              Positioned.fill(
                 child: ColoredBox(
-                  color: AppColors.background,
+                  color: context.appColors.background,
                   child: SkeletonListPage(
                     itemCount: 4,
                     itemHeight: 90,
@@ -342,7 +342,7 @@ class _PaymentScreenState extends State<PaymentScreen>
             if (_waitingConfirmation)
               Positioned.fill(
                 child: Container(
-                  color: AppColors.background,
+                  color: context.appColors.background,
                   padding: const EdgeInsets.all(24),
                   child: Center(
                     child: ConstrainedBox(
@@ -350,7 +350,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const SizedBox(
+                          SizedBox(
                             width: 72,
                             height: 72,
                             child: CircularProgressIndicator(
@@ -358,8 +358,8 @@ class _PaymentScreenState extends State<PaymentScreen>
                               strokeWidth: 5,
                             ),
                           ),
-                          const SizedBox(height: 24),
-                          const Text(
+                          SizedBox(height: 24),
+                          Text(
                             'Memeriksa Pembayaran',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -368,12 +368,12 @@ class _PaymentScreenState extends State<PaymentScreen>
                               color: Color(0xFF163B29),
                             ),
                           ),
-                          const SizedBox(height: 10),
+                          SizedBox(height: 10),
                           Text(
                             _waitingMessage,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: AppColors.textSecondary,
+                              color: context.appColors.textSecondary,
                               height: 1.5,
                             ),
                           ),
@@ -483,7 +483,7 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
     ).format(widget.totalPrice);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
@@ -524,14 +524,14 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 38),
+              SizedBox(height: 38),
               SlideTransition(
                 position: _contentSlide,
                 child: FadeTransition(
                   opacity: _contentFade,
                   child: Column(
                     children: [
-                      const Text(
+                      Text(
                         'Pembayaran Berhasil!',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -540,44 +540,44 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      SizedBox(height: 10),
                       Text(
                         'Pembayaran sudah terverifikasi dan booking kamu selesai.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: context.appColors.textSecondary,
                           height: 1.5,
                         ),
                       ),
-                      const SizedBox(height: 28),
+                      SizedBox(height: 28),
                       Text(
                         widget.venueName,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         '${widget.date}\n${widget.time}',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: context.appColors.textSecondary),
                       ),
-                      const SizedBox(height: 18),
+                      SizedBox(height: 18),
                       Text(
                         amount,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.primary,
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      SizedBox(height: 18),
                       Container(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.lightGreen,
+                          color: context.appColors.lightGreen,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFBFE5CB)),
                         ),

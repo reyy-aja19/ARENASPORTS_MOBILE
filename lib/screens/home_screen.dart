@@ -21,7 +21,6 @@ import '../widgets/app_ui.dart';
 import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/points_category_card.dart';
 import '../widgets/promo_popup_dialog.dart';
-import '../widgets/promo_ticket_logo.dart';
 import '../widgets/skeleton_loading.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/venue_card.dart';
@@ -169,17 +168,27 @@ class _HomeScreenState extends State<HomeScreen> {
         lat: position?.latitude,
         lng: position?.longitude,
       );
+      final promosFuture = ApiService.instance.promos(perPage: 20);
       final venues = await venuesFuture;
       HomeData? home;
+      PromoListData? promoData;
       try {
         home = await homeFuture;
       } catch (_) {
         home = null;
       }
+      try {
+        promoData = await promosFuture;
+      } catch (_) {
+        promoData = null;
+      }
+      final resolvedPromos = (promoData?.promos.isNotEmpty ?? false)
+          ? promoData!.promos
+          : (home?.promos ?? const <PromoModel>[]);
       if (!mounted) return;
       setState(() {
         allFields = venues;
-        if (home != null) _promos = home.promos;
+        _promos = resolvedPromos;
         isLoadingVenues = false;
         _carouselIndex = 0;
         _applyFilters();
@@ -514,13 +523,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final trusted = field.reviewCount >= 3 && field.rating > 0;
     if (distance != null && distance <= 3000) {
       final km = (distance / 1000).toStringAsFixed(1);
-      return 'Terdekat • $km km';
+      return 'Terdekat - $km km';
     }
     if (trusted && field.rating >= 4.5) {
       return 'Rating tinggi ${field.rating.toStringAsFixed(1)}';
     }
     if (field.reviewCount >= 5) {
-      return 'Populer • ${field.reviewCount} ulasan';
+      return 'Populer - ${field.reviewCount} ulasan';
     }
     if (selectedCategory != 'Semua') {
       return 'Cocok untuk $selectedCategory';
@@ -547,14 +556,6 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(builder: (_) => const PromoListScreen()),
     );
-  }
-
-  void _handleVoucherCta() {
-    if (widget.onRewardsTap != null) {
-      widget.onRewardsTap!();
-      return;
-    }
-    _openPromos();
   }
 
   Future<void> _checkPopupBanners() async {
@@ -697,7 +698,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       children: [
         SizedBox(
-          height: 176,
+          height: 184,
           child: PageView.builder(
             controller: _carouselController,
             itemCount: count,
@@ -717,7 +718,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   : fallbackCopy.$1;
               final titleText = promo != null ? promo.name : fallbackCopy.$2;
               final subtitleText = promo != null
-                  ? '${promo.scopeLabel} • ${promo.periodLabel ?? 'Berlaku sekarang'}'
+                  ? '${promo.scopeLabel} - ${promo.periodLabel ?? 'Berlaku sekarang'}'
                   : fallbackCopy.$3;
               final ctaText = promo != null ? 'Lihat Promo' : 'Cari Venue';
 
@@ -824,35 +825,38 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    titleText,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    subtitleText,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.86,
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      titleText,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.2,
                                       ),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      subtitleText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.86,
+                                        ),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -906,7 +910,7 @@ class _HomeScreenState extends State<HomeScreen> {
               width: active ? 22 : 6,
               height: 6,
               decoration: BoxDecoration(
-                color: active ? AppColors.primary : const Color(0xFFD0DBD4),
+                color: active ? AppColors.primary : Color(0xFFD0DBD4),
                 borderRadius: BorderRadius.circular(999),
               ),
             );
@@ -916,153 +920,46 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildVoucherCard() {
-    final highlightPromo = _promos.isNotEmpty ? _promos.first : null;
-    final title = highlightPromo != null
-        ? highlightPromo.name
-        : 'Voucher Spesial';
-    final subtitle = highlightPromo != null
-        ? '${highlightPromo.valueLabel ?? 'Diskon spesial'} • ${highlightPromo.scopeLabel}'
-        : 'Tukar poin atau klaim voucher untuk booking lebih hemat!';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
-      child: Material(
-        color: AppColors.lightGreen,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: InkWell(
-          onTap: highlightPromo != null
-              ? () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PromoDetailScreen(
-                      promoId: highlightPromo.id,
-                      initialPromo: highlightPromo,
-                    ),
-                  ),
-                )
-              : _handleVoucherCta,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.16),
-              ),
-            ),
-            child: Row(
-              children: [
-                const PromoTicketLogo(size: 46),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.darkGreen,
-                          height: 1.3,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                InkWell(
-                  onTap: _handleVoucherCta,
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Ambil',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(width: 4),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 13,
-                          color: Colors.white,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final dataFields = filteredFields;
-    final sports = _backendSports;
+    final recommendedVenues = allFields
+        .where((f) => f.rating > 0 || f.isOperational)
+        .toList()
+      ..sort((a, b) {
+        final ar = a.rating.compareTo(b.rating);
+        if (ar != 0) return -ar;
+        return a.name.compareTo(b.name);
+      });
+    final topRecommended = recommendedVenues.take(10).toList();
+    final showRecommended = searchQuery.trim().isEmpty && topRecommended.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       body: ArenaRefreshIndicator(
         onRefresh: () async {
-          setState(() {
-            futureNotifications = _loadNotifications();
-          });
-          await Future.wait([_loadVenues(), _loadCurrentLocation()]);
+          await _loadVenues();
+          await _loadUserName();
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 104),
+          padding: const EdgeInsets.only(bottom: 120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
               const SizedBox(height: 20),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.page,
-                ),
-                child: SectionHeader(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                child: const SectionHeader(
                   title: 'Kategori Olahraga',
-                  actionLabel: 'Lihat semua',
-                  onAction: _openNearbyVenues,
                 ),
               ),
               const SizedBox(height: 12),
               PointsCategoryCard(
                 points: userPoints,
                 selectedCategory: selectedCategory,
-                availableSports: sports,
+                availableSports: _backendSports,
                 onCategoryChanged: (category) {
                   setState(() {
                     selectedCategory = category;
@@ -1093,9 +990,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               else ...[
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.page,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
                   child: SectionHeader(
                     title: 'Promo Untuk Kamu',
                     subtitle: 'Penawaran spesial dari venue pilihan.',
@@ -1105,47 +1000,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 _buildPromoCarousel(),
-                const SizedBox(height: 16),
-                _buildVoucherCard(),
                 const SizedBox(height: 22),
-                if (searchQuery.trim().isEmpty &&
-                    recommendedVenues.isNotEmpty) ...[
+                if (showRecommended) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.page,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
                     child: SectionHeader(
                       title: 'Rekomendasi Venue',
-                      subtitle:
-                          'Pilihan terbaik berdasarkan rating & lokasimu.',
+                      subtitle: 'Pilihan terbaik berdasarkan rating & lokasimu.',
                       actionLabel: 'Lihat semua',
                       onAction: _openNearbyVenues,
                     ),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
-                    height: 232,
+                    height: 252,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.page,
-                      ),
-                      itemCount: recommendedVenues.length,
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                      itemCount: topRecommended.length,
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, index) {
-                        final field = recommendedVenues[index];
+                        final field = topRecommended[index];
                         return SizedBox(
-                          width: 186,
+                          width: 170,
                           child: VenueCard(
                             field: field,
-                            compact: true,
                             distanceMeters: _distanceTo(field),
-                            reason: _recommendationReason(field),
                             onTap: () => Navigator.push(
                               context,
-                              MaterialPageRoute(
-                                builder: (_) => DetailScreen(field: field),
-                              ),
+                              MaterialPageRoute(builder: (_) => DetailScreen(field: field)),
                             ),
                           ),
                         );
@@ -1155,9 +1038,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 22),
                 ],
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.page,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
                   child: SectionHeader(
                     title: _sortLabel(),
                     subtitle: _sortSubtitle(),
@@ -1168,17 +1049,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 12),
                 if (dataFields.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.page,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
                     child: AppEmptyState(
                       icon: Icons.search_off_rounded,
                       title: 'Venue tidak ditemukan',
-                      message:
-                          'Coba ubah kata kunci, kategori olahraga, atau urutan pencarian.',
-                      actionLabel: selectedCategory != 'Semua'
-                          ? 'Reset Filter'
-                          : null,
+                      message: 'Coba ubah kata kunci, kategori olahraga, atau urutan pencarian.',
+                      actionLabel: selectedCategory != 'Semua' ? 'Reset Filter' : null,
                       onAction: selectedCategory != 'Semua'
                           ? () {
                               setState(() {
@@ -1212,7 +1088,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          mainAxisExtent: 204 * textScale,
+          mainAxisExtent: 248 * textScale,
         ),
         itemBuilder: (context, index) {
           final field = fields[index];
@@ -1290,8 +1166,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     : 'Hai, siap main? 👋',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: context.appColors.surface,
                                   fontWeight: FontWeight.w800,
                                   fontSize: 21,
                                   height: 1.2,
@@ -1314,14 +1190,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       if (isLoadingLocation)
-                                        const Padding(
-                                          padding: EdgeInsets.only(right: 6),
+                                        Padding(
+                                          padding: const EdgeInsets.only(right: 6),
                                           child: SizedBox(
                                             width: 12,
                                             height: 12,
                                             child: CircularProgressIndicator(
                                               strokeWidth: 2,
-                                              color: Colors.white,
+                                              color: context.appColors.surface,
                                             ),
                                           ),
                                         )
@@ -1390,9 +1266,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   child: IconButton(
                                     padding: EdgeInsets.zero,
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.notifications_none_rounded,
-                                      color: Colors.white,
+                                      color: context.appColors.surface,
                                       size: 22,
                                     ),
                                     onPressed: () {
@@ -1436,8 +1312,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                       child: Text(
                                         count > 99 ? '99+' : '$count',
-                                        style: const TextStyle(
-                                          color: Colors.white,
+                                        style: TextStyle(
+                                          color: context.appColors.surface,
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -1448,42 +1324,42 @@ class _HomeScreenState extends State<HomeScreen> {
                             );
                           },
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         UserAvatar(
                           url: _userPhotoUrl,
                           radius: 21,
                           name: _userName,
                           onTap: widget.onProfileTap,
-                          backgroundColor: AppColors.lightGreen,
+                          backgroundColor: context.appColors.lightGreen,
                           foregroundColor: AppColors.primary,
                           borderColor: Colors.white.withValues(alpha: 0.45),
                           borderWidth: 1.5,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    SizedBox(height: 18),
                     Row(
                       children: [
                         Expanded(
                           child: Material(
-                            color: AppColors.surface,
+                            color: context.appColors.surface,
                             borderRadius: BorderRadius.circular(14),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(14),
                               onTap: _openNearbyVenues,
                               child: Container(
                                 height: 48,
-                                padding: const EdgeInsets.symmetric(
+                                padding: EdgeInsets.symmetric(
                                   horizontal: 14,
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.search_rounded,
-                                      color: AppColors.textSecondary,
+                                      color: context.appColors.textSecondary,
                                       size: 21,
                                     ),
-                                    const SizedBox(width: 10),
+                                    SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
                                         searchQuery.trim().isEmpty
@@ -1493,8 +1369,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           color: searchQuery.trim().isEmpty
-                                              ? AppColors.textSecondary
-                                              : AppColors.textPrimary,
+                                              ? context.appColors.textSecondary
+                                              : context.appColors.textPrimary,
                                           fontSize: 13.5,
                                           fontWeight: searchQuery.trim().isEmpty
                                               ? FontWeight.w400
@@ -1538,14 +1414,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                       size: 18,
                                       color: _sortBy == option.$1
                                           ? AppColors.primary
-                                          : AppColors.textSecondary,
+                                          : context.appColors.textSecondary,
                                     ),
-                                    const SizedBox(width: 10),
+                                    SizedBox(width: 10),
                                     Text(option.$2),
                                   ],
                                 ),
                               ),
-                            const PopupMenuDivider(),
+                            PopupMenuDivider(),
                             PopupMenuItem<String>(
                               value: '__reset__',
                               enabled: hasCustomSort,
@@ -1555,8 +1431,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Icons.restart_alt_rounded,
                                     size: 18,
                                     color: hasCustomSort
-                                        ? AppColors.textPrimary
-                                        : AppColors.textSecondary,
+                                        ? context.appColors.textPrimary
+                                        : context.appColors.textSecondary,
                                   ),
                                   const SizedBox(width: 10),
                                   const Text('Reset urutan'),
@@ -1577,9 +1453,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                     color: Colors.white.withValues(alpha: 0.25),
                                   ),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.tune_rounded,
-                                  color: Colors.white,
+                                  color: context.appColors.surface,
                                   size: 22,
                                 ),
                               ),

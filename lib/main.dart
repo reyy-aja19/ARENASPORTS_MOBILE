@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 
 // Import Screens
 import 'screens/login_screen.dart';
@@ -28,6 +28,7 @@ import 'firebase_options.dart';
 import 'services/deep_link_service.dart';
 import 'services/push_notification_service.dart';
 import 'services/session_service.dart';
+import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -36,11 +37,28 @@ import 'package:firebase_core/firebase_core.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await PushNotificationService.init();
-  await DeepLinkService.instance.init();
-  if (await SessionService.isLoggedIn()) {
-    await PushNotificationService.registerTokenIfPossible();
+  await ThemeService.instance.load();
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } catch (e) {
+    debugPrint('Firebase init gagal: $e');
+  }
+  try {
+    await PushNotificationService.init();
+  } catch (e) {
+    debugPrint('PushNotificationService init gagal: $e');
+  }
+  try {
+    await DeepLinkService.instance.init();
+  } catch (e) {
+    debugPrint('DeepLinkService init gagal: $e');
+  }
+  try {
+    if (await SessionService.isLoggedIn()) {
+      await PushNotificationService.registerTokenIfPossible();
+    }
+  } catch (e) {
+    debugPrint('Register FCM token startup gagal: $e');
   }
   runApp(const SportsFieldApp());
 }
@@ -50,42 +68,49 @@ class SportsFieldApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'ARENASPORTS',
-      debugShowCheckedModeBanner: false,
-      navigatorKey: appNavigatorKey,
-      builder: (context, child) => AppLockGate(
-        child: child ?? const SizedBox.shrink(),
-      ),
-      theme: AppTheme.light(),
-      initialRoute: '/',
-      routes: {
-        '/': (context) => const SplashScreen(),
-        '/login': (context) => const LoginScreen(),
-        '/register': (context) => const RegisterScreen(),
-        '/home': (context) => const MainNavigation(),
-        // REVISI: Route /schedule, /checkout, dan /payment dihapus dari sini
-        // karena sekarang menggunakan Navigator.push manual untuk mengirim data dinamis.
-        '/history': (context) => const HistoryScreen(),
-        '/success_auth': (context) => const SuccessAuthScreen(),
-        '/request-admin': (context) => const RequestAdminScreen(),
-        '/settings': (context) => const SettingsScreen(),
-        '/change-password': (context) => const ChangePasswordScreen(),
-        '/forgot-password': (context) => const ForgotPasswordScreen(),
-        '/reset-password': (context) {
-          final args = ModalRoute.of(context)?.settings.arguments;
-          String? email;
-          String? token;
-          if (args is Map) {
-            email = args['email']?.toString();
-            token = args['token']?.toString();
-          }
-          return ResetPasswordScreen(initialEmail: email, initialToken: token);
-        },
-        '/change-pin': (context) => const ChangePinScreen(),
-        '/terms': (context) => const TermsScreen(),
-        '/privacy': (context) => const PrivacyScreen(),
-        '/chatbot': (context) => const ChatbotScreen(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeService.instance.mode,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          title: 'ArenaSports',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: appNavigatorKey,
+          builder: (context, child) => AppLockGate(
+            child: child ?? const SizedBox.shrink(),
+          ),
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: mode,
+          initialRoute: '/',
+          routes: {
+            '/': (context) => const SplashScreen(),
+            '/login': (context) => const LoginScreen(),
+            '/register': (context) => const RegisterScreen(),
+            '/home': (context) => const MainNavigation(),
+            // REVISI: Route /schedule, /checkout, dan /payment dihapus dari sini
+            // karena sekarang menggunakan Navigator.push manual untuk mengirim data dinamis.
+            '/history': (context) => const HistoryScreen(),
+            '/success_auth': (context) => SuccessAuthScreen(),
+            '/request-admin': (context) => RequestAdminScreen(),
+            '/settings': (context) => const SettingsScreen(),
+            '/change-password': (context) => const ChangePasswordScreen(),
+            '/forgot-password': (context) => const ForgotPasswordScreen(),
+            '/reset-password': (context) {
+              final args = ModalRoute.of(context)?.settings.arguments;
+              String? email;
+              String? token;
+              if (args is Map) {
+                email = args['email']?.toString();
+                token = args['token']?.toString();
+              }
+              return ResetPasswordScreen(initialEmail: email, initialToken: token);
+            },
+            '/change-pin': (context) => const ChangePinScreen(),
+            '/terms': (context) => TermsScreen(),
+            '/privacy': (context) => PrivacyScreen(),
+            '/chatbot': (context) => const ChatbotScreen(),
+          },
+        );
       },
     );
   }
@@ -192,7 +217,10 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final double navReserve = 98 + (bottomInset > 0 ? bottomInset : 10.0);
     return Scaffold(
+      extendBody: true,
       body: Stack(
         children: [
           NotificationListener<ScrollNotification>(
@@ -205,17 +233,19 @@ class _MainNavigationState extends State<MainNavigation> {
             ),
           ),
           Positioned(
-            bottom: 14,
             right: 16,
+            bottom: navReserve,
             child: ArenoChatbotButton(showGreeting: _index == 0),
           ),
         ],
       ),
-      bottomNavigationBar: ArenaBottomNavBar(
-        currentIndex: _index,
-        onTap: _onNavTap,
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: ArenaBottomNavBar(
+          currentIndex: _index,
+          onTap: _onNavTap,
+        ),
       ),
     );
   }
 }
-

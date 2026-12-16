@@ -105,8 +105,8 @@ class _TicketScreenState extends State<TicketScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: const ArenaAppBar(
+      backgroundColor: context.appColors.background,
+      appBar: ArenaAppBar(
         title: 'Detail Booking',
         centerTitle: false,
       ),
@@ -114,23 +114,23 @@ class _TicketScreenState extends State<TicketScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const DetailPageSkeleton();
+            return DetailPageSkeleton();
           }
           if (snapshot.hasError) {
             final error = snapshot.error;
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(24),
                 child: AppSurfaceCard(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.error_outline_rounded, color: AppColors.errorRed, size: 36),
-                      const SizedBox(height: 10),
+                      Icon(Icons.error_outline_rounded, color: AppColors.errorRed, size: 36),
+                      SizedBox(height: 10),
                       Text(
                         error is ApiException ? error.message : 'Tiket gagal dimuat.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: context.appColors.textSecondary),
                       ),
                       const SizedBox(height: 10),
                       TextButton(
@@ -146,7 +146,7 @@ class _TicketScreenState extends State<TicketScreen> {
 
           final ticket = snapshot.data;
           if (ticket == null) {
-            return const Center(child: Text('Tiket tidak tersedia.'));
+            return Center(child: Text('Tiket tidak tersedia.'));
           }
 
           final booking = ticket.booking;
@@ -160,15 +160,15 @@ class _TicketScreenState extends State<TicketScreen> {
               await future;
             },
             child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 28),
             child: Column(
               children: [
                 Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.appColors.surface,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: context.appColors.border),
                     boxShadow: AppShadows.soft,
                   ),
                   child: Column(
@@ -212,12 +212,12 @@ class _TicketScreenState extends State<TicketScreen> {
                                     booking.venueName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                                   ),
-                                  const SizedBox(height: 2),
+                                  SizedBox(height: 2),
                                   Text(
                                     booking.courtName,
-                                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
+                                    style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
                                   ),
                                 ],
                               ),
@@ -227,16 +227,16 @@ class _TicketScreenState extends State<TicketScreen> {
                       ),
 
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                        padding: EdgeInsets.fromLTRB(20, 18, 20, 20),
                         child: Column(
                           children: [
                             // Booking ID
                             Row(
                               children: [
-                                const Expanded(
-                                  child: Text('ID Booking', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                Expanded(
+                                  child: Text('ID Booking', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
                                 ),
-                                Text(booking.bookingCode, style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                                Text(booking.bookingCode, style: TextStyle(fontWeight: FontWeight.w800, color: context.appColors.textPrimary)),
                                 const SizedBox(width: 4),
                                 InkWell(
                                   onTap: () async {
@@ -244,73 +244,73 @@ class _TicketScreenState extends State<TicketScreen> {
                                     await Clipboard.setData(ClipboardData(text: booking.bookingCode));
                                     if (!mounted) return;
                                     messenger.showSnackBar(
-                                      const SnackBar(content: Text('Kode booking disalin')),
+                                      SnackBar(content: Text('Kode booking disalin')),
                                     );
                                   },
                                   borderRadius: BorderRadius.circular(8),
-                                  child: const Padding(
+                                  child: Padding(
                                     padding: EdgeInsets.all(4),
                                     child: Icon(Icons.copy_rounded, size: 16, color: AppColors.primary),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 16),
+                            SizedBox(height: 16),
                             _dashedDivider(),
-                            const SizedBox(height: 16),
+                            SizedBox(height: 16),
 
                             // QR / status
                             if (canShowQr) ...[
                               Container(
-                                padding: const EdgeInsets.all(14),
+                                padding: EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: AppColors.background,
+                                  color: context.appColors.background,
                                   borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(color: context.appColors.border),
                                 ),
                                 child: Image.network(
                                   'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(ticket.qrPayload)}',
                                   width: 180,
                                   height: 180,
-                                  errorBuilder: (context, error, stackTrace) => const SizedBox(
+                                  errorBuilder: (context, error, stackTrace) => SizedBox(
                                     width: 180, height: 180,
-                                    child: Icon(Icons.qr_code_2_rounded, size: 110, color: AppColors.textSecondary),
+                                    child: Icon(Icons.qr_code_2_rounded, size: 110, color: context.appColors.textSecondary),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              const Text('KODE TIKET', style: TextStyle(fontSize: 10.5, letterSpacing: 1.4, color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 4),
+                              SizedBox(height: 10),
+                              Text('KODE TIKET', style: TextStyle(fontSize: 10.5, letterSpacing: 1.4, color: context.appColors.textSecondary, fontWeight: FontWeight.w700)),
+                              SizedBox(height: 4),
                               SelectableText(
                                 ticket.ticketCode,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 2, color: AppColors.primary),
+                                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 2, color: AppColors.primary),
                               ),
-                              const SizedBox(height: 16),
+                              SizedBox(height: 16),
                               _dashedDivider(),
-                              const SizedBox(height: 16),
+                              SizedBox(height: 16),
                             ] else ...[
                               Container(
                                 width: double.infinity,
-                                padding: const EdgeInsets.all(14),
+                                padding: EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF8FAF9),
+                                  color: Color(0xFFF8FAF9),
                                   borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: AppColors.border),
+                                  border: Border.all(color: context.appColors.border),
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(
                                       booking.isCancelled ? Icons.cancel_outlined : Icons.info_outline_rounded,
-                                      color: booking.isCancelled ? AppColors.errorRed : AppColors.textSecondary,
+                                      color: booking.isCancelled ? AppColors.errorRed : context.appColors.textSecondary,
                                     ),
-                                    const SizedBox(width: 10),
+                                    SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
                                         booking.isCancelled
                                             ? 'QR tiket tidak tersedia karena booking dibatalkan/kedaluwarsa.'
                                             : 'QR tiket akan tersedia setelah pembayaran dikonfirmasi.',
-                                        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.4),
+                                        style: TextStyle(fontSize: 12.5, color: context.appColors.textSecondary, height: 1.4),
                                       ),
                                     ),
                                   ],
@@ -330,7 +330,7 @@ class _TicketScreenState extends State<TicketScreen> {
                             _infoRow(Icons.info_outline_rounded, 'Status Booking', booking.bookingStatusLabel),
 
                             if (booking.discountAmount > 0) ...[
-                              const SizedBox(height: 4),
+                              SizedBox(height: 4),
                               _infoRow(Icons.local_offer_outlined, 'Diskon', '-Rp ${booking.discountAmount}'),
                             ],
                           ],
@@ -339,13 +339,13 @@ class _TicketScreenState extends State<TicketScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 Text(
                   canShowQr
                       ? 'Tunjukkan QR/kode tiket ini ke admin venue saat check-in.'
                       : 'Simpan detail booking ini. Gunakan menu di Riwayat Booking untuk tindakan lanjutan.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.5),
+                  style: TextStyle(fontSize: 12.5, color: context.appColors.textSecondary, height: 1.5),
                 ),
                 if (canShowQr) ...[
                   const SizedBox(height: 16),
@@ -376,7 +376,7 @@ class _TicketScreenState extends State<TicketScreen> {
         (i) => Expanded(
           child: Container(
             height: 1,
-            color: i.isEven ? const Color(0xFFD9E2DD) : Colors.transparent,
+            color: i.isEven ? Color(0xFFD9E2DD) : Colors.transparent,
           ),
         ),
       ),
@@ -385,21 +385,21 @@ class _TicketScreenState extends State<TicketScreen> {
 
   Widget _infoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: EdgeInsets.symmetric(vertical: 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 17, color: AppColors.textSecondary),
-          const SizedBox(width: 10),
+          Icon(icon, size: 17, color: context.appColors.textSecondary),
+          SizedBox(width: 10),
           SizedBox(
             width: 120,
-            child: Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+            child: Text(label, style: TextStyle(fontSize: 12.5, color: context.appColors.textSecondary)),
           ),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.appColors.textPrimary),
             ),
           ),
         ],

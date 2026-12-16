@@ -4,7 +4,6 @@ import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
 import '../utils/auth_guard.dart';
-import '../constants/reward_rules.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/top_banner.dart';
@@ -27,6 +26,7 @@ class CheckoutScreen extends StatefulWidget {
   final int bonusHours;
   final List<Map<String, String>> bonusSlots;
   final String? selectedPromoName;
+  final int? discountVoucherId;
 
   const CheckoutScreen({
     super.key,
@@ -46,6 +46,7 @@ class CheckoutScreen extends StatefulWidget {
     this.bonusHours = 0,
     this.bonusSlots = const [],
     this.selectedPromoName,
+    this.discountVoucherId,
   });
 
   @override
@@ -61,11 +62,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   int? _selectedVoucherId;
   bool _loadingVouchers = true;
   Object? _promoId;
+  String _discountTab = 'promo'; // 'promo' | 'voucher'
 
   @override
   void initState() {
     super.initState();
     _promoId = widget.promoId;
+    _selectedVoucherId = widget.discountVoucherId;
+    _discountTab = widget.discountVoucherId != null
+        ? 'voucher'
+        : (widget.promoId != null ? 'promo' : 'voucher');
     _loadDiscountVouchers();
   }
 
@@ -99,30 +105,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return int.tryParse(digits) ?? 0;
   }
 
-  Map<String, dynamic>? get _selectedVoucher {
-    if (_selectedVoucherId == null) return null;
-    for (final v in _discountVouchers) {
-      if ((v['id'] as num?)?.toInt() == _selectedVoucherId) return v;
-    }
-    return null;
-  }
+  // Diskon promo berasal dari hasil quote backend (dikirim dari detail).
+  // Diskon voucher TIDAK dihitung lokal sebagai sumber kebenaran; backend yang memvalidasi saat create booking.
+  int get _promoDiscountAmount => (_promoId != null) ? (widget.discountAmount ?? 0) : 0;
 
-  int get _discountAmount {
-    if (_promoId != null) return widget.discountAmount ?? 0;
-    final v = _selectedVoucher;
-    if (v == null) return 0;
-    final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
-    if (percent <= 0) return 0;
-    return (_originalTotal * percent / 100).floor();
-  }
-
-  int get _finalTotal {
+  int get _displayTotal {
     if (_promoId != null && widget.totalPrice != null) return widget.totalPrice!;
-    final total = _originalTotal - _discountAmount;
-    return total < 0 ? 0 : total;
+    // Untuk voucher, tampilkan harga asli sebagai estimasi sebelum validasi server.
+    return _originalTotal;
   }
 
   bool get _hasPromo => _promoId != null;
+  bool get _hasVoucher => _selectedVoucherId != null;
 
   String _formatRupiah(int value) {
     final s = value.toString();
@@ -257,25 +251,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: const ArenaAppBar(
+      backgroundColor: context.appColors.background,
+      appBar: ArenaAppBar(
         title: 'Konfirmasi Pesanan',
         centerTitle: false,
       ),
       body: ArenaRefreshIndicator(
         onRefresh: _loadDiscountVouchers,
         child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // --- Ringkasan Pesanan ---
             _sectionTitle("Ringkasan Pesanan", Icons.receipt_long_outlined),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.appColors.surface,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
@@ -312,53 +306,61 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ],
                   _divider(),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
                         Container(
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: AppColors.lightGreen,
+                            color: context.appColors.lightGreen,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.payments_outlined,
                             size: 16,
                             color: AppColors.primary,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        const Expanded(
+                        SizedBox(width: 12),
+                        Expanded(
                           child: Text(
                             "Total Pembayaran",
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: context.appColors.textPrimary,
                             ),
                           ),
                         ),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            if (_discountAmount > 0)
+                            if (_promoDiscountAmount > 0)
                               Text(
                                 _formatRupiah(_originalTotal),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.textSecondary,
+                                  color: context.appColors.textSecondary,
                                   decoration: TextDecoration.lineThrough,
                                 ),
                               ),
                             Text(
-                              _formatRupiah(_finalTotal),
-                              style: const TextStyle(
+                              _formatRupiah(_displayTotal),
+                              style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primary,
                               ),
                             ),
+                            if (_hasVoucher && !_hasPromo)
+                              Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'Diskon voucher diverifikasi server',
+                                  style: TextStyle(fontSize: 10.5, color: context.appColors.textSecondary),
+                                ),
+                              ),
                           ],
                         ),
                       ],
@@ -368,109 +370,111 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
 
-            const SizedBox(height: 14),
+            SizedBox(height: 24),
+
+            _sectionTitle('Promo & Voucher', Icons.local_offer_outlined),
+            SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.lightGreen,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBFE5CB)),
+                color: context.appColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: context.appColors.border),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.stars_rounded, color: AppColors.primary, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Anda akan mendapatkan +${RewardRules.kBookingRewardPoints} Poin dari transaksi booking ini setelah pembayaran berhasil.',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600, height: 1.35),
-                    ),
+                  Row(
+                    children: [
+                      _discountTabChip('promo', 'Promo Venue'),
+                      SizedBox(width: 8),
+                      _discountTabChip('voucher', 'Voucher Reward'),
+                    ],
                   ),
+                  SizedBox(height: 12),
+                  Text(
+                    'Pilih salah satu. Promo dan voucher tidak dapat digabung.',
+                    style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+                  ),
+                  SizedBox(height: 12),
+                  if (_discountTab == 'promo') ...[
+                    if (_hasPromo)
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: context.appColors.lightGreen.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Color(0xFFBFE5CB)),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(widget.selectedPromoName ?? 'Promo dipilih', style: TextStyle(fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
+                          if ((widget.promoLabel ?? '').isNotEmpty)
+                            Padding(padding: EdgeInsets.only(top: 4), child: Text(widget.promoLabel!, style: TextStyle(fontSize: 12, color: Color(0xFF166534)))),
+                          if (_promoDiscountAmount > 0)
+                            Padding(padding: EdgeInsets.only(top: 4), child: Text('Diskon: -${_formatRupiah(_promoDiscountAmount)} (dari perhitungan server)', style: TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600))),
+                          if (widget.bonusHours > 0)
+                            Padding(padding: EdgeInsets.only(top: 6), child: Text('Bonus: Gratis +${widget.bonusHours} jam', style: TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600))),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => setState(() => _promoId = null),
+                              child: Text('Hapus promo'),
+                            ),
+                          ),
+                        ]),
+                      )
+                    else
+                      Text(
+                        'Belum ada promo dipilih. Pilih promo dari halaman detail lapangan sebelum checkout.',
+                        style: TextStyle(color: context.appColors.textSecondary, fontSize: 13),
+                      ),
+                  ] else ...[
+                    if (_loadingVouchers)
+                      Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                      )
+                    else if (_discountVouchers.isEmpty)
+                      Text('Belum ada voucher diskon yang bisa dipakai untuk venue ini.', style: TextStyle(color: context.appColors.textSecondary, fontSize: 13))
+                    else
+                      DropdownButtonFormField<int?>(
+                        initialValue: _selectedVoucherId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                        hint: const Text('Pilih voucher reward'),
+                        items: [
+                          const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
+                          ..._discountVouchers.map((v) {
+                            final id = (v['id'] as num?)?.toInt();
+                            final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
+                            final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
+                            final venue = (v['venue'] ?? 'ARENASPORTS').toString();
+                            final isGlobal = (v['venue_id'] == null || (v['venue_id'] as num?)?.toInt() == 0);
+                            final badge = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
+                            return DropdownMenuItem<int?>(
+                              value: id,
+                              child: Text('$title ($percent%) - $badge', overflow: TextOverflow.ellipsis),
+                            );
+                          }),
+                        ],
+                        onChanged: (value) => setState(() {
+                          _selectedVoucherId = value;
+                          if (value != null) _promoId = null;
+                        }),
+                      ),
+                    if (_hasVoucher) ...[
+                      SizedBox(height: 8),
+                      Text(
+                        'Voucher dipilih. Potongan akhir dihitung dan divalidasi oleh server saat booking dikonfirmasi.',
+                        style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
-
-            const SizedBox(height: 24),
-
-            if (_hasPromo) ...[
-              _sectionTitle('Promo Dipakai', Icons.local_offer_outlined),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FAF3),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFBFE5CB)),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.selectedPromoName ?? 'Promo', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                  if ((widget.promoLabel ?? '').isNotEmpty)
-                    Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.promoLabel!, style: const TextStyle(fontSize: 12, color: Color(0xFF166534)))),
-                  if (widget.bonusHours > 0)
-                    Padding(padding: const EdgeInsets.only(top: 6), child: Text('Bonus: Gratis +${widget.bonusHours} jam', style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600))),
-                  const SizedBox(height: 8),
-                  Text('Promo tidak dapat digabung dengan voucher.', style: TextStyle(fontSize: 12, color: AppColors.textPrimary)),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => setState(() => _promoId = null),
-                      child: const Text('Hapus promo'),
-                    ),
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 24),
-            ],
-
-            _sectionTitle('Voucher Diskon', Icons.confirmation_number_outlined),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: _loadingVouchers
-                  ? const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                    )
-                  : _hasPromo
-                      ? Text('Voucher tidak bisa dipakai bersama promo. Hapus promo jika ingin memakai voucher.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13))
-                      : _discountVouchers.isEmpty
-                          ? Text('Belum ada voucher diskon yang bisa dipakai.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13))
-                          : DropdownButtonFormField<int?>(
-                              initialValue: _selectedVoucherId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
-                              hint: const Text('Pilih voucher diskon'),
-                              items: [
-                                const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
-                                ..._discountVouchers.map((v) {
-                                  final id = (v['id'] as num?)?.toInt();
-                                  final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
-                                  final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
-                                  final venue = (v['venue'] ?? 'Semua venue').toString();
-                                  return DropdownMenuItem<int?>(
-                                    value: id,
-                                    child: Text('$title ($percent%) - $venue', overflow: TextOverflow.ellipsis),
-                                  );
-                                }),
-                              ],
-                              onChanged: (value) => setState(() {
-                                _selectedVoucherId = value;
-                                if (value != null) _promoId = null;
-                              }),
-                            ),
-            ),
-            if (_discountAmount > 0) ...[
-              const SizedBox(height: 8),
-              Text('Diskon: -${_formatRupiah(_discountAmount)}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
-            ],
 
             const SizedBox(height: 24),
 
@@ -479,15 +483,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               "Metode Pembayaran",
               Icons.account_balance_wallet_outlined,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             _paymentOption(
               value: 'Midtrans',
               title: 'Midtrans',
               subtitle: 'Pembayaran online (QRIS, transfer, e-wallet)',
               icon: Icons.credit_card_rounded,
-              accent: const Color(0xFF2563EB),
+              accent: Color(0xFF2563EB),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             _paymentOption(
               value: 'Cash',
               title: 'Bayar di Tempat',
@@ -496,30 +500,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               accent: AppColors.primary,
             ),
 
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
 
             // --- Catatan keamanan ---
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.lightGreen,
+                color: context.appColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.lock_outline_rounded,
                     size: 16,
                     color: AppColors.primary,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       "Transaksi aman dan terenkripsi. Booking berstatus Menunggu "
                       "sampai pembayaran dikonfirmasi admin venue.",
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textPrimary,
+                        color: context.appColors.textPrimary,
                         height: 1.35,
                       ),
                     ),
@@ -532,14 +536,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
       ),
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: EdgeInsets.fromLTRB(20, 10, 20, 12),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.appColors.surface,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 12,
-              offset: const Offset(0, -4),
+              offset: Offset(0, -4),
             ),
           ],
         ),
@@ -550,15 +554,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             children: [
               SizedBox(
                 width: double.infinity,
-                height: 54,
+                height: 50,
                 child: ElevatedButton.icon(
                   onPressed: _isLoading ? null : _handlePayment,
                   icon: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
-                            color: AppColors.surface,
+                            color: context.appColors.surface,
                             strokeWidth: 2,
                           ),
                         )
@@ -574,8 +578,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         : (paymentMethod == 'Midtrans'
                               ? 'Lanjut ke Pembayaran'
                               : 'Konfirmasi Booking'),
-                    style: const TextStyle(
-                      color: AppColors.surface,
+                    style: TextStyle(
+                      color: context.appColors.surface,
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
                     ),
@@ -583,7 +587,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.border,
+                    disabledBackgroundColor: context.appColors.border,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -591,10 +595,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
-                height: 42,
                 child: OutlinedButton.icon(
                   onPressed: _isLoading ? null : _cancelCheckout,
                   icon: const Icon(
@@ -625,18 +628,52 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  Widget _discountTabChip(String value, String label) {
+    final selected = _discountTab == value;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() {
+          _discountTab = value;
+          if (value == 'promo') {
+            _selectedVoucherId = null;
+          } else {
+            _promoId = null;
+          }
+        }),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : context.appColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: selected ? AppColors.primary : context.appColors.border),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : context.appColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _sectionTitle(String text, IconData icon) {
     return Row(
       children: [
         Icon(icon, size: 18, color: AppColors.primary),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 16,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
             overflow: TextOverflow.ellipsis,
           ),
@@ -645,11 +682,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _divider() => const Divider(height: 1, color: Color(0xFFEEF2EF));
+  Widget _divider() => Divider(height: 1, color: Color(0xFFEEF2EF));
 
   Widget _summaryRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -657,27 +694,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: AppColors.lightGreen,
+              color: context.appColors.lightGreen,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, size: 16, color: AppColors.primary),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: context.appColors.textPrimary,
                   ),
                 ),
               ],
@@ -700,13 +737,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       onTap: () => setState(() => paymentMethod = value),
       borderRadius: BorderRadius.circular(14),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(14),
+        duration: Duration(milliseconds: 180),
+        padding: EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: selected ? accent.withValues(alpha: 0.05) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? accent : AppColors.border,
+            color: selected ? accent : context.appColors.border,
             width: selected ? 1.6 : 1,
           ),
           boxShadow: selected
@@ -730,39 +767,39 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               child: Icon(icon, color: accent, size: 22),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: AppColors.textPrimary,
+                      color: context.appColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     subtitle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: context.appColors.textSecondary,
                       height: 1.3,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Container(
               width: 22,
               height: 22,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: selected ? accent : AppColors.textSecondary,
+                  color: selected ? accent : context.appColors.textSecondary,
                   width: 2,
                 ),
               ),

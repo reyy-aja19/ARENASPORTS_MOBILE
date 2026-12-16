@@ -65,7 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final source = await showModalBottomSheet<ImageSource>(
         context: context,
-        backgroundColor: Colors.white,
+        backgroundColor: context.appColors.surface,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
@@ -276,36 +276,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_isLoading) {
 
     return Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('Edit Profil')),
-        body: const ProfileSkeleton(),
+        backgroundColor: context.appColors.background,
+        appBar: AppBar(title: Text('Edit Profil')),
+        body: ProfileSkeleton(),
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
-        title: const Text('Edit Profil'),
+        title: Text('Edit Profil'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(20),
           child: Column(
             children: [
               Container(
-                padding: const EdgeInsets.all(22),
+                padding: EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.appColors.surface,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.04),
                       blurRadius: 18,
-                      offset: const Offset(0, 10),
+                      offset: Offset(0, 10),
                     ),
                   ],
                 ),
@@ -316,15 +316,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         _buildAvatarPreview(),
                         Container(
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: AppColors.primary,
                             shape: BoxShape.circle,
                           ),
                           child: IconButton(
                             onPressed: _pickAvatar,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.camera_alt,
-                              color: Colors.white,
+                              color: context.appColors.surface,
                               size: 20,
                             ),
                           ),
@@ -335,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       'Foto profil',
                       style: TextStyle(
-                        color: Colors.grey.shade600,
+                        color: context.appColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -349,8 +349,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _removePhoto = true;
                           });
                         },
-                        icon: const Icon(Icons.delete_outline, size: 18),
-                        label: const Text('Hapus foto'),
+                        icon: Icon(Icons.delete_outline, size: 18),
+                        label: Text('Hapus foto'),
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.red.shade600,
                         ),
@@ -358,11 +358,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.appColors.surface,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
@@ -464,14 +464,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
+                          borderSide: BorderSide(
                             color: AppColors.primary,
                             width: 1.5,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    SizedBox(height: 18),
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -485,8 +485,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         child: _isSaving
-                            ? const CircularProgressIndicator(
-                                color: Colors.white,
+                            ? CircularProgressIndicator(
+                                color: context.appColors.surface,
                               )
                             : const Text(
                                 'Simpan Perubahan',

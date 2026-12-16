@@ -246,7 +246,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           final f = _bookingFilters[i];
           final selected = _statusFilter == f.$1;
           return AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: Duration(milliseconds: 180),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               boxShadow: selected
@@ -254,7 +254,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       BoxShadow(
                         color: AppColors.primary.withValues(alpha: 0.22),
                         blurRadius: 10,
-                        offset: const Offset(0, 4),
+                        offset: Offset(0, 4),
                       ),
                     ]
                   : const [],
@@ -266,16 +266,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onSelected: (_) => setState(() => _statusFilter = f.$1),
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF475569),
+                color: selected ? Colors.white : Color(0xFF475569),
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
               ),
-              backgroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              backgroundColor: context.appColors.surface,
+              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               side: BorderSide(
                 color: selected
                     ? AppColors.primary
-                    : AppColors.border,
+                    : context.appColors.border,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
@@ -283,7 +283,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           );
         },
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        separatorBuilder: (_, _) => SizedBox(width: 10),
         itemCount: _bookingFilters.length,
       ),
     );
@@ -292,13 +292,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Riwayat Booking',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.appColors.surface,
         foregroundColor: Colors.black,
         elevation: 0,
         scrolledUnderElevation: 0.5,
@@ -345,7 +345,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   ? error.message
                                   : 'Gagal memuat data: $error',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.grey.shade700),
+                              style: TextStyle(color: context.appColors.textSecondary),
                             ),
                             const SizedBox(height: 8),
                             TextButton.icon(
@@ -465,16 +465,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
         : 'Yuk mulai booking lapangan favoritmu dan main bareng teman.';
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+      padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.appColors.border),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F2D22).withValues(alpha: 0.05),
+            color: Color(0xFF0F2D22).withValues(alpha: 0.05),
             blurRadius: 18,
-            offset: const Offset(0, 8),
+            offset: Offset(0, 8),
           ),
         ],
       ),
@@ -484,24 +484,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Container(
             width: 96,
             height: 96,
-            decoration: const BoxDecoration(
-              color: AppColors.lightGreen,
+            decoration: BoxDecoration(
+              color: context.appColors.lightGreen,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.sports_soccer_rounded,
               color: AppColors.primary,
               size: 44,
             ),
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: 18),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -577,9 +577,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.appColors.border),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF0F2D22).withValues(alpha: 0.06),
@@ -594,7 +594,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         children: [
           _buildCardImage(booking, images, statusColor),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -609,10 +609,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             booking.courtName,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
+                              color: context.appColors.textPrimary,
                               height: 1.2,
                             ),
                           ),
@@ -862,7 +862,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               imageUrl.isNotEmpty ? imageUrl : null,
               fit: BoxFit.cover,
               fallbackIcon: Icons.sports_soccer_rounded,
-              fallbackIconColor: Colors.grey.shade400,
+              fallbackIconColor: context.appColors.textSecondary,
               backgroundColor: const Color(0xFFE9EFEC),
             ),
             DecoratedBox(
@@ -903,16 +903,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.photo_library_outlined,
                         size: 12,
-                        color: Colors.white,
+                        color: context.appColors.surface,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '${images.length} foto',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.appColors.surface,
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                         ),
@@ -932,8 +932,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       booking.venueName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.appColors.surface,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         shadows: [Shadow(blurRadius: 8, color: Colors.black45)],
@@ -1205,7 +1205,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade700,
+                  color: context.appColors.textSecondary,
                 ),
               ),
             ],
@@ -1237,7 +1237,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               'Tiket dan struk tersedia setelah pembayaran dikonfirmasi.',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
             ),
           ),
       ],
@@ -1247,7 +1247,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   ButtonStyle _outlineStyle(Color color) {
     return OutlinedButton.styleFrom(
       foregroundColor: color,
-      disabledForegroundColor: Colors.grey.shade400,
+      disabledForegroundColor: context.appColors.textSecondary,
       side: BorderSide(color: color.withValues(alpha: 0.45)),
       padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1260,12 +1260,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Perpanjangan Tidak Tersedia'),
+        title: Text('Perpanjangan Tidak Tersedia'),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK'),
+            child: Text('OK'),
           ),
         ],
       ),
@@ -1283,7 +1283,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.appColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1301,34 +1301,34 @@ class _HistoryScreenState extends State<HistoryScreen> {
             maxChildSize: 0.95,
             builder: (_, controller) => ListView(
               controller: controller,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 24),
               children: [
                 Center(
                   child: Container(
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
+                      color: context.appColors.border,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Detail Booking',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                          color: context.appColors.textPrimary,
                         ),
                       ),
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: Icon(Icons.close_rounded),
                     ),
                   ],
                 ),
@@ -1344,20 +1344,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                 ],
                 Text(
                   booking.courtName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: context.appColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   booking.venueName,
-                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                  style: TextStyle(color: context.appColors.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -1404,20 +1404,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     booking.payment!.transactionId!.isNotEmpty)
                   _detailTile('ID Transaksi', booking.payment!.transactionId!),
                 if (booking.extensions.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  const Text(
+                  SizedBox(height: 10),
+                  Text(
                     'Riwayat Perpanjangan',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   ...booking.extensions.map(
                     (e) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(10),
+                      margin: EdgeInsets.only(bottom: 8),
+                      padding: EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.appColors.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1536,7 +1536,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   'Tiket adalah bukti hak penggunaan lapangan untuk check-in. Struk adalah bukti transaksi pembayaran.',
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.grey.shade600,
+                    color: context.appColors.textSecondary,
                     height: 1.4,
                   ),
                 ),
@@ -1558,7 +1558,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             width: 130,
             child: Text(
               label,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
             ),
           ),
           Expanded(
@@ -1592,7 +1592,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           icon: Icon(icon, size: 18),
           style: OutlinedButton.styleFrom(
             foregroundColor: color,
-            disabledForegroundColor: Colors.grey.shade400,
+            disabledForegroundColor: context.appColors.textSecondary,
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
             side: BorderSide(color: color.withValues(alpha: 0.35)),
@@ -1741,7 +1741,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         title: const Text('Batalkan Booking'),
         content: Text(
           'Batalkan booking ini? Status booking akan menjadi Dibatalkan.',
-          style: TextStyle(color: Colors.grey.shade700),
+          style: TextStyle(color: context.appColors.textSecondary),
         ),
         actions: [
           TextButton(
@@ -1830,7 +1830,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            title: const Row(
+            title: Row(
               children: [
                 Icon(Icons.more_time_rounded, color: AppColors.primary),
                 SizedBox(width: 8),
@@ -1849,9 +1849,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(12),
+                    padding: EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.background,
+                      color: context.appColors.background,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -1859,47 +1859,47 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       children: [
                         Text(
                           booking.courtName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                            color: AppColors.textPrimary,
+                            color: context.appColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        SizedBox(height: 4),
                         Text(
                           '${booking.bookingDate} - ${booking.timeLabel}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade700,
+                            color: context.appColors.textSecondary,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
+                  SizedBox(height: 14),
+                  Text(
                     'Voucher Jam Bermain (opsional)',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      color: context.appColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   if (playtimeVouchers.isEmpty)
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(12),
+                      padding: EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.appColors.border),
                       ),
                       child: Text(
                         'Belum ada voucher jam bermain yang bisa dipakai untuk venue ini.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey.shade600,
+                          color: context.appColors.textSecondary,
                         ),
                       ),
                     )
@@ -1944,16 +1944,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         }
                       }),
                     ),
-                  const SizedBox(height: 14),
-                  const Text(
+                  SizedBox(height: 14),
+                  Text(
                     'Pilih tambahan durasi',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      color: context.appColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -1963,13 +1963,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         onTap: () => setDialogState(() => selectedHours--),
                       ),
                       Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 20),
-                        padding: const EdgeInsets.symmetric(
+                        margin: EdgeInsets.symmetric(horizontal: 20),
+                        padding: EdgeInsets.symmetric(
                           horizontal: 24,
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.lightGreen,
+                          color: context.appColors.lightGreen,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
@@ -1988,7 +1988,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Center(
                     child: Text(
                       selectedVoucherId == null
@@ -1996,40 +1996,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           : 'Durasi mengikuti voucher',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade500,
+                        color: context.appColors.textSecondary,
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.lightGreen,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFBFE5CB)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.stars_rounded,
-                          color: AppColors.primary,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Anda akan mendapatkan +${RewardRules.kBookingRewardPoints} Poin dari transaksi perpanjangan ini setelah berhasil.',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF166534),
-                              fontWeight: FontWeight.w600,
-                              height: 1.35,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ],
@@ -2241,15 +2209,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+          color: enabled ? Colors.white : Color(0xFFF3F4F6),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: enabled ? AppColors.primary : AppColors.border,
+            color: enabled ? AppColors.primary : context.appColors.border,
           ),
         ),
         child: Icon(
           icon,
-          color: enabled ? AppColors.primary : Colors.grey.shade400,
+          color: enabled ? AppColors.primary : context.appColors.textSecondary,
         ),
       ),
     );

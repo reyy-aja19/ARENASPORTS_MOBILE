@@ -151,14 +151,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         : _slots.any((slot) => slot.available);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: ArenaAppBar(
         title: 'Pilih Jadwal',
         centerTitle: false,
         actions: [
           IconButton(
             onPressed: _fetchSlots,
-            icon: const Icon(Icons.refresh, color: AppColors.primary),
+            icon: Icon(Icons.refresh, color: AppColors.primary),
             tooltip: 'Muat ulang',
           ),
         ],
@@ -167,10 +167,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 5),
             child: Text(
               "${widget.namaLapangan}\nPilih hingga $_maxHours jam berurutan",
-              style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 14, color: context.appColors.textSecondary),
             ),
           ),
           const Padding(
@@ -304,16 +304,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         borderColor = Colors.red.shade400;
                         textColor = Colors.white;
                       } else if (isPast) {
-                        bgColor = Colors.grey.shade300;
-                        borderColor = Colors.grey.shade400;
-                        textColor = Colors.grey.shade600;
+                        bgColor = context.appColors.border;
+                        borderColor = context.appColors.textSecondary;
+                        textColor = context.appColors.textSecondary;
                       } else if (isSelected) {
                         bgColor = AppColors.primary;
-                        borderColor = Colors.grey.shade300;
+                        borderColor = context.appColors.border;
                         textColor = Colors.white;
                       } else {
                         bgColor = Colors.white;
-                        borderColor = Colors.grey.shade300;
+                        borderColor = context.appColors.border;
                         textColor = Colors.black;
                       }
 
@@ -373,11 +373,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                   ),
                                 ),
                                 if (isBooked)
-                                  const Text(
+                                  Text(
                                     "Booked",
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: Colors.white,
+                                      color: context.appColors.surface,
                                     ),
                                   ),
                                 if (isPast && !isBooked)
@@ -385,7 +385,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     "Lewat",
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: Colors.grey.shade600,
+                                      color: context.appColors.textSecondary,
                                     ),
                                   ),
                               ],
@@ -412,8 +412,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 _selectedTimes.isEmpty
                     ? "Pilih Jam"
                     : "Konfirmasi ${_selectedTimes.length} Jam",
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.appColors.surface,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),

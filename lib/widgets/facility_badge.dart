@@ -102,7 +102,7 @@ class FacilityBadge extends StatelessWidget {
             height: size,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.appColors.surface,
               shape: BoxShape.circle,
               border: Border.all(color: const Color(0xFFE7ECE9)),
               boxShadow: [

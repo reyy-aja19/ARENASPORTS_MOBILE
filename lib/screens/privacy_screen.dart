@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 class PrivacyScreen extends StatelessWidget {
-  const PrivacyScreen({super.key});
+  PrivacyScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(title: const Text("Kebijakan Privasi")),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -37,12 +37,12 @@ class PrivacyScreen extends StatelessWidget {
                 title: 'Penghapusan data',
                 body: 'Pengguna dapat meminta penghapusan data kapan saja.',
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
+                padding: EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.lightGreen,
+                  color: context.appColors.lightGreen,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Text(
@@ -118,10 +118,10 @@ class _PrivacySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(17),
+      margin: EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(15),
       ),
       child: Row(
@@ -131,7 +131,7 @@ class _PrivacySection extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.lightGreen,
+              color: context.appColors.lightGreen,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: AppColors.primary, size: 21),
@@ -143,7 +143,7 @@ class _PrivacySection extends StatelessWidget {
               children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                 const SizedBox(height: 6),
-                Text(body, style: TextStyle(color: Colors.grey.shade700, height: 1.45)),
+                Text(body, style: TextStyle(color: context.appColors.textSecondary, height: 1.45)),
               ],
             ),
           ),

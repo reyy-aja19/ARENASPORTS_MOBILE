@@ -52,7 +52,7 @@ class VenueCard extends StatelessWidget {
     final isOperational = field.isOperational;
 
     return Material(
-      color: AppColors.surface,
+      color: context.appColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
         onTap: onTap,
@@ -60,7 +60,7 @@ class VenueCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: context.appColors.border),
             boxShadow: AppShadows.subtle,
           ),
           clipBehavior: Clip.antiAlias,
@@ -108,15 +108,15 @@ class VenueCard extends StatelessWidget {
                                 color: AppColors.primary,
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'PROMO',
                                 style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
                               ),
                             ),
-                          const Spacer(),
+                          Spacer(),
                           if (!isOperational)
                             Container(
-                              padding: const EdgeInsets.symmetric(
+                              padding: EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 4,
                               ),
@@ -124,12 +124,12 @@ class VenueCard extends StatelessWidget {
                                 color: AppColors.warning,
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Tutup',
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                                  color: context.appColors.textPrimary,
                                 ),
                               ),
                             )
@@ -171,7 +171,7 @@ class VenueCard extends StatelessWidget {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+                  padding: EdgeInsets.fromLTRB(11, 9, 11, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -179,51 +179,51 @@ class VenueCard extends StatelessWidget {
                         field.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                           height: 1.22,
-                          color: AppColors.textPrimary,
+                          color: context.appColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.star_rounded,
                             size: 14,
                             color: AppColors.warning,
                           ),
-                          const SizedBox(width: 3),
+                          SizedBox(width: 3),
                           Text(
                             rating > 0 ? rating.toStringAsFixed(1) : 'Baru',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                              color: context.appColors.textPrimary,
                             ),
                           ),
                           if (reviewCount > 0) ...[
-                            const SizedBox(width: 3),
+                            SizedBox(width: 3),
                             Flexible(
                               child: Text(
                                 '(${_formatReviewCount(reviewCount)} ulasan)',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: context.appColors.textSecondary,
                                 ),
                               ),
                             ),
                           ],
-                          const SizedBox(width: 8),
-                          const Icon(
+                          SizedBox(width: 8),
+                          Icon(
                             Icons.location_on_outlined,
                             size: 12,
-                            color: AppColors.textSecondary,
+                            color: context.appColors.textSecondary,
                           ),
-                          const SizedBox(width: 2),
+                          SizedBox(width: 2),
                           Expanded(
                             child: Text(
                               location.isNotEmpty
@@ -231,8 +231,8 @@ class VenueCard extends StatelessWidget {
                                   : 'Lokasi belum tersedia',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
+                              style: TextStyle(
+                                color: context.appColors.textSecondary,
                                 fontSize: 10.5,
                               ),
                             ),
@@ -253,51 +253,119 @@ class VenueCard extends StatelessWidget {
                         ),
                       ],
                       const Spacer(),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                            child: RichText(
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: hasPrice
-                                        ? formatRupiah(field.cheapestCourtPrice)
-                                        : 'Lihat harga',
-                                    style: const TextStyle(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12.5,
-                                    ),
+                            child: () {
+                              final promoPrice = field.promoEstimatedPrice;
+                              if (!hasPrice) {
+                                return Text(
+                                  'Harga belum tersedia',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: context.appColors.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 11.5,
                                   ),
-                                  if (hasPrice)
-                                    const TextSpan(
-                                      text: '/jam',
+                                );
+                              }
+                              if (promoPrice != null) {
+                                return RichText(
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  text: TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '${formatRupiah(field.cheapestCourtPrice)} ',
+                                        style: TextStyle(
+                                          color: context.appColors.textSecondary,
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 10.5,
+                                          decoration: TextDecoration.lineThrough,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: formatRupiah(promoPrice),
+                                        style: const TextStyle(
+                                          color: Color(0xFFB42318),
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: '/jam',
+                                        style: TextStyle(
+                                          color: context.appColors.textSecondary,
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+                              return RichText(
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                text: TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Mulai dari ',
                                       style: TextStyle(
-                                        color: AppColors.textSecondary,
+                                        color: context.appColors.textSecondary,
                                         fontWeight: FontWeight.w500,
                                         fontSize: 10,
                                       ),
                                     ),
-                                ],
-                              ),
-                            ),
+                                    TextSpan(
+                                      text: formatRupiah(field.cheapestCourtPrice),
+                                      style: const TextStyle(
+                                        color: AppColors.primary,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: '/jam',
+                                      style: TextStyle(
+                                        color: context.appColors.textSecondary,
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }(),
                           ),
-                          const SizedBox(width: 6),
+                          SizedBox(width: 6),
                           Container(
-                            width: 30,
-                            height: 30,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                             decoration: BoxDecoration(
-                              color: AppColors.lightGreen,
+                              color: context.appColors.lightGreen,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 16,
-                              color: AppColors.primary,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Text(
+                                  'Detail',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                SizedBox(width: 2),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 12,
+                                  color: AppColors.primary,
+                                ),
+                              ],
                             ),
                           ),
                         ],

@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -76,38 +76,45 @@ class PushNotificationService {
     await _requestPermission();
     await _ensureChannel();
 
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    FirebaseMessaging.onMessage.listen((message) async {
-      // Foreground: tampilkan local notif sekali per messageId.
-      final id = message.messageId;
-      if (id != null && _shownMessageIds.contains(id)) return;
-      if (id != null) {
-        _shownMessageIds.add(id);
-        if (_shownMessageIds.length > 200) {
-          _shownMessageIds.remove(_shownMessageIds.first);
-        }
-      }
-      await showRemoteNotification(message);
-    });
-
-    // Handle tap when app opened from background/terminated by notification
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      handleMessageNavigation(message.data);
-    });
-    final initial = await FirebaseMessaging.instance.getInitialMessage();
-    if (initial != null) {
-      handleMessageNavigation(initial.data);
+    if (!kIsWeb) {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     }
 
-    FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-      _lastToken = token;
-      await registerTokenIfPossible();
-    });
-
     try {
-      _lastToken = await FirebaseMessaging.instance.getToken();
+      FirebaseMessaging.onMessage.listen((message) async {
+        // Foreground: tampilkan local notif sekali per messageId.
+        final id = message.messageId;
+        if (id != null && _shownMessageIds.contains(id)) return;
+        if (id != null) {
+          _shownMessageIds.add(id);
+          if (_shownMessageIds.length > 200) {
+            _shownMessageIds.remove(_shownMessageIds.first);
+          }
+        }
+        await showRemoteNotification(message);
+      });
+
+      // Handle tap when app opened from background/terminated by notification
+      FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        handleMessageNavigation(message.data);
+      });
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null) {
+        handleMessageNavigation(initial.data);
+      }
+
+      FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+        _lastToken = token;
+        await registerTokenIfPossible();
+      });
+
+      try {
+        _lastToken = await FirebaseMessaging.instance.getToken();
+      } catch (e) {
+        debugPrint('Gagal mendapatkan FCM token: $e');
+      }
     } catch (e) {
-      debugPrint('Gagal mendapatkan FCM token: $e');
+      debugPrint('Firebase Messaging tidak aktif pada platform ini: $e');
     }
   }
 
@@ -135,6 +142,12 @@ class PushNotificationService {
   }
 
   static Future<void> _requestPermission() async {
+    if (kIsWeb) {
+      // Firebase Messaging web membutuhkan service worker + VAPID key.
+      // Jangan blok startup bila belum dikonfigurasi.
+      return;
+    }
+
     final androidImpl = _local
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -310,6 +323,24 @@ class PushNotificationService {
     }
   }
 
+  static String _platformName() {
+    if (kIsWeb) return 'web';
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return 'android';
+      case TargetPlatform.iOS:
+        return 'ios';
+      case TargetPlatform.windows:
+        return 'windows';
+      case TargetPlatform.macOS:
+        return 'macos';
+      case TargetPlatform.linux:
+        return 'linux';
+      default:
+        return 'unknown';
+    }
+  }
+
   static Future<void> registerTokenIfPossible() async {
     final userId = await SessionService.userId();
     final token =
@@ -324,8 +355,8 @@ class PushNotificationService {
     try {
       await ApiService.instance.registerDeviceToken(
         token: token,
-        platform: Platform.operatingSystem,
-        deviceName: 'flutter-mobile',
+        platform: _platformName(),
+        deviceName: kIsWeb ? 'flutter-web' : 'flutter-mobile',
       );
       _lastRegisteredUserId = userId;
       _lastRegisteredToken = token;
@@ -339,10 +370,13 @@ class PushNotificationService {
         _lastToken ??
         await FirebaseMessaging.instance.getToken().catchError((_) => null);
     if (token == null || token.isEmpty) return;
-    await ApiService.instance.unregisterDeviceToken(token);
-    if (_lastRegisteredToken == token) {
-      _lastRegisteredToken = null;
-      _lastRegisteredUserId = null;
+    try {
+      await ApiService.instance.unregisterDeviceToken(token);
+    } finally {
+      if (_lastRegisteredToken == token || _lastRegisteredToken == null) {
+        _lastRegisteredToken = null;
+        _lastRegisteredUserId = null;
+      }
     }
   }
 

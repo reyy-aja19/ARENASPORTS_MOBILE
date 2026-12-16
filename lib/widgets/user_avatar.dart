@@ -18,7 +18,7 @@ class UserAvatar extends StatelessWidget {
     this.name,
     this.initials,
     this.onTap,
-    this.backgroundColor = AppColors.lightGreen,
+    this.backgroundColor,
     this.foregroundColor = AppColors.primary,
     this.borderColor,
     this.borderWidth = 2,
@@ -29,7 +29,7 @@ class UserAvatar extends StatelessWidget {
   final String? name;
   final String? initials;
   final VoidCallback? onTap;
-  final Color backgroundColor;
+  final Color? backgroundColor;
   final Color foregroundColor;
   final Color? borderColor;
   final double borderWidth;

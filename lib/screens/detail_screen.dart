@@ -124,7 +124,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Kembali'),
+                child: Text('Kembali'),
               ),
             ],
           ),
@@ -146,7 +146,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final isOperational = _field.isOperational;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: ArenaRefreshIndicator(
           onRefresh: _loadDetail,
@@ -193,7 +193,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     top: 12,
                     left: 15,
                     child: CircleAvatar(
-                      backgroundColor: Colors.white,
+                      backgroundColor: context.appColors.surface,
                       child: const BackButton(color: Colors.black),
                     ),
                   ),
@@ -216,13 +216,13 @@ class _DetailScreenState extends State<DetailScreen> {
                           Icon(
                             isOperational ? Icons.check_circle_outline : Icons.pause_circle_outline,
                             size: 13,
-                            color: Colors.white,
+                            color: context.appColors.surface,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             _field.operationalStatus,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: context.appColors.surface,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
@@ -246,8 +246,8 @@ class _DetailScreenState extends State<DetailScreen> {
                         ),
                         child: Text(
                           '${_currentPage + 1}/$activeImageCount',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.appColors.surface,
                             fontSize: 12,
                           ),
                         ),
@@ -263,8 +263,8 @@ class _DetailScreenState extends State<DetailScreen> {
                         child: InkWell(
                           onTap: () => _openGallery(images, _currentPage),
                           borderRadius: BorderRadius.circular(999),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 6,
                             ),
@@ -273,14 +273,14 @@ class _DetailScreenState extends State<DetailScreen> {
                               children: [
                                 Icon(
                                   Icons.photo_library_outlined,
-                                  color: Colors.white,
+                                  color: context.appColors.surface,
                                   size: 14,
                                 ),
                                 SizedBox(width: 5),
                                 Text(
                                   'Lihat galeri',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: context.appColors.surface,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -295,20 +295,20 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
 
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 30),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // 2. Nama Venue
                     Text(
                       _field.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                        color: context.appColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
 
                     // 3. Jenis Olahraga & Jumlah Lapangan
                     Wrap(
@@ -323,20 +323,20 @@ class _DetailScreenState extends State<DetailScreen> {
                                     ? Icons.sports_tennis
                                     : Icons.sports_soccer,
                                 label: sport,
-                                background: AppColors.lightGreen,
-                                foreground: const Color(0xFF166534),
+                                background: context.appColors.lightGreen,
+                                foreground: Color(0xFF166534),
                               ),
                             ),
                         _infoPill(
                           icon: Icons.stadium_outlined,
                           label: '${_field.courtCount} Lapangan',
-                          background: const Color(0xFFF1F5F9),
-                          foreground: const Color(0xFF334155),
+                          background: Color(0xFFF1F5F9),
+                          foreground: Color(0xFF334155),
                         ),
                         _infoPill(
                           icon: _field.isOperational ? Icons.check_circle_outline : Icons.pause_circle_outline,
                           label: _field.operationalStatus,
-                          background: _field.isOperational ? AppColors.lightGreen : const Color(0xFFFFF7ED),
+                          background: _field.isOperational ? context.appColors.lightGreen : Color(0xFFFFF7ED),
                           foreground: _field.isOperational ? const Color(0xFF166534) : const Color(0xFF9A3412),
                         ),
                       ],
@@ -383,7 +383,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             child: Text(
                               'Badan Usaha: ${_field.companyName!}',
                               style: TextStyle(
-                                color: Colors.grey.shade600,
+                                color: context.appColors.textSecondary,
                                 fontSize: 12,
                               ),
                               overflow: TextOverflow.ellipsis,
@@ -412,7 +412,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             child: Text(
                               _field.address!,
                               style: TextStyle(
-                                color: Colors.grey.shade700,
+                                color: context.appColors.textSecondary,
                                 fontSize: 12,
                                 height: 1.3,
                               ),
@@ -501,7 +501,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                 Text(
                                   'Jam Buka: ${_field.operatingHours!}',
                                   style: TextStyle(
-                                    color: Colors.grey.shade700,
+                                    color: context.appColors.textSecondary,
                                     fontSize: 12,
                                     height: 1.4,
                                   ),
@@ -511,7 +511,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                   Text(
                                     _field.operatingDays.join(', '),
                                     style: TextStyle(
-                                      color: Colors.grey.shade600,
+                                      color: context.appColors.textSecondary,
                                       fontSize: 11,
                                       height: 1.4,
                                     ),
@@ -554,7 +554,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Colors.grey.shade700,
+                              color: context.appColors.textSecondary,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -576,7 +576,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       Text(
                         _field.description!,
                         style: TextStyle(
-                          color: Colors.grey.shade700,
+                          color: context.appColors.textSecondary,
                           height: 1.45,
                           fontSize: 13,
                         ),
@@ -687,7 +687,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.appColors.surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Center(
@@ -730,7 +730,7 @@ class _DetailScreenState extends State<DetailScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Promo Tersedia',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -738,17 +738,17 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
             Text(
               '${activePromos.length} promo',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         if (activePromos.isEmpty)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: const Color(0xFFF8FAF9), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB))),
-            child: const Text('Venue ini belum memiliki promo aktif saat ini.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            padding: EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Color(0xFFF8FAF9), borderRadius: BorderRadius.circular(12), border: Border.all(color: Color(0xFFE5E7EB))),
+            child: Text('Venue ini belum memiliki promo aktif saat ini.', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
           )
         else
           SizedBox(
@@ -782,10 +782,10 @@ class _DetailScreenState extends State<DetailScreen> {
       child: Container(
         width: 260,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.appColors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE5ECE7)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 3))],
+          border: Border.all(color: Color(0xFFE5ECE7)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: Offset(0, 3))],
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -797,32 +797,32 @@ class _DetailScreenState extends State<DetailScreen> {
               child: promo.bannerUrl != null
                   ? AppNetworkImage(promo.bannerUrl, fit: BoxFit.cover, fallbackIcon: Icons.local_offer_outlined)
                   : Container(
-                      color: AppColors.lightGreen,
+                      color: context.appColors.lightGreen,
                       alignment: Alignment.center,
-                      child: const Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 30),
+                      child: Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 30),
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: EdgeInsets.all(10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(999)),
-                        child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: const TextStyle(color: Color(0xFF008F25), fontSize: 10, fontWeight: FontWeight.w700)),
+                        padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(color: context.appColors.lightGreen, borderRadius: BorderRadius.circular(999)),
+                        child: Text(promo.valueLabel ?? promo.typeLabel ?? 'Promo', style: TextStyle(color: Color(0xFF008F25), fontSize: 10, fontWeight: FontWeight.w700)),
                       ),
-                      const Spacer(),
+                      Spacer(),
                       if (promo.remainingQuota != null)
-                        Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                        Text('Sisa ${promo.remainingQuota}', style: TextStyle(fontSize: 10, color: context.appColors.textSecondary)),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(promo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textPrimary)),
+                  SizedBox(height: 6),
+                  Text(promo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: context.appColors.textPrimary)),
                   const SizedBox(height: 2),
-                  Text('$subtitle\n${promo.periodLabel ?? '-'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, height: 1.25)),
+                  Text('$subtitle\n${promo.periodLabel ?? '-'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: context.appColors.textSecondary, height: 1.25)),
                 ],
               ),
             ),
@@ -856,7 +856,7 @@ class _DetailScreenState extends State<DetailScreen> {
     return SizedBox(
       width: 240,
       child: Material(
-        color: Colors.white,
+        color: context.appColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
@@ -943,7 +943,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             Expanded(
                               child: Text(
                                 'Lantai: ${court.floorType!}',
-                                style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+                                style: TextStyle(color: context.appColors.textSecondary, fontSize: 11),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -955,7 +955,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         court.description.isNotEmpty ? court.description : 'Lapangan siap digunakan.',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Colors.grey.shade700, height: 1.3, fontSize: 11),
+                        style: TextStyle(color: context.appColors.textSecondary, height: 1.3, fontSize: 11),
                       ),
                       const Spacer(),
                       SizedBox(
@@ -1013,7 +1013,7 @@ class _DetailScreenState extends State<DetailScreen> {
         Text(
           'Pengalaman nyata dari pemain yang pernah menyewa ${_field.name}.',
           style: TextStyle(
-            color: Colors.grey.shade600,
+            color: context.appColors.textSecondary,
             fontSize: 12,
             height: 1.4,
           ),
@@ -1047,7 +1047,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   Text(
                     'Berdasarkan ${reviews.length} ulasan',
                     style: TextStyle(
-                      color: Colors.grey.shade700,
+                      color: context.appColors.textSecondary,
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1063,7 +1063,7 @@ class _DetailScreenState extends State<DetailScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.appColors.surface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFE7ECE9)),
             ),
@@ -1072,7 +1072,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 Icon(
                   Icons.chat_bubble_outline_rounded,
                   size: 38,
-                  color: Colors.grey.shade400,
+                  color: context.appColors.textSecondary,
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -1080,7 +1080,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade700,
+                    color: context.appColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1089,7 +1089,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.grey.shade600,
+                    color: context.appColors.textSecondary,
                   ),
                 ),
               ],
@@ -1109,7 +1109,7 @@ class _DetailScreenState extends State<DetailScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE7ECE9)),
       ),
@@ -1123,8 +1123,8 @@ class _DetailScreenState extends State<DetailScreen> {
             onForegroundImageError: photoUrl == null ? null : (_, _) {},
             child: Text(
               review.initial,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.appColors.surface,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1151,7 +1151,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       review.relativeTime,
                       style: TextStyle(
                         fontSize: 10,
-                        color: Colors.grey.shade500,
+                        color: context.appColors.textSecondary,
                       ),
                     ),
                   ],
@@ -1166,7 +1166,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        color: Colors.grey.shade600,
+                        color: context.appColors.textSecondary,
                       ),
                     ),
                   ],
@@ -1211,7 +1211,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             height: 1.45,
-                            color: Colors.grey.shade700,
+                            color: context.appColors.textSecondary,
                           ),
                         ),
                       ],

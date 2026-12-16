@@ -136,7 +136,7 @@ class _SplashScreenState extends State<SplashScreen>
                   position: _titleSlide,
                   child: FadeTransition(
                     opacity: _titleFade,
-                    child: const Text(
+                    child: Text(
                       'ARENASPORTS',
                       style: TextStyle(
                         color: Colors.white,

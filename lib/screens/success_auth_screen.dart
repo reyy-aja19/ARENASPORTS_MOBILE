@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 class SuccessAuthScreen extends StatefulWidget {
-  const SuccessAuthScreen({super.key});
+  SuccessAuthScreen({super.key});
 
   @override
   State<SuccessAuthScreen> createState() => _SuccessAuthScreenState();
@@ -12,7 +12,7 @@ class _SuccessAuthScreenState extends State<SuccessAuthScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(seconds: 3), () {
+    Future.delayed(Duration(seconds: 3), () {
       if (mounted) {
         Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       }
@@ -22,17 +22,17 @@ class _SuccessAuthScreenState extends State<SuccessAuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
+            padding: EdgeInsets.symmetric(horizontal: 28),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 34),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.appColors.surface,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: context.appColors.border),
                 boxShadow: AppShadows.soft,
               ),
               child: Column(
@@ -41,32 +41,32 @@ class _SuccessAuthScreenState extends State<SuccessAuthScreen> {
                   Container(
                     width: 88,
                     height: 88,
-                    decoration: const BoxDecoration(
-                      color: AppColors.lightGreen,
+                    decoration: BoxDecoration(
+                      color: context.appColors.lightGreen,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.check_circle_rounded,
                       size: 52,
                       color: AppColors.primary,
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  const Text(
+                  SizedBox(height: 22),
+                  Text(
                     'Registrasi Berhasil!',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: context.appColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  const Text(
+                  SizedBox(height: 10),
+                  Text(
                     'Akun kamu telah terdaftar. Kamu akan diarahkan ke beranda dalam beberapa detik...',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: context.appColors.textSecondary,
                       fontSize: 14,
                       height: 1.5,
                     ),

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
 
@@ -8,6 +8,7 @@ import '../services/app_lock_service.dart';
 import '../services/auth_api.dart';
 import '../services/pin_service.dart';
 import '../services/session_service.dart';
+import '../services/theme_service.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/photo_gallery_screen.dart';
 import '../widgets/skeleton_loading.dart';
@@ -320,7 +321,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _selectLockTimeout() async {
     final selected = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.appColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -444,10 +445,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final avatarUrl = _avatarUrl();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: _isLoading
-            ? const ProfileSkeleton()
+            ? ProfileSkeleton()
             : _isGuest
             ? _buildGuestProfile()
             : userData == null && _loadError != null
@@ -455,8 +456,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : ArenaRefreshIndicator(
                 onRefresh: _loadProfile,
                 child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+                  physics: AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 96),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -464,17 +465,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
+                          Text(
                             'Profil Saya',
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF1E293B),
+                              color: context.appColors.textPrimary,
                             ),
                           ),
                           IconButton(
                             onPressed: _showLogoutDialog,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.logout_rounded,
                               color: Color(0xFFEF4444),
                               size: 24,
@@ -484,13 +485,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
 
                       // --- User Card ---
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.appColors.surface,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
@@ -528,10 +529,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       width: 16,
                                       height: 16,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF10B981),
+                                        color: Color(0xFF10B981),
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: Colors.white,
+                                          color: context.appColors.surface,
                                           width: 2,
                                         ),
                                       ),
@@ -539,38 +540,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(width: 16),
+                              SizedBox(width: 16),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       userName,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFF1E293B),
+                                        color: context.appColors.textPrimary,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    const SizedBox(height: 4),
+                                    SizedBox(height: 4),
                                     Text(
                                       userEmail,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
-                                        color: Color(0xFF64748B),
+                                        color: context.appColors.textSecondary,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     if (userPhone.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
+                                      SizedBox(height: 2),
                                       Text(
                                         userPhone,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: Color(0xFF94A3B8),
+                                          color: context.appColors.textSecondary,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -579,9 +580,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ],
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right,
-                                color: Color(0xFF94A3B8),
+                                color: context.appColors.textSecondary,
                                 size: 22,
                               ),
                             ],
@@ -589,7 +590,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 18),
+                      SizedBox(height: 18),
 
                       // --- Stats Summary (Poin & Booking) ---
                       Row(
@@ -599,18 +600,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               title: 'Poin Tersedia',
                               value: '$userPoints',
                               icon: Icons.stars_rounded,
-                              iconColor: const Color(0xFFEAB308),
-                              iconBg: const Color(0xFFFEFCE8),
+                              iconColor: Color(0xFFEAB308),
+                              iconBg: Color(0xFFFEFCE8),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          SizedBox(width: 12),
                           Expanded(
                             child: _buildCompactStatCard(
                               title: 'Total Booking',
                               value: '$bookingCount',
                               icon: Icons.sports_tennis_rounded,
                               iconColor: AppColors.primary,
-                              iconBg: AppColors.lightGreen,
+                              iconBg: context.appColors.lightGreen,
                             ),
                           ),
                         ],
@@ -705,6 +706,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                       const SizedBox(height: 24),
 
+                      // --- Section: TAMPILAN ---
+                      _buildSectionHeader('TAMPILAN'),
+                      const SizedBox(height: 10),
+                      _buildCardContainer([
+                        _buildListTileSwitch(
+                          icon: Icons.dark_mode_outlined,
+                          title: 'Mode Gelap',
+                          subtitle: ThemeService.instance.isDark
+                              ? 'Aktif - lebih nyaman untuk mata di malam hari'
+                              : 'Nonaktif - gunakan tampilan terang',
+                          value: ThemeService.instance.isDark,
+                          onChanged: (value) {
+                            ThemeService.instance.toggleDark(value);
+                          },
+                        ),
+                      ]),
+
+                      const SizedBox(height: 24),
+
                       // --- Section: ACTIVITY & PREFERENCES ---
                       _buildSectionHeader('MORE'),
                       const SizedBox(height: 10),
@@ -742,7 +762,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ]),
 
-                      const SizedBox(height: 36),
+                      SizedBox(height: 36),
                     ],
                   ),
                 ),
@@ -754,10 +774,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildSectionHeader(String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF94A3B8),
+        color: context.appColors.textSecondary,
         letterSpacing: 1.2,
       ),
     );
@@ -766,13 +786,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildCardContainer(List<Widget> children) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 14,
-            offset: const Offset(0, 4),
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -781,12 +801,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildDivider() {
-    return const Divider(
+    return Divider(
       height: 1,
       thickness: 1,
       indent: 60,
       endIndent: 16,
-      color: Color(0xFFF1F5F9),
+      color: context.appColors.border,
     );
   }
 
@@ -798,14 +818,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     bool destructive = false,
   }) {
     final iconColor = destructive
-        ? const Color(0xFFDC2626)
-        : AppColors.textSecondary;
+        ? Color(0xFFDC2626)
+        : context.appColors.textSecondary;
     final titleColor = destructive
-        ? const Color(0xFFDC2626)
-        : AppColors.textPrimary;
+        ? Color(0xFFDC2626)
+        : context.appColors.textPrimary;
     final trailingColor = destructive
-        ? const Color(0xFFFCA5A5)
-        : const Color(0xFF8A9690);
+        ? Color(0xFFFCA5A5)
+        : context.appColors.textSecondary;
 
     return Material(
       color: Colors.transparent,
@@ -861,30 +881,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required ValueChanged<bool> onChanged,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          Icon(icon, size: 22, color: AppColors.textSecondary),
-          const SizedBox(width: 16),
+          Icon(icon, size: 22, color: context.appColors.textSecondary),
+          SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF1E293B),
+                    color: context.appColors.textPrimary,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF94A3B8),
+                      color: context.appColors.textSecondary,
                     ),
                   ),
                 ],
@@ -896,7 +916,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             activeThumbColor: Colors.white,
             activeTrackColor: AppColors.primary,
             inactiveThumbColor: Colors.white,
-            inactiveTrackColor: AppColors.border,
+            inactiveTrackColor: context.appColors.border,
             onChanged: onChanged,
           ),
         ],
@@ -912,47 +932,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required Color iconBg,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
-            offset: const Offset(0, 3),
+            offset: Offset(0, 3),
           ),
         ],
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: iconBg,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: iconColor, size: 20),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(0xFF94A3B8),
+                  style: TextStyle(
+                    color: context.appColors.textSecondary,
                     fontSize: 11,
                   ),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: Color(0xFF1E293B),
+                    color: context.appColors.textPrimary,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -968,30 +988,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ArenaRefreshIndicator(
       onRefresh: _loadProfile,
       child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
+        physics: AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.all(24),
         children: [
-          const SizedBox(height: 72),
-          const Icon(
+          SizedBox(height: 72),
+          Icon(
             Icons.cloud_off_rounded,
             size: 64,
             color: Color(0xFF94A3B8),
           ),
-          const SizedBox(height: 16),
-          const Text(
+          SizedBox(height: 16),
+          Text(
             'Profil belum bisa dimuat',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1E293B),
+              color: context.appColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text(
             _loadError ?? 'Periksa koneksi internet lalu coba lagi.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF64748B)),
+            style: TextStyle(color: context.appColors.textSecondary),
           ),
           const SizedBox(height: 20),
           Center(
@@ -1020,29 +1040,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildGuestProfile() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
+        padding: EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.account_circle_outlined,
               size: 72,
               color: AppColors.primary,
             ),
-            const SizedBox(height: 18),
-            const Text(
+            SizedBox(height: 18),
+            Text(
               'Kamu belum login',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
+                color: context.appColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
+            SizedBox(height: 8),
+            Text(
               'Login atau daftar untuk mengakses profil akun dan semua fitur booking.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF64748B)),
+              style: TextStyle(color: context.appColors.textSecondary),
             ),
             const SizedBox(height: 24),
             SizedBox(

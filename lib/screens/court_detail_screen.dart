@@ -24,7 +24,7 @@ class CourtDetailScreen extends StatefulWidget {
   final CourtModel court;
   final FieldModel venue;
 
-  const CourtDetailScreen({
+  CourtDetailScreen({
     super.key,
     required this.court,
     required this.venue,
@@ -53,6 +53,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   PromoQuoteModel? _promoQuote;
   int? _selectedPromoId; // null | int (promo dipilih user)
   bool _loadingQuote = false;
+  List<Map<String, dynamic>> _discountVouchers = const [];
+  int? _selectedVoucherId;
+  bool _loadingVouchers = true;
+  String _discountTab = 'promo'; // 'promo' | 'voucher'
 
 
 
@@ -64,6 +68,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   void initState() {
     super.initState();
     _fetchSlots();
+    _loadDiscountVouchers();
     _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
@@ -244,6 +249,30 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return out;
   }
 
+  Future<void> _loadDiscountVouchers() async {
+    try {
+      final data = await ApiService.instance.rewards();
+      if (!mounted) return;
+      final vouchers = data.redemptions.where((r) {
+        final type = (r['reward_type'] ?? r['reward']?['type'] ?? '').toString();
+        final used = r['is_used'] == true || r['used_at'] != null;
+        final expired = r['is_expired'] == true || (r['status'] ?? '').toString().toLowerCase() == 'kedaluwarsa';
+        final canUse = r['can_use'] == true;
+        final venueId = (r['venue_id'] as num?)?.toInt();
+        final isGlobal = venueId == null || venueId == 0;
+        final venueOk = isGlobal || venueId == _venue.id;
+        return type == 'discount_voucher' && !used && !expired && canUse && venueOk;
+      }).toList();
+      setState(() {
+        _discountVouchers = vouchers;
+        _loadingVouchers = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingVouchers = false);
+    }
+  }
+
   Future<void> _fetchSlots() async {
     if (!mounted) return;
     setState(() {
@@ -404,6 +433,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       final quote = _promoQuote;
       final total = quote?.total ?? group.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
       final original = quote?.originalTotal ?? total;
+      if (total <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Harga lapangan belum tersedia. Booking belum dapat diproses.'), backgroundColor: Colors.red),
+        );
+        return;
+      }
       if (!mounted) return;
       Navigator.push(
         context,
@@ -420,20 +455,21 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             originalTotal: original,
             discountAmount: quote?.discount ?? 0,
             totalPrice: total,
-            promoId: _selectedPromoId,
+            promoId: _selectedVoucherId != null ? null : _selectedPromoId,
             promoLabel: quote?.label,
             bonusHours: quote?.bonusHours ?? 0,
             bonusSlots: quote?.bonusSlots ?? const [],
             selectedPromoName: _selectedPromoName(),
+            discountVoucherId: _selectedPromoId != null ? null : _selectedVoucherId,
           ),
         ),
       );
       return;
     }
 
-    if (_selectedPromoId != null) {
+    if (_selectedPromoId != null || _selectedVoucherId != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Promo hanya bisa dipakai untuk 1 booking dengan jam berurutan. Hapus promo atau pilih jam berurutan.'), backgroundColor: Colors.orange),
+        const SnackBar(content: Text('Promo/voucher hanya bisa dipakai untuk 1 booking dengan jam berurutan. Hapus pilihan promo/voucher atau pilih jam berurutan.'), backgroundColor: Colors.orange),
       );
       return;
     }
@@ -496,11 +532,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Detail Lapangan',
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.appColors.surface,
         elevation: 0,
         leading: const BackButton(color: Colors.black),
         actions: [
@@ -587,8 +623,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               ),
               child: Text(
                 '${_photoIndex + 1}/${images.length} foto',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.appColors.surface,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -599,7 +635,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             right: 14,
             bottom: 14,
             child: Material(
-              color: Colors.white,
+              color: context.appColors.surface,
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
                 onTap: () => _openGallery(_photoIndex),
@@ -674,12 +710,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         children: [
           Row(
             children: [
-              _chip(_court.type, background: AppColors.lightGreen),
-              const SizedBox(width: 8),
+              _chip(_court.type, background: context.appColors.lightGreen),
+              SizedBox(width: 8),
               _chip(
                 _court.status,
                 background: _court.status.toLowerCase() == 'tersedia'
-                    ? AppColors.lightGreen
+                    ? context.appColors.lightGreen
                     : const Color(0xFFFFF4E5),
                 foreground: _court.status.toLowerCase() == 'tersedia'
                     ? AppColors.primary
@@ -698,7 +734,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               if (reviewCount > 0)
                 Text(
                   ' ($reviewCount)',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
                 ),
             ],
           ),
@@ -728,7 +764,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
                   '/ jam',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
                 ),
               ),
             ],
@@ -772,7 +808,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                             style: TextStyle(
                               fontSize: 11,
                               height: 1.4,
-                              color: Colors.grey.shade700,
+                              color: context.appColors.textSecondary,
                             ),
                           ),
                         ],
@@ -826,7 +862,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           const SizedBox(height: 4),
           Text(
             'Harga dapat berbeda sesuai hari/jam. Pembayaran menyesuaikan tanggal yang dipilih.',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600, height: 1.4),
+            style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, height: 1.4),
           ),
           const SizedBox(height: 12),
           ...rules.map((rule) => Container(
@@ -836,7 +872,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFFF7FAF8),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE3ECE6)),
+                  border: Border.all(color: context.appColors.border),
                 ),
                 child: Row(
                   children: [
@@ -851,7 +887,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                           const SizedBox(height: 4),
                           Text(
                             '${_dayTypeLabel(rule)}\n${rule.startTime} - ${rule.endTime}',
-                            style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                            style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
                           ),
                         ],
                       ),
@@ -919,7 +955,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             style: TextStyle(
               fontSize: 12,
               height: 1.4,
-              color: Colors.grey.shade600,
+              color: context.appColors.textSecondary,
             ),
           ),
           const SizedBox(height: 14),
@@ -962,7 +998,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           const SizedBox(height: 2),
           Text(
             'Ketuk jam yang tersedia. Kamu bisa pilih jam terpisah, misalnya 08:00 dan 10:00.',
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
           ),
           const SizedBox(height: 8),
           _buildSlotGrid(),
@@ -1001,7 +1037,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               ),
               child: Text(
                 'Pilih satu atau beberapa jam. Bisa pilih jam terpisah, misalnya 08:00 dan 10:00.',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
               ),
             )
           else
@@ -1045,7 +1081,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     if (_slots.isEmpty) {
       return Text(
         'Tidak ada jadwal pada tanggal ini. Coba pilih tanggal lain.',
-        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+        style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
       );
     }
 
@@ -1070,20 +1106,20 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         Color foreground;
 
         if (booked) {
-          border = const Color(0xFFDC2626);
-          background = const Color(0xFFFEE2E2);
-          foreground = const Color(0xFF991B1B);
+          border = Color(0xFFDC2626);
+          background = Color(0xFFFEE2E2);
+          foreground = Color(0xFF991B1B);
         } else if (past) {
-          border = const Color(0xFFD1D5DB);
-          background = const Color(0xFFF3F4F6);
-          foreground = const Color(0xFF9CA3AF);
+          border = Color(0xFFD1D5DB);
+          background = Color(0xFFF3F4F6);
+          foreground = Color(0xFF9CA3AF);
         } else if (selected) {
-          border = const Color(0xFF15803D);
-          background = const Color(0xFFBBF7D0);
-          foreground = const Color(0xFF14532D);
+          border = Color(0xFF15803D);
+          background = Color(0xFFBBF7D0);
+          foreground = Color(0xFF14532D);
         } else {
-          border = const Color(0xFF16A34A);
-          background = AppColors.lightGreen;
+          border = Color(0xFF16A34A);
+          background = context.appColors.lightGreen;
           foreground = const Color(0xFF166534);
         }
 
@@ -1145,11 +1181,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     final hasSelection = _selectedSlots.isNotEmpty;
     final canUsePromo = hasSelection && _contiguousGroups.length == 1;
     if (!canUsePromo) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih jam berurutan terlebih dahulu untuk memakai promo.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pilih jam berurutan terlebih dahulu untuk memakai promo.')));
       return;
     }
     if (_promos.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Venue ini belum memiliki promo aktif.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Venue ini belum memiliki promo aktif.')));
       return;
     }
 
@@ -1163,30 +1199,30 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     final picked = await showModalBottomSheet<int?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: context.appColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(99)))),
-                const SizedBox(height: 14),
+                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: context.appColors.border, borderRadius: BorderRadius.circular(99)))),
+                SizedBox(height: 14),
                 Row(
                   children: [
-                    const Expanded(child: Text('Pilih Promo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary))),
+                    Expanded(child: Text('Pilih Promo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.appColors.textPrimary))),
                     if (_selectedPromoId != null)
                       TextButton(
                         onPressed: () => Navigator.pop(context, -1),
-                        child: const Text('Hapus Promo'),
+                        child: Text('Hapus Promo'),
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                const Text('Pilih satu promo, lalu konfirmasi dengan tombol Gunakan. Harga hanya berubah setelah promo diterapkan.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                SizedBox(height: 4),
+                Text('Pilih satu promo, lalu konfirmasi dengan tombol Gunakan. Harga hanya berubah setelah promo diterapkan.', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
                 const SizedBox(height: 12),
                 Flexible(
                   child: ListView.separated(
@@ -1205,34 +1241,34 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                         if (c.promoId == promo.id) { candidate = c; break; }
                       }
                       return Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: eligible ? const Color(0xFFF6FCF8) : const Color(0xFFF9FAFB),
+                          color: eligible ? Color(0xFFF6FCF8) : Color(0xFFF9FAFB),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: isSelected ? AppColors.primary : (eligible ? const Color(0xFFBFE5CB) : const Color(0xFFE5E7EB)), width: isSelected ? 1.6 : 1),
+                          border: Border.all(color: isSelected ? AppColors.primary : (eligible ? Color(0xFFBFE5CB) : Color(0xFFE5E7EB)), width: isSelected ? 1.6 : 1),
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Container(
                               width: 52, height: 52,
-                              decoration: BoxDecoration(color: eligible ? const Color(0xFFE7F7EC) : const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(12)),
+                              decoration: BoxDecoration(color: eligible ? Color(0xFFE7F7EC) : Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(12)),
                               child: Icon(Icons.confirmation_number_outlined, color: eligible ? AppColors.primary : Colors.grey),
                             ),
-                            const SizedBox(width: 10),
+                            SizedBox(width: 10),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Row(children: [
-                                  Expanded(child: Text(promo.name, style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.textPrimary))),
+                                  Expanded(child: Text(promo.name, style: TextStyle(fontWeight: FontWeight.w800, color: context.appColors.textPrimary))),
                                   if (isBest)
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
-                                      child: const Text('Paling Untung', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+                                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(color: Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
+                                      child: Text('Paling Untung', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
                                     ),
                                 ]),
-                                const SizedBox(height: 2),
-                                Text(promo.venueName?.isNotEmpty == true ? promo.venueName! : 'ARENASPORTS', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                                const SizedBox(height: 6),
+                                SizedBox(height: 2),
+                                Text(promo.venueName?.isNotEmpty == true ? promo.venueName! : 'ARENASPORTS', style: TextStyle(fontSize: 11, color: context.appColors.textSecondary)),
+                                SizedBox(height: 6),
                                 Wrap(spacing: 6, runSpacing: 6, children: [
                                   _promoChip(promo.valueLabel ?? promo.typeLabel ?? 'Promo', eligible ? AppColors.primary : Colors.grey),
                                   if (promo.minTransaction != null && promo.minTransaction! > 0)
@@ -1243,12 +1279,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                               ]),
                             ),
                           ]),
-                          const SizedBox(height: 8),
-                          Text('Berlaku: ${promo.periodLabel ?? '-'}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                          SizedBox(height: 8),
+                          Text('Berlaku: ${promo.periodLabel ?? '-'}', style: TextStyle(fontSize: 11, color: context.appColors.textSecondary)),
                           if ((promo.timeLabel ?? '').isNotEmpty)
-                            Text('Jam: ${promo.timeLabel}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                            Text('Jam: ${promo.timeLabel}', style: TextStyle(fontSize: 11, color: context.appColors.textSecondary)),
                           if ((promo.terms ?? '').isNotEmpty)
-                            Padding(padding: const EdgeInsets.only(top: 4), child: Text(promo.terms!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary))),
+                            Padding(padding: EdgeInsets.only(top: 4), child: Text(promo.terms!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: context.appColors.textSecondary))),
                           if (candidate != null && candidate.discount > 0)
                             Padding(padding: const EdgeInsets.only(top: 6), child: Text('Estimasi hemat: ${_formatRupiah(candidate.discount)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF166534)))),
                           const SizedBox(height: 10),
@@ -1261,7 +1297,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                             ),
                             ElevatedButton(
                               onPressed: eligible ? () => Navigator.pop(context, promo.id) : null,
-                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, disabledBackgroundColor: Colors.grey.shade200, disabledForegroundColor: Colors.grey.shade500, elevation: 0, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, disabledBackgroundColor: context.appColors.border, disabledForegroundColor: context.appColors.textSecondary, elevation: 0, padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                               child: Text(isSelected ? 'Pakai Lagi' : 'Gunakan'),
                             ),
                           ]),
@@ -1288,7 +1324,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       await _refreshQuote();
       return;
     }
-    setState(() => _selectedPromoId = picked);
+    setState(() {
+      _selectedPromoId = picked;
+      _selectedVoucherId = null;
+      _discountTab = 'promo';
+    });
     await _refreshQuote();
   }
 
@@ -1302,75 +1342,187 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Widget _buildPromoSelector() {
     final hasSelection = _selectedSlots.isNotEmpty;
-    final canUsePromo = hasSelection && _contiguousGroups.length == 1;
+    final canUseDiscount = hasSelection && _contiguousGroups.length == 1;
     final selected = _selectedPromo();
     PromoCandidateModel? selectedCandidate;
     for (final c in _promoQuote?.candidates ?? const <PromoCandidateModel>[]) {
       if (c.promoId == _selectedPromoId) { selectedCandidate = c; break; }
     }
     final showPromoArea = _promos.isNotEmpty || _selectedPromoId != null;
+
+    Map<String, dynamic>? selectedVoucher;
+    if (_selectedVoucherId != null) {
+      for (final v in _discountVouchers) {
+        if ((v['id'] as num?)?.toInt() == _selectedVoucherId) { selectedVoucher = v; break; }
+      }
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE3ECE6)),
+        border: Border.all(color: context.appColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(child: Text('Promo Venue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
-              if (_selectedPromoId != null)
-                TextButton(onPressed: () async { setState(() { _selectedPromoId = null; _promoQuote = null; }); await _refreshQuote(); }, child: const Text('Hapus')),
-            ],
-          ),
+          const Text('Promo & Voucher', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 4),
           Text(
-            canUsePromo
-                ? 'Promo tidak otomatis dipakai. Pilih voucher promo dulu jika ingin menggunakannya.'
-                : 'Pilih jam berurutan terlebih dahulu untuk memakai promo.',
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            canUseDiscount
+                ? 'Pilih salah satu. Promo dan voucher tidak dapat digabung.'
+                : 'Pilih jam berurutan terlebih dahulu untuk memakai promo/voucher.',
+            style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
           ),
           const SizedBox(height: 10),
-          InkWell(
-            onTap: (!canUsePromo || !showPromoArea) ? null : _openPromoPicker,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: canUsePromo && showPromoArea ? const Color(0xFFF6FCF8) : const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _selectedPromoId != null ? const Color(0xFF86CFA0) : const Color(0xFFE5E7EB)),
-              ),
-              child: Row(children: [
-                Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFE7F7EC), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.local_offer_outlined, color: AppColors.primary)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: !showPromoArea
-                      ? const Text('Belum ada promo aktif untuk venue ini.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary))
-                      : _selectedPromoId == null
-                          ? const Text('Pilih voucher promo', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary))
-                          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(selected?.name ?? _selectedPromoName() ?? 'Promo dipilih', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-                              const SizedBox(height: 2),
-                              Text(
-                                selectedCandidate?.label ?? _promoQuote?.label ?? selected?.valueLabel ?? 'Promo diterapkan setelah dikonfirmasi.',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF166534)),
-                              ),
-                            ]),
+          Row(children: [
+            Expanded(child: _discountTabButton('promo', 'Promo Venue')),
+            const SizedBox(width: 8),
+            Expanded(child: _discountTabButton('voucher', 'Voucher Reward')),
+          ]),
+          SizedBox(height: 12),
+          if (_discountTab == 'promo') ...[
+            Row(
+              children: [
+                Expanded(child: Text('Promo Venue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                if (_selectedPromoId != null)
+                  TextButton(onPressed: () async { setState(() { _selectedPromoId = null; _promoQuote = null; }); await _refreshQuote(); }, child: Text('Hapus')),
+              ],
+            ),
+            InkWell(
+              onTap: (!canUseDiscount || !showPromoArea) ? null : _openPromoPicker,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: canUseDiscount && showPromoArea ? Color(0xFFF6FCF8) : Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _selectedPromoId != null ? Color(0xFF86CFA0) : Color(0xFFE5E7EB)),
                 ),
-                Icon(Icons.chevron_right_rounded, color: canUsePromo && showPromoArea ? AppColors.primary : Colors.grey),
-              ]),
+                child: Row(children: [
+                  Container(width: 42, height: 42, decoration: BoxDecoration(color: Color(0xFFE7F7EC), borderRadius: BorderRadius.circular(10)), child: Icon(Icons.local_offer_outlined, color: AppColors.primary)),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: !showPromoArea
+                        ? Text('Belum ada promo aktif untuk venue ini.', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary))
+                        : _selectedPromoId == null
+                            ? Text('Pilih promo venue', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.appColors.textPrimary))
+                            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(selected?.name ?? _selectedPromoName() ?? 'Promo dipilih', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
+                                SizedBox(height: 2),
+                                Text(
+                                  selectedCandidate?.label ?? _promoQuote?.label ?? selected?.valueLabel ?? 'Promo diterapkan setelah dikonfirmasi.',
+                                  style: TextStyle(fontSize: 11, color: Color(0xFF166534)),
+                                ),
+                              ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: canUseDiscount && showPromoArea ? AppColors.primary : Colors.grey),
+                ]),
+              ),
             ),
-          ),
-          if (canUsePromo && !showPromoArea)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Tidak ada promo yang bisa dipilih saat ini.', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(child: Text('Voucher Reward', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                if (_selectedVoucherId != null)
+                  TextButton(onPressed: () { setState(() => _selectedVoucherId = null); }, child: Text('Hapus')),
+              ],
             ),
+            if (_loadingVouchers)
+              Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator(color: AppColors.primary)))
+            else if (_discountVouchers.isEmpty)
+              Text('Belum ada voucher diskon yang bisa dipakai untuk venue ini.', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary))
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: canUseDiscount ? const Color(0xFFF6FCF8) : const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _selectedVoucherId != null ? const Color(0xFF86CFA0) : const Color(0xFFE5E7EB)),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<int?>(
+                    value: _selectedVoucherId,
+                    isExpanded: true,
+                    hint: const Text('Pilih voucher reward'),
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
+                      ..._discountVouchers.map((v) {
+                        final id = (v['id'] as num?)?.toInt();
+                        final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
+                        final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
+                        final venue = (v['venue'] ?? 'ARENASPORTS').toString();
+                        final isGlobal = (v['venue_id'] == null || (v['venue_id'] as num?)?.toInt() == 0);
+                        final badge = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
+                        return DropdownMenuItem<int?>(
+                          value: id,
+                          child: Text('$title ($percent%) - $badge', overflow: TextOverflow.ellipsis),
+                        );
+                      }),
+                    ],
+                    onChanged: !canUseDiscount ? null : (value) {
+                      setState(() {
+                        _selectedVoucherId = value;
+                        if (value != null) {
+                          _selectedPromoId = null;
+                          _promoQuote = null;
+                        }
+                      });
+                      if (value == null) _refreshQuote();
+                    },
+                  ),
+                ),
+              ),
+            if (_selectedVoucherId != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Voucher dipilih. Potongan akhir dihitung dan divalidasi oleh server saat booking dikonfirmasi.',
+                style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
+              ),
+            ],
+            if (selectedVoucher != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Sumber: ',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF166534), fontWeight: FontWeight.w600),
+              ),
+            ],
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _discountTabButton(String value, String label) {
+    final selected = _discountTab == value;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _discountTab = value;
+          if (value == 'promo') {
+            _selectedVoucherId = null;
+          } else {
+            _selectedPromoId = null;
+            _promoQuote = null;
+          }
+        });
+        if (value == 'promo') _refreshQuote();
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : Color(0xFFF3F6F4),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: selected ? AppColors.primary : Color(0xFFE5E7EB)),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: selected ? Colors.white : context.appColors.textPrimary),
+        ),
       ),
     );
   }
@@ -1420,9 +1572,13 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   'Slot bonus: ${quote.bonusSlots.map((s) => s['start_time']).join(', ')}',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                  style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
                 ),
               ),
+          ],
+          if (_selectedVoucherId != null && _selectedPromoId == null) ...[
+            const SizedBox(height: 8),
+            _summaryRow('Voucher reward', 'Dipilih (diskon divalidasi server)', valueColor: const Color(0xFF166534)),
           ],
           const SizedBox(height: 8),
           _summaryRow('Total bayar', _formatRupiah(total), valueColor: _green, bold: true),
@@ -1455,7 +1611,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         Expanded(
           child: Text(
             label,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
           ),
         ),
         Text(
@@ -1489,7 +1645,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           if (reviews.isEmpty)
             Text(
               'Belum ada ulasan untuk lapangan ini.',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
             )
           else ...[
             Row(
@@ -1513,7 +1669,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                       '${reviews.length} ulasan pemain',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade600,
+                        color: context.appColors.textSecondary,
                       ),
                     ),
                   ],
@@ -1552,8 +1708,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 onForegroundImageError: photoUrl == null ? null : (_, _) {},
                 child: Text(
                   review.initial,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.appColors.surface,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1574,7 +1730,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               ),
               Text(
                 review.relativeTime,
-                style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 10, color: context.appColors.textSecondary),
               ),
             ],
           ),
@@ -1638,13 +1794,14 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     final total = _displayTotalPrice;
     final original = _displayOriginalPrice;
     final hasDiscount = _promoQuote != null && _promoQuote!.discount > 0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.appColors.surface,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.07),
@@ -1662,20 +1819,28 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 children: [
                   Text(
                     ready ? 'Total ${_selectedSlots.length} jam' : 'Belum ada jadwal',
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   if (ready && hasDiscount)
                     Text(
                       _formatRupiah(original),
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade500, decoration: TextDecoration.lineThrough),
+                      style: TextStyle(fontSize: 11, color: context.appColors.textSecondary, decoration: TextDecoration.lineThrough),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   const SizedBox(height: 2),
-                  Text(
-                    ready ? _formatRupiah(total) : _formatRupiah(0),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: _green,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      ready ? _formatRupiah(total) : _formatRupiah(0),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: _green,
+                      ),
                     ),
                   ),
                 ],
@@ -1683,17 +1848,17 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             ),
             const SizedBox(width: 12),
             SizedBox(
-              height: 46,
+              height: 44,
               child: ElevatedButton(
                 onPressed: ready ? _continueToCheckout : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _green,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFFCBD5D0),
+                  disabledBackgroundColor: isDark ? const Color(0xFF3A4A41) : const Color(0xFFCBD5D0),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
                   elevation: 0,
                 ),
                 child: const Text(
@@ -1713,7 +1878,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE7ECE9)),
         boxShadow: [
@@ -1749,19 +1914,19 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Widget _infoChip(IconData icon, String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF475569)),
-          const SizedBox(width: 6),
+          Icon(icon, size: 14, color: Color(0xFF475569)),
+          SizedBox(width: 6),
           Text(
             text,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
           ),
         ],
       ),

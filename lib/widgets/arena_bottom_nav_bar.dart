@@ -61,22 +61,29 @@ class ArenaBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: c.border.withValues(alpha: c.isDark ? 0.9 : 0.7),
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0D2319).withValues(alpha: 0.08),
+            color: c.isDark
+                ? Colors.black.withValues(alpha: 0.35)
+                : const Color(0xFF0D2319).withValues(alpha: 0.12),
             blurRadius: 24,
-            offset: const Offset(0, -6),
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
+        bottom: false,
         child: SizedBox(
-          height: 76,
+          height: 74,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -86,8 +93,8 @@ class ArenaBottomNavBar extends StatelessWidget {
                     final item = items[index];
                     return Expanded(
                       child: item.isCenter
-                          ? const SizedBox.shrink()
-                          : _buildItem(index, item, currentIndex == index),
+                          ? SizedBox.shrink()
+                          : _buildItem(context, index, item, currentIndex == index),
                     );
                   }),
                 ),
@@ -96,7 +103,7 @@ class ArenaBottomNavBar extends StatelessWidget {
                 top: -24,
                 left: 0,
                 right: 0,
-                child: Center(child: _buildCenterButton()),
+                child: Center(child: _buildCenterButton(context)),
               ),
             ],
           ),
@@ -108,8 +115,9 @@ class ArenaBottomNavBar extends StatelessWidget {
   int get _centerIndex =>
       items.indexWhere((item) => item.isCenter);
 
-  Widget _buildItem(int index, ArenaNavItem item, bool isSelected) {
-    final color = isSelected ? AppColors.primary : AppColors.textSecondary;
+  Widget _buildItem(BuildContext context, int index, ArenaNavItem item, bool isSelected) {
+    final c = context.appColors;
+    final color = isSelected ? AppColors.primary : c.textSecondary;
 
     return InkWell(
       onTap: () => onTap(index),
@@ -141,7 +149,7 @@ class ArenaBottomNavBar extends StatelessWidget {
     );
   }
 
-  Widget _buildCenterButton() {
+  Widget _buildCenterButton(BuildContext context) {
     final index = _centerIndex;
     final isSelected = currentIndex == index;
     final item = index >= 0 ? items[index] : null;
@@ -154,14 +162,14 @@ class ArenaBottomNavBar extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: AnimatedScale(
           scale: isSelected ? 1.04 : 1,
-          duration: const Duration(milliseconds: 220),
+          duration: Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           child: Container(
             width: 64,
             height: 64,
-            padding: const EdgeInsets.all(4),
+            padding: EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.appColors.surface,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
@@ -197,7 +205,7 @@ class ArenaBottomNavBar extends StatelessWidget {
               child: Icon(
                 item?.activeIcon ?? Icons.sports_soccer,
                 size: 30,
-                color: Colors.white,
+                color: context.appColors.surface,
               ),
             ),
           ),

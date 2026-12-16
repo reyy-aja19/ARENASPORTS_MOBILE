@@ -188,13 +188,13 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Text(
               widget.matchTitle,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
                 color: Colors.black,
               ),
             ),
-            const Text(
+            Text(
               "Grup Koordinasi Match",
               style: TextStyle(fontSize: 11, color: Colors.grey),
             ),
@@ -204,33 +204,33 @@ class _ChatScreenState extends State<ChatScreen> {
           IconButton(
             tooltip: 'Muat pesan baru',
             onPressed: _refreshChat,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(Icons.refresh_rounded),
           ),
         ],
-        backgroundColor: Colors.white,
+        backgroundColor: context.appColors.surface,
         elevation: 1,
-        iconTheme: const IconThemeData(color: Colors.black),
+        iconTheme: IconThemeData(color: Colors.black),
         centerTitle: true,
       ),
       body: _isLoading
-          ? const SkeletonListPage(itemCount: 6, itemHeight: 72, hasHeader: false)
+          ? SkeletonListPage(itemCount: 6, itemHeight: 72, hasHeader: false)
           : !_canAccessChat
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: EdgeInsets.all(24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
                           width: 72,
                           height: 72,
-                          decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20)),
-                          child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 34),
+                          decoration: BoxDecoration(color: Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20)),
+                          child: Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 34),
                         ),
-                        const SizedBox(height: 14),
-                        const Text('Chat Terkunci', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                        SizedBox(height: 14),
+                        Text('Chat Terkunci', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.appColors.textPrimary)),
                         const SizedBox(height: 8),
-                        Text(_accessError ?? 'Chat hanya untuk peserta yang sudah bergabung.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, height: 1.4)),
+                        Text(_accessError ?? 'Chat hanya untuk peserta yang sudah bergabung.', textAlign: TextAlign.center, style: TextStyle(color: context.appColors.textSecondary, height: 1.4)),
                       ],
                     ),
                   ),
@@ -359,7 +359,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _buildChatInput() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      color: Colors.white,
+      color: context.appColors.surface,
       child: SafeArea(
         child: Row(
           children: [
@@ -398,12 +398,12 @@ class _ChatScreenState extends State<ChatScreen> {
               radius: 22,
               child: IconButton(
                 icon: _isSending
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.appColors.surface,
                         ),
                       )
                     : const Icon(Icons.send, color: Colors.white, size: 18),

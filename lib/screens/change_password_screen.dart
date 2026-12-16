@@ -75,19 +75,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text("Ubah Password")),
+      backgroundColor: context.appColors.background,
+      appBar: AppBar(title: Text("Ubah Password")),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppColors.lightGreen,
+                  color: context.appColors.lightGreen,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: const Row(
@@ -132,13 +132,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 6),
               Text(
                 'Masukkan password saat ini, lalu buat password baru minimal 8 karakter.',
-                style: TextStyle(color: Colors.grey.shade600, height: 1.4),
+                style: TextStyle(color: context.appColors.textSecondary, height: 1.4),
               ),
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.appColors.surface,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -174,12 +174,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       child: ElevatedButton.icon(
                         onPressed: _isSaving ? null : submit,
                         icon: _isSaving
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: context.appColors.surface,
                                 ),
                               )
                             : const Icon(Icons.lock_reset),

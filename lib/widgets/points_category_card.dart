@@ -85,7 +85,7 @@ class PointsCategoryCard extends StatelessWidget {
     final items = _buildCategories();
 
     return SizedBox(
-      height: 88,
+      height: 96,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
@@ -110,22 +110,22 @@ class PointsCategoryCard extends StatelessWidget {
                 }
               },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 width: 84,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : AppColors.surface,
+                  color: isSelected ? AppColors.primary : context.appColors.surface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
+                    color: isSelected ? AppColors.primary : context.appColors.border,
                   ),
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
                             color: AppColors.primary.withValues(alpha: 0.24),
                             blurRadius: 12,
-                            offset: const Offset(0, 4),
+                            offset: Offset(0, 4),
                           ),
                         ]
                       : AppShadows.subtle,
@@ -139,7 +139,7 @@ class PointsCategoryCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? Colors.white.withValues(alpha: 0.18)
-                            : AppColors.lightGreen,
+                            : context.appColors.lightGreen,
                         borderRadius: BorderRadius.circular(11),
                       ),
                       child: Icon(
@@ -148,7 +148,7 @@ class PointsCategoryCard extends StatelessWidget {
                         size: 20,
                       ),
                     ),
-                    const SizedBox(height: 7),
+                    SizedBox(height: 7),
                     Text(
                       category.$3,
                       textAlign: TextAlign.center,
@@ -158,7 +158,7 @@ class PointsCategoryCard extends StatelessWidget {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color:
-                            isSelected ? Colors.white : AppColors.textPrimary,
+                            isSelected ? Colors.white : context.appColors.textPrimary,
                         height: 1.2,
                       ),
                     ),

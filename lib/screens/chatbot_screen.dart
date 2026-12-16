@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../models/field_model.dart';
+import '../models/promo_model.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
@@ -14,6 +15,7 @@ import '../widgets/app_ui.dart';
 import '../widgets/areno_logo.dart';
 import '../widgets/points_category_card.dart';
 import 'detail_screen.dart';
+import 'promo_detail_screen.dart';
 
 class ChatbotScreen extends StatefulWidget {
   const ChatbotScreen({super.key});
@@ -145,6 +147,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   void _addBotMessage(
     String text, {
     List<Map<String, dynamic>> courts = const [],
+    List<Map<String, dynamic>> promos = const [],
     bool isError = false,
     bool isOffline = false,
     String? retryText,
@@ -155,6 +158,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         isUser: false,
         time: DateTime.now(),
         courts: courts,
+        promos: promos,
         isError: isError,
         isOffline: isOffline,
         retryText: retryText,
@@ -277,18 +281,74 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               ?.toString()
               .trim();
       final courtsRaw = data['courts'] ?? data['venues'] ?? data['data'];
-      final courts = (courtsRaw is List ? courtsRaw : const [])
+      var courts = (courtsRaw is List ? courtsRaw : const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      final promosRaw = data['promos'] ?? data['promo_list'] ?? data['promo'];
+      var promos = (promosRaw is List ? promosRaw : const [])
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
 
+      // Fallback lokal: kalau user tanya promo tapi API tidak kirim kartu promo
+      final lower = message.toLowerCase();
+      final asksPromo = lower.contains('promo') || lower.contains('diskon') || lower.contains('voucher');
+      final asksVenue = lower.contains('lapangan') || lower.contains('venue') || lower.contains('terdekat') || lower.contains('rekomendasi');
+
+      if (asksPromo && promos.isEmpty) {
+        try {
+          final promoRes = await ApiService.instance.promos(perPage: 5);
+          promos = promoRes.promos
+              .map((p) => {
+                    'id': p.id,
+                    'name': p.name,
+                    'description': p.description ?? '',
+                    'banner_url': p.bannerUrl ?? '',
+                    'type_label': p.typeLabel ?? p.type,
+                    'value_label': p.valueLabel ?? '',
+                    'period_label': p.periodLabel ?? '',
+                    'venue_name': p.venueName ?? '',
+                    'url': p.url ?? '',
+                  })
+              .toList();
+        } catch (_) {}
+      }
+
+      if (asksVenue && courts.isEmpty) {
+        try {
+          final fields = await ApiService.instance.venues(
+            lat: _latitude,
+            lng: _longitude,
+          );
+          courts = fields.take(5).map((f) => {
+                'venue_id': f.id,
+                'venue_name': f.name,
+                'name': f.type,
+                'type': f.type,
+                'price': f.price,
+                'image_url': f.imageUrl ?? '',
+                'venue_address': f.address ?? '',
+                'rating': f.rating,
+                'review_count': f.reviewCount,
+                'distance_km': f.distanceKm,
+              }).toList();
+        } catch (_) {}
+      }
+
       if (!mounted) return;
+      final resolvedReply = (reply == null || reply.isEmpty)
+          ? (promos.isNotEmpty
+              ? 'Ini promo yang sedang tersedia untuk kamu:'
+              : courts.isNotEmpty
+                  ? 'Berikut rekomendasi lapangan untuk kamu:'
+                  : 'Maaf, saya belum memahami pertanyaan itu. Coba tanyakan dengan kata kunci lain ya.')
+          : reply;
       setState(() {
         _addBotMessage(
-          reply == null || reply.isEmpty
-              ? 'Maaf, saya belum memahami pertanyaan itu. Coba tanyakan dengan kata kunci lain ya.'
-              : reply,
+          resolvedReply,
           courts: courts,
+          promos: promos,
         );
         _isTyping = false;
         _isOffline = false;
@@ -326,7 +386,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   void _openMoreTopicsSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.appColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -356,7 +416,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,32 +426,32 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.border,
+                      color: context.appColors.border,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                const Text(
+                SizedBox(height: 16),
+                Text(
                   'Topik Bantuan Lainnya',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: context.appColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
+                SizedBox(height: 4),
+                Text(
                   'Pilih pertanyaan cepat atau tulis pertanyaanmu sendiri.',
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: AppColors.textSecondary,
+                    color: context.appColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 ...topics.map((item) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: EdgeInsets.only(bottom: 8),
                     child: InkWell(
                       onTap: () {
                         Navigator.pop(sheetCtx);
@@ -399,14 +459,14 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       },
                       borderRadius: BorderRadius.circular(14),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: context.appColors.background,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.appColors.border),
                         ),
                         child: Row(
                           children: [
@@ -414,7 +474,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                               width: 34,
                               height: 34,
                               decoration: BoxDecoration(
-                                color: AppColors.lightGreen,
+                                color: context.appColors.lightGreen,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Icon(
@@ -423,35 +483,35 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                                 color: AppColors.primary,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     item.$1,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                      color: context.appColors.textPrimary,
                                     ),
                                   ),
                                   Text(
                                     item.$2,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
-                                      color: AppColors.textSecondary,
+                                      color: context.appColors.textSecondary,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.arrow_forward_ios_rounded,
                               size: 14,
-                              color: AppColors.textSecondary,
+                              color: context.appColors.textSecondary,
                             ),
                           ],
                         ),
@@ -527,6 +587,38 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     return '$hh.$mm';
   }
 
+  String _cleanBotText(String text) {
+    var cleaned = text.replaceAll('\r\n', '\n');
+    // Bold/italic markers
+    cleaned = cleaned.replaceAll('***', '');
+    cleaned = cleaned.replaceAll('**', '');
+    cleaned = cleaned.replaceAll('__', '');
+    // Inline single * or _ used as emphasis (keep bullet markers below)
+    cleaned = cleaned.replaceAllMapped(
+      RegExp(r'(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)'),
+      (m) => m.group(1) ?? '',
+    );
+    cleaned = cleaned.replaceAllMapped(
+      RegExp(r'_(?!\s)([^_\n]+?)(?<!\s)_'),
+      (m) => m.group(1) ?? '',
+    );
+    // Headings
+    cleaned = cleaned.replaceAllMapped(
+      RegExp(r'^\s{0,3}#{1,6}\s+', multiLine: true),
+      (_) => '',
+    );
+    // Bullets: "* " or "- " at line start -> "- "
+    cleaned = cleaned.replaceAllMapped(
+      RegExp(r'^\s*[\*\-]\s+', multiLine: true),
+      (_) => '- ',
+    );
+    // Cleanup leftover stray asterisks
+    cleaned = cleaned.replaceAll('*', '');
+    // Collapse 3+ newlines
+    cleaned = cleaned.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+    return cleaned.trim();
+  }
+
   void _showSnackBar(String message, [Color color = AppColors.error]) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -540,7 +632,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       resizeToAvoidBottomInset: true,
       body: Column(
         children: [
@@ -600,9 +692,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               IconButton(
                 onPressed: () => Navigator.pop(context),
                 tooltip: 'Kembali',
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white,
+                  color: context.appColors.surface,
                   size: 20,
                 ),
               ),
@@ -614,7 +706,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     height: 44,
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.appColors.surface,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.4),
@@ -647,13 +739,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   children: [
                     Row(
                       children: [
-                        const Flexible(
+                        Flexible(
                           child: Text(
                             'ArenaSports AI',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white,
+                              color: context.appColors.surface,
                               fontSize: 16.5,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.2,
@@ -686,8 +778,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                               const SizedBox(width: 4),
                               Text(
                                 _isOffline ? 'Offline' : 'Online',
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: context.appColors.surface,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -717,27 +809,27 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     : 'Perbarui lokasi',
                 onPressed: _isLocating ? null : () => _detectLocation(),
                 icon: _isLocating
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.appColors.surface,
                         ),
                       )
                     : Icon(
                         _latitude == null
                             ? Icons.location_off_outlined
                             : Icons.location_on_rounded,
-                        color: Colors.white,
+                        color: context.appColors.surface,
                         size: 21,
                       ),
               ),
               PopupMenuButton<String>(
                 tooltip: 'Menu lainnya',
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_vert_rounded,
-                  color: Colors.white,
+                  color: context.appColors.surface,
                 ),
                 onSelected: (value) {
                   if (value == 'reset') {
@@ -819,7 +911,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text(
+            child: Text(
               'Reset',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
@@ -831,41 +923,41 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   Widget _buildEmptyState() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       child: Column(
         children: [
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           Container(
             width: 72,
             height: 72,
-            padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(
-              color: AppColors.lightGreen,
+            padding: EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: context.appColors.lightGreen,
               shape: BoxShape.circle,
             ),
-            child: const ArenoLogo(size: 50, animate: true),
+            child: ArenoLogo(size: 50, animate: true),
           ),
-          const SizedBox(height: 14),
-          const Text(
+          SizedBox(height: 14),
+          Text(
             'Mulai Chat dengan ArenaSports AI',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
-          const Text(
+          SizedBox(height: 6),
+          Text(
             'Tanyakan jadwal, harga lapangan, promo aktif, atau minta rekomendasi venue terdekat.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
-              color: AppColors.textSecondary,
+              color: context.appColors.textSecondary,
               height: 1.45,
             ),
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: 20),
           _buildQuickActionsCard(),
         ],
       ),
@@ -874,16 +966,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   Widget _buildQuickActionsCard() {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.lightGreen.withValues(alpha: 0.72),
+        color: context.appColors.lightGreen.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.auto_awesome_rounded,
@@ -896,17 +988,17 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: context.appColors.textPrimary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+            physics: NeverScrollableScrollPhysics(),
             itemCount: _quickActions.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
@@ -915,19 +1007,19 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             itemBuilder: (context, index) {
               final action = _quickActions[index];
               return Material(
-                color: AppColors.surface,
+                color: context.appColors.surface,
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: () => _handleQuickAction(action.prompt),
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
+                    padding: EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: context.appColors.border),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -937,16 +1029,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                           size: 19,
                           color: AppColors.primary,
                         ),
-                        const SizedBox(height: 4),
+                        SizedBox(height: 4),
                         Text(
                           action.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                            color: context.appColors.textPrimary,
                           ),
                         ),
                       ],
@@ -988,8 +1080,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               children: [
                 Text(
                   msg.text,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.appColors.surface,
                     fontSize: 13.5,
                     height: 1.4,
                   ),
@@ -1005,7 +1097,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                         color: Colors.white.withValues(alpha: 0.78),
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    SizedBox(width: 4),
                     Icon(
                       Icons.done_all_rounded,
                       size: 13,
@@ -1022,17 +1114,17 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
     final bubbleColor = msg.isError
         ? (msg.isOffline
-              ? const Color(0xFFFFF8E8)
-              : const Color(0xFFFEF2F2))
-        : AppColors.surface;
+              ? Color(0xFFFFF8E8)
+              : Color(0xFFFEF2F2))
+        : context.appColors.surface;
     final bubbleBorder = msg.isError
         ? (msg.isOffline
               ? AppColors.warning.withValues(alpha: 0.5)
               : AppColors.error.withValues(alpha: 0.4))
-        : AppColors.border;
+        : context.appColors.border;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: EdgeInsets.symmetric(vertical: 5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1042,9 +1134,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               Container(
                 width: 32,
                 height: 32,
-                padding: const EdgeInsets.all(3),
+                padding: EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.appColors.surface,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: AppColors.primary.withValues(alpha: 0.25),
@@ -1085,10 +1177,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                                     : Icons.error_outline_rounded,
                                 size: 15,
                                 color: msg.isOffline
-                                    ? const Color(0xFFB26A00)
+                                    ? Color(0xFFB26A00)
                                     : AppColors.error,
                               ),
-                              const SizedBox(width: 5),
+                              SizedBox(width: 5),
                               Text(
                                 msg.isOffline
                                     ? 'Koneksi Terputus'
@@ -1097,7 +1189,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: msg.isOffline
-                                      ? const Color(0xFFB26A00)
+                                      ? Color(0xFFB26A00)
                                       : AppColors.error,
                                 ),
                               ),
@@ -1105,23 +1197,23 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                           ),
                         ),
                       Text(
-                        msg.text,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        _cleanBotText(msg.text),
+                        style: TextStyle(
+                          color: context.appColors.textPrimary,
                           fontSize: 13.5,
                           height: 1.45,
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      SizedBox(height: 5),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             timeStr,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
-                              color: AppColors.textSecondary,
+                              color: context.appColors.textSecondary,
                             ),
                           ),
                           if (msg.isError && msg.retryText != null) ...[
@@ -1183,6 +1275,22 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               ),
             ),
           ],
+          if (msg.promos.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(left: 40),
+              child: SizedBox(
+                height: 150,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: msg.promos.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) =>
+                      _buildPromoCard(msg.promos[index]),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1199,21 +1307,21 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     final image = court['image_url']?.toString();
 
     final displayTitle = (venueName != null && venueName.isNotEmpty)
-        ? '$venueName • $name'
+        ? '$venueName - $name'
         : name;
 
     return Material(
-      color: AppColors.surface,
+      color: context.appColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: () => _openVenue(court),
         borderRadius: BorderRadius.circular(16),
         child: Container(
           width: 266,
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: context.appColors.border),
             boxShadow: AppShadows.subtle,
           ),
           child: Row(
@@ -1228,7 +1336,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   errorWidget: _courtPlaceholder(type),
                 ),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1240,19 +1348,19 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(
+                              padding: EdgeInsets.symmetric(
                                 horizontal: 7,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.lightGreen,
+                                color: context.appColors.lightGreen,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
                                 type,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
@@ -1260,47 +1368,47 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                               ),
                             ),
                             if (rating > 0) ...[
-                              const SizedBox(width: 6),
-                              const Icon(
+                              SizedBox(width: 6),
+                              Icon(
                                 Icons.star_rounded,
                                 size: 12,
                                 color: AppColors.warning,
                               ),
-                              const SizedBox(width: 2),
+                              SizedBox(width: 2),
                               Text(
                                 rating.toStringAsFixed(1),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                                  color: context.appColors.textPrimary,
                                 ),
                               ),
                             ],
                           ],
                         ),
-                        const SizedBox(height: 5),
+                        SizedBox(height: 5),
                         Text(
                           displayTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                            color: AppColors.textPrimary,
+                            color: context.appColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        SizedBox(height: 2),
                         Text(
                           distance != null
-                              ? '${distance.toStringAsFixed(1)} km${address != null && address.isNotEmpty ? ' • $address' : ''}'
+                              ? '${distance.toStringAsFixed(1)} km${address != null && address.isNotEmpty ? ' - $address' : ''}'
                               : (address?.isNotEmpty == true
                                     ? address!
                                     : 'Tersedia di ArenaSports'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
-                            color: AppColors.textSecondary,
+                            color: context.appColors.textSecondary,
                           ),
                         ),
                       ],
@@ -1314,7 +1422,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                                 : 'Cek jadwal',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.primary,
@@ -1322,12 +1430,12 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                             horizontal: 9,
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.lightGreen,
+                            color: context.appColors.lightGreen,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: const Row(
@@ -1366,7 +1474,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     return Container(
       width: 86,
       height: 106,
-      color: AppColors.lightGreen,
+      color: context.appColors.lightGreen,
       child: Icon(
         PointsCategoryCard.iconForSport(sport),
         color: AppColors.primary,
@@ -1375,40 +1483,159 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     );
   }
 
+  void _openPromo(Map<String, dynamic> promo) {
+    try {
+      final model = PromoModel.fromJson(promo);
+      if (model.id <= 0) {
+        _showSnackBar('Detail promo tidak tersedia.', AppColors.error);
+        return;
+      }
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PromoDetailScreen(
+            promoId: model.id,
+            initialPromo: model,
+          ),
+        ),
+      );
+    } catch (_) {
+      _showSnackBar('Detail promo tidak tersedia.', AppColors.error);
+    }
+  }
+
+  Widget _buildPromoCard(Map<String, dynamic> promo) {
+    final model = PromoModel.fromJson(promo);
+    final title = model.name;
+    final subtitle = (model.venueName != null && model.venueName!.isNotEmpty)
+        ? model.venueName!
+        : (model.description ?? 'Promo ArenaSports');
+    final badge = (model.valueLabel != null && model.valueLabel!.isNotEmpty)
+        ? model.valueLabel!
+        : (model.typeLabel ?? 'Promo');
+    final period = model.periodLabel ?? '';
+
+    return Material(
+      color: context.appColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => _openPromo(promo),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: 240,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.appColors.border),
+            boxShadow: AppShadows.subtle,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                child: AppNetworkImage(
+                  model.bannerUrl,
+                  width: 240,
+                  height: 78,
+                  fit: BoxFit.cover,
+                  errorWidget: Container(
+                    width: 240,
+                    height: 78,
+                    color: context.appColors.lightGreen,
+                    child: Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 28),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: context.appColors.lightGreen,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            badge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        Spacer(),
+                        Icon(Icons.arrow_forward_rounded, size: 13, color: AppColors.primary),
+                      ],
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: context.appColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      period.isNotEmpty ? '$subtitle - $period' : subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: context.appColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTypingBubble() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 32,
             height: 32,
-            padding: const EdgeInsets.all(3),
+            padding: EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.appColors.surface,
               shape: BoxShape.circle,
               border: Border.all(
                 color: AppColors.primary.withValues(alpha: 0.25),
               ),
             ),
-            child: const ArenoLogo(size: 24, animate: true),
+            child: ArenoLogo(size: 24, animate: true),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: const BorderRadius.only(
+              color: context.appColors.surface,
+              borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(4),
                 topRight: Radius.circular(18),
                 bottomLeft: Radius.circular(18),
                 bottomRight: Radius.circular(18),
               ),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.appColors.border),
               boxShadow: AppShadows.subtle,
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _TypingDots(),
@@ -1417,7 +1644,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   'Mengetik...',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: context.appColors.textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1432,16 +1659,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   Widget _buildQuickSuggestionsBar() {
     return Container(
       height: 44,
-      color: AppColors.background,
+      color: context.appColors.background,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         itemCount: _suggestionChips.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => SizedBox(width: 8),
         itemBuilder: (context, index) {
           final chip = _suggestionChips[index];
           return Material(
-            color: AppColors.lightGreen,
+            color: context.appColors.lightGreen,
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: _isTyping ? null : () => _sendMessage(chip.prompt),
@@ -1458,10 +1685,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(chip.icon, size: 14, color: AppColors.primary),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 6),
                     Text(
                       chip.label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.darkGreen,
@@ -1479,23 +1706,23 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   Widget _buildInputArea() {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: context.appColors.surface,
+        border: Border(top: BorderSide(color: context.appColors.border)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    color: AppColors.background,
+                    color: context.appColors.background,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: context.appColors.border),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -1503,9 +1730,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       IconButton(
                         tooltip: 'Topik bantuan',
                         onPressed: _isTyping ? null : _openMoreTopicsSheet,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.add_circle_outline_rounded,
-                          color: AppColors.textSecondary,
+                          color: context.appColors.textSecondary,
                           size: 22,
                         ),
                       ),
@@ -1518,14 +1745,14 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                           onSubmitted: _sendMessage,
                           onTap: _scrollToBottom,
                           textInputAction: TextInputAction.send,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: AppColors.textPrimary,
+                            color: context.appColors.textPrimary,
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Tulis pesan...',
                             hintStyle: TextStyle(
-                              color: AppColors.textSecondary,
+                              color: context.appColors.textSecondary,
                               fontSize: 14,
                             ),
                             border: InputBorder.none,
@@ -1566,9 +1793,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 ),
                 child: IconButton(
                   tooltip: 'Kirim pesan',
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.send_rounded,
-                    color: Colors.white,
+                    color: context.appColors.surface,
                     size: 20,
                   ),
                   onPressed: _isTyping
@@ -1643,6 +1870,7 @@ class ChatMessage {
   final bool isUser;
   final DateTime time;
   final List<Map<String, dynamic>> courts;
+  final List<Map<String, dynamic>> promos;
   final bool showQuickActions;
   final bool isError;
   final bool isOffline;
@@ -1653,6 +1881,7 @@ class ChatMessage {
     required this.isUser,
     required this.time,
     this.courts = const [],
+    this.promos = const [],
     this.showQuickActions = false,
     this.isError = false,
     this.isOffline = false,

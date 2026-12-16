@@ -219,7 +219,7 @@ class _MatchScreenState extends State<MatchScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
@@ -235,13 +235,13 @@ class _MatchScreenState extends State<MatchScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
-                    color: AppColors.textPrimary,
+                    color: context.appColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -256,15 +256,15 @@ class _MatchScreenState extends State<MatchScreen> {
                       labelStyle: TextStyle(
                         color: selected
                             ? Colors.white
-                            : const Color(0xFF475569),
+                            : Color(0xFF475569),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
-                      backgroundColor: Colors.white,
+                      backgroundColor: context.appColors.surface,
                       side: BorderSide(
                         color: selected
                             ? AppColors.primary
-                            : AppColors.border,
+                            : context.appColors.border,
                       ),
                     );
                   }).toList(),
@@ -291,18 +291,18 @@ class _MatchScreenState extends State<MatchScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
+                      color: context.appColors.border,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
-                const Text(
+                SizedBox(height: 14),
+                Text(
                   'Filter',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: context.appColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -565,14 +565,14 @@ class _MatchScreenState extends State<MatchScreen> {
                       Icon(
                         tab.$3,
                         size: 18,
-                        color: selected ? Colors.white : Colors.grey.shade600,
+                        color: selected ? Colors.white : context.appColors.textSecondary,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         tab.$2,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: selected ? Colors.white : Colors.grey.shade700,
+                          color: selected ? Colors.white : context.appColors.textSecondary,
                         ),
                       ),
                     ],
@@ -637,7 +637,7 @@ class _MatchScreenState extends State<MatchScreen> {
     final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.appColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -661,7 +661,7 @@ class _MatchScreenState extends State<MatchScreen> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 14),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: context.appColors.border,
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
@@ -676,7 +676,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   const SizedBox(height: 6),
                   Text(
                     'Data tim disimpan, lalu kamu diarahkan ke WhatsApp penyelenggara.',
-                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                    style: TextStyle(color: context.appColors.textSecondary, fontSize: 12),
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -815,7 +815,7 @@ class _MatchScreenState extends State<MatchScreen> {
       final submitted = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.appColors.surface,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
@@ -836,7 +836,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: context.appColors.border,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -851,7 +851,7 @@ class _MatchScreenState extends State<MatchScreen> {
               const SizedBox(height: 6),
               Text(
                 'Mode Cari Lawan: daftarkan tim/kelompok kamu.',
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                style: TextStyle(color: context.appColors.textSecondary, fontSize: 12),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -961,10 +961,10 @@ class _MatchScreenState extends State<MatchScreen> {
                     ),
                   );
                 },
-                child: const Text(
+                child: Text(
                   'Masuk Grup Chat',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: context.appColors.surface,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -988,7 +988,7 @@ class _MatchScreenState extends State<MatchScreen> {
         SnackBar(
           content: Text(message),
           backgroundColor: alreadyJoined ? Colors.orange : Colors.red,
-          duration: const Duration(seconds: 3),
+          duration: Duration(seconds: 3),
         ),
       );
     }
@@ -997,7 +997,7 @@ class _MatchScreenState extends State<MatchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: ArenaAppBar(
         title: 'Event',
         centerTitle: true,
@@ -1066,7 +1066,7 @@ class _MatchScreenState extends State<MatchScreen> {
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
+                                borderSide: BorderSide(
                                   color: AppColors.primary,
                                   width: 1.2,
                                 ),
@@ -1075,7 +1075,7 @@ class _MatchScreenState extends State<MatchScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      SizedBox(width: 12),
                       InkWell(
                         onTap: _openFilterSheet,
                         borderRadius: BorderRadius.circular(14),
@@ -1083,9 +1083,9 @@ class _MatchScreenState extends State<MatchScreen> {
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: context.appColors.surface,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: context.appColors.border),
                           ),
                           child: const Icon(
                             Icons.tune_rounded,
@@ -1143,8 +1143,8 @@ class _MatchScreenState extends State<MatchScreen> {
                       return ArenaRefreshIndicator(
                         onRefresh: () async => _refreshData(force: true),
                         child: ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(15),
+                          physics: AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.all(15),
                           itemCount: matches.length,
                           itemBuilder: (context, index) {
                             return _matchCard(matches[index]);
@@ -1162,11 +1162,11 @@ class _MatchScreenState extends State<MatchScreen> {
   Widget _buildEmptyEventState() {
     final isOpenMatch = _selectedEventType == 'open_match';
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+      padding: EdgeInsets.fromLTRB(24, 32, 24, 28),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.appColors.border),
         boxShadow: AppShadows.subtle,
       ),
       child: Column(
@@ -1175,8 +1175,8 @@ class _MatchScreenState extends State<MatchScreen> {
           Container(
             width: 96,
             height: 96,
-            decoration: const BoxDecoration(
-              color: AppColors.lightGreen,
+            decoration: BoxDecoration(
+              color: context.appColors.lightGreen,
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -1185,26 +1185,26 @@ class _MatchScreenState extends State<MatchScreen> {
               size: 46,
             ),
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: 20),
           Text(
             isOpenMatch ? 'Main Bareng, Lebih Seru!' : 'Belum ada Turnamen',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           Text(
             isOpenMatch
                 ? 'Belum ada pertandingan terbuka saat ini. Ajak pemain lain dan temukan teman bermain baru.'
                 : 'Turnamen dari admin akan muncul di sini. Tarik ke bawah untuk menyegarkan.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               height: 1.55,
-              color: AppColors.textSecondary,
+              color: context.appColors.textSecondary,
             ),
           ),
           if (isOpenMatch && !_isGuest) ...[
@@ -1266,7 +1266,7 @@ class _MatchScreenState extends State<MatchScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -1456,10 +1456,10 @@ class _MatchScreenState extends State<MatchScreen> {
                             foregroundColor: Colors.white,
                             disabledBackgroundColor: (isJoined || isCreator)
                                 ? const Color(0xFF9E9E9E)
-                                : Colors.grey.shade300,
+                                : context.appColors.border,
                             disabledForegroundColor: (isJoined || isCreator)
                                 ? Colors.white
-                                : Colors.grey.shade600,
+                                : context.appColors.textSecondary,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -1566,7 +1566,7 @@ class _MatchScreenState extends State<MatchScreen> {
                                           isCreator ||
                                           match.chatAvailable)
                                       ? Colors.blue.shade700
-                                      : Colors.grey.shade400,
+                                      : context.appColors.textSecondary,
                                   foregroundColor: Colors.white,
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(
@@ -1590,12 +1590,12 @@ class _MatchScreenState extends State<MatchScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 15, color: AppColors.textSecondary),
+        Icon(icon, size: 15, color: context.appColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               color: Color(0xFF475569),
               height: 1.35,
@@ -1615,10 +1615,10 @@ class _MatchScreenState extends State<MatchScreen> {
     final Color bg;
     final Color fg;
     if (isCreator) {
-      bg = const Color(0xFFE8F0FF);
-      fg = const Color(0xFF2563EB);
+      bg = Color(0xFFE8F0FF);
+      fg = Color(0xFF2563EB);
     } else if (isJoined) {
-      bg = AppColors.lightGreen;
+      bg = context.appColors.lightGreen;
       fg = AppColors.primary;
     } else if (isFull) {
       bg = const Color(0xFFFFF1F2);
@@ -1670,7 +1670,7 @@ class _MatchScreenState extends State<MatchScreen> {
         ),
         Text(
           match.capacityLabel,
-          style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+          style: TextStyle(fontSize: 10, color: context.appColors.textSecondary),
         ),
         Text(
           statusLabel,

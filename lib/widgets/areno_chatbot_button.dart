@@ -103,19 +103,19 @@ class _ArenoChatbotButtonState extends State<ArenoChatbotButton> {
             },
             child: (_greetingVisible && widget.showGreeting)
                 ? Padding(
-                    key: const ValueKey('greeting_bubble'),
-                    padding: const EdgeInsets.only(bottom: 8),
+                    key: ValueKey('greeting_bubble'),
+                    padding: EdgeInsets.only(bottom: 8),
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: _openChatbot,
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
-                          constraints: const BoxConstraints(maxWidth: 224),
-                          padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+                          constraints: BoxConstraints(maxWidth: 224),
+                          padding: EdgeInsets.fromLTRB(12, 9, 8, 9),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: const BorderRadius.only(
+                            color: context.appColors.surface,
+                            borderRadius: BorderRadius.only(
                               topLeft: Radius.circular(16),
                               topRight: Radius.circular(16),
                               bottomLeft: Radius.circular(16),
@@ -130,27 +130,27 @@ class _ArenoChatbotButtonState extends State<ArenoChatbotButton> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Flexible(
+                              Flexible(
                                 child: Text(
                                   'Halo! Ada yang bisa saya bantu hari ini? 😊',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
+                                    color: context.appColors.textPrimary,
                                     height: 1.32,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
+                              SizedBox(width: 4),
                               GestureDetector(
                                 onTap: _dismissGreeting,
                                 behavior: HitTestBehavior.opaque,
-                                child: const Padding(
+                                child: Padding(
                                   padding: EdgeInsets.all(2),
                                   child: Icon(
                                     Icons.close_rounded,
                                     size: 14,
-                                    color: AppColors.textSecondary,
+                                    color: context.appColors.textSecondary,
                                   ),
                                 ),
                               ),

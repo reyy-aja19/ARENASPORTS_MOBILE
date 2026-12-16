@@ -314,10 +314,10 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
     final queryEmpty = _searchController.text.trim().isEmpty;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
-        title: const Text('Daftar Venue'),
-        backgroundColor: AppColors.surface,
+        title: Text('Daftar Venue'),
+        backgroundColor: context.appColors.surface,
       ),
       body: ArenaRefreshIndicator(
         onRefresh: () async {
@@ -325,23 +325,23 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
           await _loadVenues();
         },
         child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(AppSpacing.page, 12, AppSpacing.page, 24),
+          physics: AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(AppSpacing.page, 12, AppSpacing.page, 24),
           children: [
             _buildSearchBar(),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             _buildSportChips(),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             _buildFilterRow(),
             if (_hasActiveFilters) ...[
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: _resetFilters,
-                  icon: const Icon(Icons.close_rounded, size: 16),
-                  label: const Text('Reset filter'),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+                  icon: Icon(Icons.close_rounded, size: 16),
+                  label: Text('Reset filter'),
+                  style: TextButton.styleFrom(foregroundColor: context.appColors.textSecondary),
                 ),
               ),
             ],
@@ -367,7 +367,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _nearbyRecommendations.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  separatorBuilder: (_, _) => SizedBox(width: 12),
                   itemBuilder: (context, index) {
                     final v = _nearbyRecommendations[index];
                     return SizedBox(
@@ -381,35 +381,35 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
             ],
             Row(
               children: [
                 Expanded(
                   child: Text(
                     queryEmpty && !_hasActiveFilters ? 'Semua Venue' : 'Hasil Pencarian',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: context.appColors.textPrimary),
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(999)),
-                  child: Text('${_results.length} venue', style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700)),
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: context.appColors.lightGreen, borderRadius: BorderRadius.circular(999)),
+                  child: Text('${_results.length} venue', style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               _position == null ? 'Menampilkan venue berdasarkan pencarian dan filter.' : 'Diurutkan berdasarkan jarak terdekat dari lokasimu.',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12.5, color: context.appColors.textSecondary),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             if (_loadingVenues)
-              const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: HomeVenuesSkeleton())
+              Padding(padding: EdgeInsets.symmetric(vertical: 24), child: HomeVenuesSkeleton())
             else if (_venuesError != null)
               AppSurfaceCard(
                 child: Column(children: [
-                  Text(_venuesError!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+                  Text(_venuesError!, textAlign: TextAlign.center, style: TextStyle(color: context.appColors.textSecondary)),
                   const SizedBox(height: 8),
                   TextButton.icon(onPressed: _loadVenues, icon: const Icon(Icons.refresh), label: const Text('Coba lagi')),
                 ]),
@@ -460,10 +460,10 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'Cari venue, lokasi, atau olahraga',
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textSecondary),
+        prefixIcon: Icon(Icons.search_rounded, color: context.appColors.textSecondary),
         suffixIcon: _searchController.text.isNotEmpty
             ? IconButton(
-                icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
+                icon: Icon(Icons.close_rounded, color: context.appColors.textSecondary),
                 onPressed: () {
                   _searchController.clear();
                   _onSearchChanged('');
@@ -472,7 +472,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
               )
             : IconButton(
                 icon: Icon(_loadingLocation ? Icons.my_location_rounded : Icons.my_location_rounded,
-                    color: _position != null ? AppColors.primary : AppColors.textSecondary),
+                    color: _position != null ? AppColors.primary : context.appColors.textSecondary),
                 tooltip: 'Gunakan lokasi',
                 onPressed: _loadingLocation ? null : () => _detectLocation(userInitiated: true),
               ),
@@ -486,7 +486,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: _sports.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => SizedBox(width: 8),
         itemBuilder: (context, index) {
           final s = _sports[index];
           final selected = _sport == s;
@@ -497,14 +497,14 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
               setState(() => _sport = s);
               _applyFilters();
             },
-            selectedColor: AppColors.lightGreen,
+            selectedColor: context.appColors.lightGreen,
             labelStyle: TextStyle(
-              color: selected ? AppColors.primary : AppColors.textSecondary,
+              color: selected ? AppColors.primary : context.appColors.textSecondary,
               fontWeight: FontWeight.w700,
               fontSize: 12,
             ),
-            backgroundColor: AppColors.surface,
-            side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
+            backgroundColor: context.appColors.surface,
+            side: BorderSide(color: selected ? AppColors.primary : context.appColors.border),
             showCheckmark: false,
           );
         },
@@ -519,21 +519,21 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
         onTap: () => _showFilterSheet(label, options, value, onPick),
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: active ? AppColors.lightGreen : AppColors.surface,
+            color: active ? context.appColors.lightGreen : context.appColors.surface,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: active ? AppColors.primary : AppColors.border),
+            border: Border.all(color: active ? AppColors.primary : context.appColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 active ? value : label,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: active ? AppColors.primary : AppColors.textPrimary),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: active ? AppColors.primary : context.appColors.textPrimary),
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: active ? AppColors.primary : AppColors.textSecondary),
+              SizedBox(width: 4),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: active ? AppColors.primary : context.appColors.textSecondary),
             ],
           ),
         ),
@@ -545,11 +545,11 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       child: Row(
         children: [
           pill('Harga', _price, _priceOptions, (v) { setState(() => _price = v); _applyFilters(); }),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           pill('Jarak', _distance, _distanceOptions, (v) { setState(() => _distance = v); _applyFilters(); }),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           pill('Rating', _rating, _ratingOptions, (v) { setState(() => _rating = v); _applyFilters(); }),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           pill('Indoor/Outdoor', _area, _areaOptions, (v) { setState(() => _area = v); _applyFilters(); }),
         ],
       ),
@@ -561,15 +561,15 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(99)))),
-              const SizedBox(height: 14),
-              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-              const SizedBox(height: 10),
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: context.appColors.border, borderRadius: BorderRadius.circular(99)))),
+              SizedBox(height: 14),
+              Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
+              SizedBox(height: 10),
               RadioGroup<String>(
                 groupValue: current,
                 onChanged: (v) {
@@ -583,7 +583,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
                             value: o,
                             activeColor: AppColors.primary,
                             contentPadding: EdgeInsets.zero,
-                            title: Text(o, style: const TextStyle(fontSize: 14, color: AppColors.textPrimary)),
+                            title: Text(o, style: TextStyle(fontSize: 14, color: context.appColors.textPrimary)),
                           ))
                       .toList(),
                 ),
@@ -613,43 +613,43 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
           onTap: () => _openVenue(venue),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.appColors.surface,
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.primary, width: 2),
               boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2))],
             ),
-            child: const Icon(Icons.location_on, color: AppColors.primary, size: 24),
+            child: Icon(Icons.location_on, color: AppColors.primary, size: 24),
           ),
         ),
       );
     }).toList();
 
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Peta Venue di Sekitarmu',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.appColors.textPrimary),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: AppColors.lightGreen, borderRadius: BorderRadius.circular(999)),
-                child: Text('${venueMarkers.length} venue', style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700)),
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: context.appColors.lightGreen, borderRadius: BorderRadius.circular(999)),
+                child: Text('${venueMarkers.length} venue', style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           Text(
             venueMarkers.isEmpty
                 ? 'Lokasi aktif, tapi belum ada venue dengan koordinat pada hasil ini.'
                 : 'Ketuk pin hijau untuk membuka detail venue.',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
           ),
           const SizedBox(height: 10),
           ClipRRect(
@@ -676,7 +676,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
                             border: Border.all(color: Colors.white, width: 3),
                             boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
                           ),
-                          child: const Icon(Icons.my_location, color: Colors.white, size: 20),
+                          child: Icon(Icons.my_location, color: Colors.white, size: 20),
                         ),
                       ),
                       ...venueMarkers,
@@ -697,22 +697,22 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
-              child: Text('Riwayat Pencarian', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+            Expanded(
+              child: Text('Riwayat Pencarian', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
             ),
-            TextButton(onPressed: _clearHistory, child: const Text('Hapus', style: TextStyle(color: AppColors.textSecondary))),
+            TextButton(onPressed: _clearHistory, child: Text('Hapus', style: TextStyle(color: context.appColors.textSecondary))),
           ],
         ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: _history.map((h) => ActionChip(
-                avatar: const Icon(Icons.history_rounded, size: 16, color: AppColors.textSecondary),
+                avatar: Icon(Icons.history_rounded, size: 16, color: context.appColors.textSecondary),
                 label: Text(h),
                 onPressed: () => _applyHistory(h),
-                backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.border),
-                labelStyle: const TextStyle(color: AppColors.textPrimary, fontSize: 12),
+                backgroundColor: context.appColors.surface,
+                side: BorderSide(color: context.appColors.border),
+                labelStyle: TextStyle(color: context.appColors.textPrimary, fontSize: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               )).toList(),
         ),

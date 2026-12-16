@@ -92,7 +92,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
@@ -115,32 +115,32 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: AppColors.lightGreen,
+            color: context.appColors.lightGreen,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Icon(Icons.lock_reset_rounded, color: AppColors.primary, size: 28),
+          child: Icon(Icons.lock_reset_rounded, color: AppColors.primary, size: 28),
         ),
-        const SizedBox(height: 20),
-        const Text(
+        SizedBox(height: 20),
+        Text(
           'Lupa Password',
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            color: context.appColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 8),
-        const Text(
+        SizedBox(height: 8),
+        Text(
           'Masukkan email yang terdaftar. Kami akan mengirimkan tautan untuk mengatur ulang password Anda.',
           style: TextStyle(color: Color(0xFF6B7280), fontSize: 14, height: 1.5),
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: 24),
         TextField(
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: context.appColors.textPrimary,
             fontWeight: FontWeight.w600,
             fontSize: 15,
           ),
@@ -182,11 +182,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         Center(
           child: TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
+            child: Text(
               'Kembali ke Login',
               style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
             ),
@@ -204,18 +204,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: AppColors.lightGreen,
+            color: context.appColors.lightGreen,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Icon(Icons.mark_email_read_outlined, color: AppColors.primary, size: 36),
+          child: Icon(Icons.mark_email_read_outlined, color: AppColors.primary, size: 36),
         ),
-        const SizedBox(height: 20),
-        const Text(
+        SizedBox(height: 20),
+        Text(
           'Cek email Anda',
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            color: context.appColors.textPrimary,
           ),
           textAlign: TextAlign.center,
         ),

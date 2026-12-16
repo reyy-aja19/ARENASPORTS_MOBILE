@@ -23,12 +23,12 @@ class ArenaAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool primaryStyle;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
-    final bg = primaryStyle ? AppColors.primary : AppColors.surface;
-    final fg = primaryStyle ? Colors.white : AppColors.textPrimary;
+    final bg = primaryStyle ? AppColors.primary : context.appColors.surface;
+    final fg = primaryStyle ? Colors.white : context.appColors.textPrimary;
 
     return AppBar(
       backgroundColor: bg,
@@ -43,8 +43,8 @@ class ArenaAppBar extends StatelessWidget implements PreferredSizeWidget {
       bottom: primaryStyle
           ? null
           : PreferredSize(
-              preferredSize: const Size.fromHeight(1),
-              child: Container(height: 1, color: AppColors.border),
+              preferredSize: Size.fromHeight(1),
+              child: Container(height: 1, color: context.appColors.border),
             ),
       title: subtitle == null
           ? Text(
@@ -84,7 +84,7 @@ class ArenaAppBar extends StatelessWidget implements PreferredSizeWidget {
                     fontWeight: FontWeight.w500,
                     color: primaryStyle
                         ? Colors.white.withValues(alpha: 0.85)
-                        : AppColors.textSecondary,
+                        : context.appColors.textSecondary,
                   ),
                 ),
               ],
@@ -117,12 +117,12 @@ class AppPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = isLoading
-        ? const SizedBox(
+        ? SizedBox(
             width: 20,
             height: 20,
             child: CircularProgressIndicator(
               strokeWidth: 2.2,
-              color: Colors.white,
+              color: context.appColors.surface,
             ),
           )
         : Row(
@@ -194,14 +194,14 @@ class AppSecondaryButton extends StatelessWidget {
       children: [
         if (icon != null) ...[
           Icon(icon, size: 18),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
         ],
         Flexible(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
         ),
       ],
@@ -214,7 +214,7 @@ class AppSecondaryButton extends StatelessWidget {
           ? TextButton(
               onPressed: onPressed,
               style: TextButton.styleFrom(
-                backgroundColor: AppColors.lightGreen,
+                backgroundColor: context.appColors.lightGreen,
                 foregroundColor: AppColors.primary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.button),
@@ -286,8 +286,8 @@ class AppTextField extends StatelessWidget {
       maxLines: maxLines,
       readOnly: readOnly,
       onTap: onTap,
-      style: const TextStyle(
-        color: AppColors.textPrimary,
+      style: TextStyle(
+        color: context.appColors.textPrimary,
         fontWeight: FontWeight.w600,
         fontSize: 14.5,
       ),
@@ -296,16 +296,16 @@ class AppTextField extends StatelessWidget {
         hintText: hint,
         errorText: errorText,
         labelStyle: TextStyle(
-          color: hasError ? AppColors.error : AppColors.textSecondary,
+          color: hasError ? AppColors.error : context.appColors.textSecondary,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
-        hintStyle: const TextStyle(
-          color: AppColors.textSecondary,
+        hintStyle: TextStyle(
+          color: context.appColors.textSecondary,
           fontSize: 13.5,
           fontWeight: FontWeight.w400,
         ),
-        errorStyle: const TextStyle(
+        errorStyle: TextStyle(
           color: AppColors.error,
           fontSize: 12,
           fontWeight: FontWeight.w500,
@@ -314,22 +314,22 @@ class AppTextField extends StatelessWidget {
             ? Icon(
                 prefixIcon,
                 size: 20,
-                color: hasError ? AppColors.error : AppColors.textSecondary,
+                color: hasError ? AppColors.error : context.appColors.textSecondary,
               )
             : null,
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: hasError
             ? AppColors.error.withValues(alpha: 0.06)
-            : AppColors.background,
-        contentPadding: const EdgeInsets.symmetric(
+            : context.appColors.background,
+        contentPadding: EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 15,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.input),
           borderSide: BorderSide(
-            color: hasError ? AppColors.error : AppColors.border,
+            color: hasError ? AppColors.error : context.appColors.border,
           ),
         ),
         focusedBorder: OutlineInputBorder(
@@ -379,20 +379,20 @@ class SectionHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17.5,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: context.appColors.textPrimary,
                   letterSpacing: -0.2,
                 ),
               ),
               if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
-                const SizedBox(height: 3),
+                SizedBox(height: 3),
                 Text(
                   subtitle!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: AppColors.textSecondary,
+                    color: context.appColors.textSecondary,
                     height: 1.35,
                   ),
                 ),
@@ -432,7 +432,7 @@ class SectionHeader extends StatelessWidget {
 }
 
 class StatusBadge extends StatelessWidget {
-  const StatusBadge({
+  StatusBadge({
     super.key,
     required this.label,
     this.color,
@@ -466,8 +466,8 @@ class StatusBadge extends StatelessWidget {
       case 'menunggu_konfirmasi':
       case 'pending':
       case 'dp dibayar':
-        fg = const Color(0xFFB26A00);
-        bg = const Color(0xFFFFF5DF);
+        fg = Color(0xFFB26A00);
+        bg = Color(0xFFFFF5DF);
         break;
       case 'dibatalkan':
       case 'batal':
@@ -476,11 +476,11 @@ class StatusBadge extends StatelessWidget {
       case 'expired':
       case 'gagal':
         fg = AppColors.error;
-        bg = const Color(0xFFFDECEC);
+        bg = Color(0xFFFDECEC);
         break;
       default:
         fg = AppColors.infoBlue;
-        bg = const Color(0xFFEAF2FC);
+        bg = Color(0xFFEAF2FC);
     }
     return StatusBadge(label: status, color: fg, background: bg);
   }
@@ -488,7 +488,7 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = color ?? AppColors.primary;
-    final bg = background ?? AppColors.lightGreen;
+    final bg = background ?? context.appColors.lightGreen;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -535,19 +535,19 @@ class AppLoadingIndicator extends StatelessWidget {
           SizedBox(
             width: size,
             height: size,
-            child: const CircularProgressIndicator(
+            child: CircularProgressIndicator(
               strokeWidth: 2.6,
               color: AppColors.primary,
             ),
           ),
           if (message != null && message!.trim().isNotEmpty) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: AppColors.textSecondary,
+                color: context.appColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -559,7 +559,7 @@ class AppLoadingIndicator extends StatelessWidget {
 }
 
 class AppErrorState extends StatelessWidget {
-  const AppErrorState({
+  AppErrorState({
     super.key,
     required this.message,
     this.title = 'Terjadi Kendala',
@@ -581,11 +581,11 @@ class AppErrorState extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.appColors.border),
         boxShadow: AppShadows.subtle,
       ),
       child: Column(
@@ -600,23 +600,23 @@ class AppErrorState extends StatelessWidget {
             ),
             child: Icon(icon, color: accent, size: 30),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: AppColors.textSecondary,
+              color: context.appColors.textSecondary,
               height: 1.45,
             ),
           ),
@@ -638,7 +638,7 @@ class AppErrorState extends StatelessWidget {
 }
 
 class AppEmptyState extends StatelessWidget {
-  const AppEmptyState({
+  AppEmptyState({
     super.key,
     required this.icon,
     required this.title,
@@ -657,11 +657,11 @@ class AppEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 30),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.appColors.border),
         boxShadow: AppShadows.subtle,
       ),
       child: Column(
@@ -670,29 +670,29 @@ class AppEmptyState extends StatelessWidget {
           Container(
             width: 68,
             height: 68,
-            decoration: const BoxDecoration(
-              color: AppColors.lightGreen,
+            decoration: BoxDecoration(
+              color: context.appColors.lightGreen,
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: AppColors.primary, size: 32),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: AppColors.textSecondary,
+              color: context.appColors.textSecondary,
               height: 1.45,
             ),
           ),
@@ -716,25 +716,26 @@ class AppSurfaceCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(AppSpacing.card),
-    this.color = AppColors.surface,
-    this.borderColor = AppColors.border,
+    this.color,
+    this.borderColor,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
-  final Color borderColor;
+  final Color? color;
+  final Color? borderColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     final content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? c.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: borderColor ?? c.border),
         boxShadow: AppShadows.subtle,
       ),
       child: child,

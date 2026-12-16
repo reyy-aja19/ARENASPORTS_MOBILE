@@ -30,13 +30,13 @@ class GuestAccessOverlay extends StatelessWidget {
         ColoredBox(color: Colors.white.withValues(alpha: 0.55)),
         Center(
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 340),
-            margin: const EdgeInsets.all(24),
-            padding: const EdgeInsets.all(24),
+            constraints: BoxConstraints(maxWidth: 340),
+            margin: EdgeInsets.all(24),
+            padding: EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.appColors.surface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.appColors.border),
               boxShadow: AppShadows.soft,
             ),
             child: Column(
@@ -45,24 +45,24 @@ class GuestAccessOverlay extends StatelessWidget {
                 Container(
                   width: 60,
                   height: 60,
-                  decoration: const BoxDecoration(
-                    color: AppColors.lightGreen,
+                  decoration: BoxDecoration(
+                    color: context.appColors.lightGreen,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.lock_outline_rounded,
                     size: 28,
                     color: AppColors.primary,
                   ),
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
+                    color: context.appColors.textPrimary,
                     height: 1.45,
                   ),
                 ),

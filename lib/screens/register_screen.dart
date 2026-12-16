@@ -108,11 +108,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         fit: BoxFit.contain,
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'ARENASPORTS',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.appColors.surface,
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
                         ),
@@ -146,7 +146,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
@@ -160,7 +160,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'BUAT AKUN BARU',
             style: TextStyle(
               fontSize: 11,
@@ -169,13 +169,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               color: AppColors.primary,
             ),
           ),
-          const SizedBox(height: 10),
-          const Text(
+          SizedBox(height: 10),
+          Text(
             'Daftar ArenaSports',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: context.appColors.textPrimary,
             ),
           ),
           const SizedBox(height: 5),
@@ -271,8 +271,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       controller: controller,
       obscureText: isPassword,
       keyboardType: keyboardType,
-      style: const TextStyle(
-        color: AppColors.textPrimary,
+      style: TextStyle(
+        color: context.appColors.textPrimary,
         fontWeight: FontWeight.w600,
         fontSize: 15,
       ),
@@ -303,15 +303,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       onPressed: enabled ? onPressed : null,
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.primary,
-        minimumSize: const Size(double.infinity, 52),
+        minimumSize: Size(double.infinity, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 16,
-          color: Colors.white,
+          color: context.appColors.surface,
         ),
       ),
     );
@@ -321,10 +321,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return OutlinedButton(
       onPressed: _isLoading ? null : _handleGoogleRegister,
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(double.infinity, 52),
+        minimumSize: Size(double.infinity, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        side: BorderSide(color: Colors.grey.shade300),
-        backgroundColor: Colors.white,
+        side: BorderSide(color: context.appColors.border),
+        backgroundColor: context.appColors.surface,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
