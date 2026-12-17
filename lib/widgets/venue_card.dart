@@ -109,7 +109,9 @@ class VenueCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                'PROMO',
+                                (field.promoLabel ?? '').trim().isNotEmpty
+                                    ? 'PROMO - ${field.promoLabel}'
+                                    : 'PROMO',
                                 style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
                               ),
                             ),
@@ -296,7 +298,7 @@ class VenueCard extends StatelessWidget {
                                         ),
                                       ),
                                       TextSpan(
-                                        text: '/jam',
+                                        text: '/jam (estimasi promo)',
                                         style: TextStyle(
                                           color: context.appColors.textSecondary,
                                           fontWeight: FontWeight.w500,

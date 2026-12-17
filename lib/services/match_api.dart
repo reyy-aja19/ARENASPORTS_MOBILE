@@ -64,6 +64,16 @@ class MatchApi {
     );
   }
 
+  /// Detail event diambil dari feed karena API belum punya endpoint detail
+  /// event tersendiri, sehingga poster dan data terbaru tetap mengikuti web.
+  static Future<MatchModel?> eventDetailFromFeed(int eventId) async {
+    final feed = await fetchFeed();
+    for (final item in feed.matches) {
+      if (item.isTournament && item.id == eventId) return item;
+    }
+    return null;
+  }
+
   static Future<Set<int>> fetchJoinedMatchIds() async {
     final matches = await fetchMatches();
     return matches.where((match) => match.joined).map((m) => m.id).toSet();

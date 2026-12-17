@@ -144,10 +144,17 @@ class BookingCreation {
 }
 
 class ExtensionCreation {
-  const ExtensionCreation({required this.extension, required this.requiresPayment});
+  const ExtensionCreation({
+    required this.extension,
+    required this.requiresPayment,
+    this.requiresAdminConfirmation = false,
+    this.message,
+  });
 
   final BookingExtensionModel extension;
   final bool requiresPayment;
+  final bool requiresAdminConfirmation;
+  final String? message;
 }
 
 class PaymentStatus {
@@ -248,19 +255,77 @@ class ApiService {
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
       ..._coords(lat, lng),
     };
-    final data = await ApiClient.instance.get(
+    final coords = _coords(lat, lng);
+    final venuesFuture = ApiClient.instance.get(
       '/venues',
       query: params.isEmpty ? null : params,
       auth: false,
     );
-    return _map(data)['venues'] is List
-        ? (_map(data)['venues'] as List)
-              .whereType<Map>()
-              .map(
-                (item) => FieldModel.fromJson(Map<String, dynamic>.from(item)),
-              )
-              .toList()
-        : <FieldModel>[];
+    final courtsFuture = ApiClient.instance
+        .get('/courts', query: coords.isEmpty ? null : coords, auth: false)
+        .then<dynamic>((value) => value)
+        .catchError((_) => null);
+    final data = await venuesFuture;
+    final rawVenues = _map(data)['venues'];
+    if (rawVenues is! List) return <FieldModel>[];
+
+    // Daftar /venues dari API tidak menyertakan harga & lapangan, sedangkan
+    // datanya tersedia di /courts. Gabungkan per venue_id agar card dan filter
+    // harga/tipe lapangan berfungsi.
+    final courtsData = await courtsFuture;
+    final rawCourts = courtsData == null ? null : _map(courtsData)['courts'];
+    final courtsByVenue = <int, List<Map<String, dynamic>>>{};
+    if (rawCourts is List) {
+      for (final item in rawCourts.whereType<Map>()) {
+        final court = Map<String, dynamic>.from(item);
+        final venueId = _int(court['venue_id']);
+        if (venueId <= 0) continue;
+        courtsByVenue.putIfAbsent(venueId, () => []).add(court);
+      }
+    }
+
+    return rawVenues.whereType<Map>().map((item) {
+      final json = Map<String, dynamic>.from(item);
+      final venueId = _int(json['id']);
+      final courts = courtsByVenue[venueId];
+      if (courts != null && courts.isNotEmpty) {
+        json['courts'] = courts;
+        if (_int(json['courts_count']) <= 0) {
+          json['courts_count'] = courts.length;
+        }
+        if (_asInt(json['min_price']) <= 0) {
+          var cheapest = 0;
+          for (final court in courts) {
+            for (final value in [court['price'], court['min_price']]) {
+              final price = _asInt(value);
+              if (price > 0 && (cheapest <= 0 || price < cheapest)) {
+                cheapest = price;
+              }
+            }
+          }
+          if (cheapest > 0) json['min_price'] = cheapest;
+        }
+        if (_asDouble(json['rating']) <= 0) {
+          var weightedTotal = 0.0;
+          var totalReviews = 0;
+          for (final court in courts) {
+            final count = _asInt(court['review_count']);
+            final rating = _asDouble(
+              court['rating_average'] ?? court['rating'],
+            );
+            if (count > 0 && rating > 0) {
+              weightedTotal += rating * count;
+              totalReviews += count;
+            }
+          }
+          if (totalReviews > 0) {
+            json['rating'] = weightedTotal / totalReviews;
+            json['review_count'] = totalReviews;
+          }
+        }
+      }
+      return FieldModel.fromJson(json);
+    }).toList();
   }
 
   /// Venue berdekatan dengan koordinat pengguna (GET /chatbot/nearby-venues).
@@ -273,9 +338,7 @@ class ApiService {
     final map = _map(data);
     return (map['venues'] as List? ?? [])
         .whereType<Map>()
-        .map(
-          (item) => FieldModel.fromJson(Map<String, dynamic>.from(item)),
-        )
+        .map((item) => FieldModel.fromJson(Map<String, dynamic>.from(item)))
         .toList();
   }
 
@@ -342,8 +405,10 @@ class ApiService {
       'date': date,
       if (startTime != null && startTime.isNotEmpty) 'start_time': startTime,
       if (hours != null) 'hours': hours.toString(),
-      if (promoId != null && promoId.toString().isNotEmpty) 'promo_id': promoId.toString(),
-      if (selectedSlots != null && selectedSlots.isNotEmpty) 'selected_slots': selectedSlots,
+      if (promoId != null && promoId.toString().isNotEmpty)
+        'promo_id': promoId.toString(),
+      if (selectedSlots != null && selectedSlots.isNotEmpty)
+        'selected_slots': selectedSlots,
     };
     final data = await ApiClient.instance.get(
       '/courts/$courtId/availability',
@@ -371,7 +436,8 @@ class ApiService {
         'hours': hours,
         'payment_method': paymentMethod,
         'discount_voucher_id': ?discountVoucherId,
-        if (promoId != null && promoId.toString().isNotEmpty) 'promo_id': promoId.toString(),
+        if (promoId != null && promoId.toString().isNotEmpty)
+          'promo_id': promoId.toString(),
       },
     );
     final map = _map(data);
@@ -418,19 +484,49 @@ class ApiService {
     int bookingId, {
     required int hours,
     int? playtimeVoucherId,
+    String? paymentMethod,
   }) async {
     final data = await ApiClient.instance.post(
       '/bookings/$bookingId/extension',
       body: {
         'hours': hours,
         'playtime_voucher_id': ?playtimeVoucherId,
+        if (playtimeVoucherId == null &&
+            paymentMethod != null &&
+            paymentMethod.trim().isNotEmpty)
+          'payment_method': paymentMethod.trim(),
       },
     );
     final map = _map(data);
     return ExtensionCreation(
       extension: BookingExtensionModel.fromJson(_map(map['extension'])),
-      requiresPayment: map['requires_payment'] == true,
+      requiresPayment:
+          map['requires_payment'] == true ||
+          map['requires_midtrans_payment'] == true,
+      requiresAdminConfirmation:
+          map['requires_admin_confirmation'] == true,
+      message: map['message']?.toString().trim(),
     );
+  }
+
+  Future<BookingRescheduleModel> requestReschedule(
+    int bookingId, {
+    required String requestedDate,
+    required String requestedStartTime,
+    required String requestedEndTime,
+    String? note,
+  }) async {
+    final data = await ApiClient.instance.post(
+      '/bookings/$bookingId/reschedule',
+      body: {
+        'requested_date': requestedDate,
+        'requested_start_time': requestedStartTime,
+        'requested_end_time': requestedEndTime,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+    final map = _map(data);
+    return BookingRescheduleModel.fromJson(_map(map['reschedule']));
   }
 
   Future<TicketData> ticket(int bookingId) async {
@@ -467,9 +563,7 @@ class ApiService {
     return PaymentHistory(
       payments: (map['payments'] as List? ?? [])
           .whereType<Map>()
-          .map(
-            (item) => PaymentModel.fromJson(Map<String, dynamic>.from(item)),
-          )
+          .map((item) => PaymentModel.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
       total: _int(map['total']),
     );
@@ -605,20 +699,13 @@ class ApiService {
   }) async {
     await ApiClient.instance.post(
       '/device-tokens',
-      body: {
-        'token': token,
-        'platform': ?platform,
-        'device_name': ?deviceName,
-      },
+      body: {'token': token, 'platform': ?platform, 'device_name': ?deviceName},
     );
   }
 
   Future<void> unregisterDeviceToken(String token) async {
     try {
-      await ApiClient.instance.delete(
-        '/device-tokens',
-        body: {'token': token},
-      );
+      await ApiClient.instance.delete('/device-tokens', body: {'token': token});
     } catch (_) {
       // Token lokal tetap bisa dibersihkan meski server gagal.
     }
@@ -779,4 +866,9 @@ class NotificationPage {
 int _asInt(dynamic value) {
   if (value is num) return value.toInt();
   return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+double _asDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
 }

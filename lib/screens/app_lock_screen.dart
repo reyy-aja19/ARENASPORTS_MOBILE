@@ -181,28 +181,120 @@ class _AppLockScreenState extends State<AppLockScreen> {
   Future<void> _showForgotPin() async {
     if (_checking) return;
 
-    final user = await SessionService.currentUser();
-    final identifier = (user?['email'] ?? user?['phone'] ?? '')
-        .toString()
-        .trim();
+    try {
+      final user = await SessionService.currentUser();
+      var identifier = (user?['email'] ?? user?['phone'] ?? '').toString().trim();
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (identifier.isEmpty) {
+      if (identifier.isEmpty) {
+        final manual = await _askIdentifierForReset();
+        if (manual == '__logout__') {
+          await _confirmLogout();
+          return;
+        }
+        identifier = manual?.trim() ?? '';
+      }
+      if (identifier.isEmpty) return;
+
+      final password = await _askPasswordForReset(identifier);
+      if (password == '__logout__') {
+        await _confirmLogout();
+        return;
+      }
+      final trimmedPassword = password?.trim() ?? '';
+      if (trimmedPassword.isEmpty) return;
+
+      setState(() => _checking = true);
+      await AuthApi.login(identifier: identifier, password: trimmedPassword);
+      await _pinService.clearAll();
+      if (!mounted) return;
+
+      final newPin = await _askNewPin();
+      if (newPin == null) {
+        await _pinService.setLockEnabled(false);
+        AppLockService.instance.unlock();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Reset PIN dibatalkan. Kunci aplikasi dinonaktifkan. Anda bisa membuat PIN baru di Pengaturan.',
+            ),
+          ),
+        );
+        return;
+      }
+      await _pinService.setPin(newPin);
+      await _pinService.setLockEnabled(true);
+      await _pinService.setBiometricEnabled(false);
+      await AppLockService.instance.refresh();
+      AppLockService.instance.unlock();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Data akun tidak ditemukan. Silakan keluar lalu login ulang untuk membuat PIN baru.',
-          ),
+          content: Text('PIN baru berhasil dibuat.'),
+          backgroundColor: _green,
         ),
       );
-      await _confirmLogout();
-      return;
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Gagal memproses lupa PIN: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
     }
+  }
 
+  Future<String?> _askIdentifierForReset() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lupa PIN'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Data akun tidak terbaca. Masukkan email/nomor HP akun Anda, atau keluar lalu login ulang.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email / Nomor HP',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, '__logout__'),
+            child: const Text('Keluar & login ulang'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Lanjut'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<String?> _askPasswordForReset(String identifier) async {
     final passwordController = TextEditingController();
     var obscure = true;
-    final password = await showDialog<String>(
+    final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -260,55 +352,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       ),
     );
     passwordController.dispose();
-
-    if (password == '__logout__') {
-      await _confirmLogout();
-      return;
-    }
-    final trimmedPassword = password?.trim() ?? '';
-    if (trimmedPassword.isEmpty) return;
-
-    setState(() => _checking = true);
-    try {
-      await AuthApi.login(identifier: identifier, password: trimmedPassword);
-      await _pinService.clearAll();
-      if (!mounted) return;
-
-      final newPin = await _askNewPin();
-      if (newPin == null) {
-        await _pinService.setLockEnabled(false);
-        AppLockService.instance.unlock();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Reset PIN dibatalkan. Kunci aplikasi dinonaktifkan. Anda bisa membuat PIN baru di Pengaturan.',
-            ),
-          ),
-        );
-        return;
-      }
-      await _pinService.setPin(newPin);
-      await _pinService.setLockEnabled(true);
-      await _pinService.setBiometricEnabled(false);
-      await AppLockService.instance.refresh();
-      AppLockService.instance.unlock();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('PIN baru berhasil dibuat.'),
-          backgroundColor: _green,
-        ),
-      );
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = 'Gagal memverifikasi password: $e');
-      }
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
+    return result;
   }
 
   Future<String?> _askNewPin() async {

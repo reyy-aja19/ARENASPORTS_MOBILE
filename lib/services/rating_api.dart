@@ -32,6 +32,20 @@ class RatingApi {
     }
   }
 
+  /// Mengirim review dan melempar [ApiException] agar pesan error backend
+  /// bisa ditampilkan langsung ke pengguna.
+  static Future<void> submitOrThrow({
+    required int bookingId,
+    required int rating,
+    required String comment,
+  }) async {
+    await ApiService.instance.submitReview(
+      bookingId,
+      rating: rating,
+      message: comment.trim(),
+    );
+  }
+
   static Future<double> average(int fieldId) async {
     try {
       final court = await ApiService.instance.courtDetail(fieldId);

@@ -293,8 +293,9 @@ Future<({int rating, String comment})?> showAppRatingDialog(
                 controller: controller,
                 autofocus: false,
                 maxLines: 3,
+                onChanged: (_) => setDialogState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Tulis ulasan (opsional)',
+                  hintText: 'Tulis ulasan pengalaman kamu',
                   filled: true,
                   fillColor: context.appColors.background,
                   border: OutlineInputBorder(
@@ -323,7 +324,7 @@ Future<({int rating, String comment})?> showAppRatingDialog(
             const SizedBox(width: 10),
             Expanded(
               child: ElevatedButton(
-                onPressed: selected == 0
+                onPressed: (selected == 0 || controller.text.trim().isEmpty)
                     ? null
                     : () => Navigator.pop(dialogContext, (
                         rating: selected,

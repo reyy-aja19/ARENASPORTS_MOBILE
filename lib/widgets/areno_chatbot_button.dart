@@ -9,10 +9,7 @@ import '../widgets/areno_logo.dart';
 /// Tombol floating ArenaSports AI (logo robot) di kanan bawah layar,
 /// dilengkapi greeting bubble yang ramah dan otomatis meredup agar tidak mengganggu.
 class ArenoChatbotButton extends StatefulWidget {
-  const ArenoChatbotButton({
-    super.key,
-    this.showGreeting = true,
-  });
+  const ArenoChatbotButton({super.key, this.showGreeting = true});
 
   final bool showGreeting;
 
@@ -132,7 +129,7 @@ class _ArenoChatbotButtonState extends State<ArenoChatbotButton> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  'Halo! Ada yang bisa saya bantu hari ini? 😊',
+                                  'Halo! Ada yang bisa saya bantu hari ini?',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,

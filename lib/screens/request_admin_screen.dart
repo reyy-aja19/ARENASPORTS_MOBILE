@@ -1203,7 +1203,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FAF4),
+                color: context.appColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFD7ECE0)),
               ),
@@ -1878,7 +1878,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       width: double.infinity,
       padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: hasFile ? Color(0xFFF3FBF5) : Colors.white,
+        color: hasFile ? context.appColors.lightGreen : context.appColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: hasFile ? Color(0xFFB7E4C7) : context.appColors.border,
@@ -1960,7 +1960,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                 height: 120,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: Color(0xFFF8FAFC),
+                  color: context.appColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: Color(0xFFD1D5DB),
@@ -2444,7 +2444,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
           hintText: hint,
           alignLabelWithHint: maxLines > 1,
           filled: true,
-          fillColor: const Color(0xFFF9FAFB),
+          fillColor: context.appColors.surfaceMuted,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
@@ -2480,7 +2480,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         decoration: InputDecoration(
           labelText: '$label *',
           filled: true,
-          fillColor: const Color(0xFFF9FAFB),
+          fillColor: context.appColors.surfaceMuted,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
@@ -2531,7 +2531,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
           labelText: '$label *',
           hintText: hint,
           filled: true,
-          fillColor: const Color(0xFFF9FAFB),
+          fillColor: context.appColors.surfaceMuted,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: Color(0xFFE5E7EB)),

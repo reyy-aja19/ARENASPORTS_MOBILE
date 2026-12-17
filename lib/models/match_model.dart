@@ -1,3 +1,25 @@
+/// Membersihkan teks dari simbol mojibake/pemisah yang tidak konsisten
+/// (misalnya bullet atau dash yang rusak dari data API) menjadi teks ASCII
+/// yang rapi.
+String cleanDisplayText(String value) {
+  if (value.isEmpty) return value;
+  var result = value
+      .replaceAll('\u00E2\u0080\u00A2', '-')
+      .replaceAll('\u00E2\u0080\u0093', '-')
+      .replaceAll('\u00E2\u0080\u0094', '-')
+      .replaceAll('\u00E2\u0080\u00A6', '...')
+      .replaceAll('\u00C2\u00B7', '-')
+      .replaceAll('\u2022', '-')
+      .replaceAll('\u00B7', '-')
+      .replaceAll('\u2013', '-')
+      .replaceAll('\u2014', '-')
+      .replaceAll('\u2026', '...')
+      .replaceAll('\u00A0', ' ')
+      .replaceAll('\uFFFD', '');
+  result = result.replaceAll(RegExp(r'[ \t]+'), ' ').trim();
+  return result;
+}
+
 class MatchParticipant {
   final int id;
   final String name;
@@ -31,10 +53,12 @@ class MatchParticipant {
 
     return MatchParticipant(
       id: parseInt(json['id']),
-      name: json['name']?.toString() ?? 'Pemain',
-      role: json['role']?.toString() ?? 'Pemain',
+      name: cleanDisplayText(json['name']?.toString() ?? 'Pemain'),
+      role: cleanDisplayText(json['role']?.toString() ?? 'Pemain'),
       isHost: parseBool(json['is_host']),
-      teamName: json['team_name']?.toString(),
+      teamName: json['team_name'] == null
+          ? null
+          : cleanDisplayText(json['team_name'].toString()),
       memberCount: parseInt(json['member_count'], fallback: 1),
     );
   }
@@ -75,11 +99,19 @@ class MatchRegistration {
 
     return MatchRegistration(
       id: parseInt(json['id']),
-      displayName: json['display_name']?.toString() ?? json['team_name']?.toString() ?? 'Peserta',
-      registrationType: json['registration_type']?.toString() ?? 'Individu',
-      teamName: json['team_name']?.toString(),
+      displayName: cleanDisplayText(
+        json['display_name']?.toString() ??
+            json['team_name']?.toString() ??
+            'Peserta',
+      ),
+      registrationType: cleanDisplayText(
+        json['registration_type']?.toString() ?? 'Individu',
+      ),
+      teamName: json['team_name'] == null
+          ? null
+          : cleanDisplayText(json['team_name'].toString()),
       memberCount: parseInt(json['member_count'], fallback: 1),
-      status: json['status']?.toString() ?? '',
+      status: cleanDisplayText(json['status']?.toString() ?? ''),
       isMine: parseBool(json['is_mine']),
     );
   }
@@ -196,6 +228,70 @@ class MatchModel {
       ? capacityUnit
       : (isGroupMatch ? 'kelompok' : 'pemain');
 
+  /// Poster upload lebih diprioritaskan, fallback ke foto venue/lapangan.
+  String? get posterUrl {
+    final cover = (coverImageUrl ?? '').trim();
+    if (cover.isNotEmpty) return cover;
+    final image = (imageUrl ?? '').trim();
+    if (image.isNotEmpty) return image;
+    return null;
+  }
+
+  int get remainingSlotsCount {
+    final computed = jumlahPemain - jumlahBergabung;
+    if (computed < 0) return 0;
+    if (remainingSlots > 0) return remainingSlots;
+    return computed;
+  }
+
+  bool get isFullByQuota =>
+      isFull || (jumlahPemain > 0 && jumlahBergabung >= jumlahPemain);
+
+  bool get isAlmostFullByQuota =>
+      !isFullByQuota && remainingSlotsCount > 0 && remainingSlotsCount <= 2;
+
+  DateTime? _combineDate(String date, String time) {
+    final dateParts = date.split('-');
+    if (dateParts.length != 3) return null;
+    final year = int.tryParse(dateParts[0]);
+    final month = int.tryParse(dateParts[1]);
+    final day = int.tryParse(dateParts[2]);
+    if (year == null || month == null || day == null) return null;
+    final timeParts = time.split(':');
+    final hour = int.tryParse(timeParts.first);
+    final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) : 0;
+    if (hour == null || minute == null) return null;
+    return DateTime(year, month, day, hour, minute);
+  }
+
+  bool hasStartedAt(DateTime now) {
+    final start = _combineDate(tanggal, startTime);
+    return start != null && !now.isBefore(start);
+  }
+
+  bool hasEndedAt(DateTime now) {
+    final end = _combineDate(tanggal, endTime.isNotEmpty ? endTime : startTime);
+    return end != null && now.isAfter(end);
+  }
+
+  /// Status tampilan Open Match mengikuti aturan web: Mencari Pemain,
+  /// Hampir Penuh (sisa 1-2 slot), Penuh, Berlangsung, Selesai.
+  String displayStatusAt(DateTime now) {
+    if (isTournament) {
+      if (statusLabel.trim().isNotEmpty) return statusLabel.trim();
+      return status.trim().isNotEmpty ? status.trim() : 'Dibuka';
+    }
+    final rawStatus = status.toLowerCase();
+    if (rawStatus.contains('batal')) return 'Dibatalkan';
+    if (rawStatus.contains('selesai') || hasEndedAt(now)) return 'Selesai';
+    if (hasStartedAt(now)) return 'Berlangsung';
+    if (isFullByQuota) return 'Penuh';
+    if (isAlmostFullByQuota) return 'Hampir Penuh';
+    return 'Mencari Pemain';
+  }
+
+  String get displayStatus => displayStatusAt(DateTime.now());
+
   factory MatchModel.fromJson(Map<String, dynamic> json) {
     int parseInt(dynamic value, {int fallback = 0}) {
       if (value is int) return value;
@@ -236,8 +332,8 @@ class MatchModel {
     return MatchModel(
       id: parseInt(json['id']),
       bookingId: json['booking_id'] == null ? null : parseInt(json['booking_id']),
-      title: json['title']?.toString() ?? 'Open Match',
-      jenis: json['jenis']?.toString() ?? '-',
+      title: cleanDisplayText(json['title']?.toString() ?? 'Open Match'),
+      jenis: cleanDisplayText(json['jenis']?.toString() ?? '-'),
       tanggal: json['tanggal']?.toString() ?? '-',
       startTime: json['start_time']?.toString() ?? '-',
       endTime: json['end_time']?.toString() ?? '-',
@@ -246,19 +342,23 @@ class MatchModel {
       status: json['status']?.toString() ?? 'Open',
       statusLabel: json['status_label']?.toString() ?? (json['status']?.toString() ?? 'Open'),
       statusTone: json['status_tone']?.toString() ?? 'open',
-      deskripsi: json['deskripsi']?.toString() ?? '',
+      deskripsi: cleanDisplayText(json['deskripsi']?.toString() ?? ''),
       eventType: json['event_type']?.toString() ?? 'open_match',
       registrationType:
           json['registration_type']?.toString() ?? (json['mode']?.toString() ?? 'Individu'),
       capacityUnit: json['capacity_unit']?.toString() ?? 'pemain',
       remainingSlots: parseInt(json['remaining_slots'] ?? json['remaining_quota']),
-      organizer: json['organizer']?.toString() ?? 'Pengguna',
+      organizer: cleanDisplayText(
+        json['organizer']?.toString() ?? 'Pengguna',
+      ),
       registrationFee: parseInt(json['registration_fee']),
-      prize: json['prize']?.toString() ?? '',
+      prize: cleanDisplayText(json['prize']?.toString() ?? ''),
       fieldId: parseInt(json['field_id']),
-      fieldName: json['field_name']?.toString() ?? '',
-      venueName: json['venue_name']?.toString() ?? '',
-      venueAddress: json['venue_address']?.toString() ?? '',
+      fieldName: cleanDisplayText(json['field_name']?.toString() ?? ''),
+      venueName: cleanDisplayText(json['venue_name']?.toString() ?? ''),
+      venueAddress: cleanDisplayText(
+        json['venue_address']?.toString() ?? '',
+      ),
       venueLatitude: parseDouble(json['venue_latitude']),
       venueLongitude: parseDouble(json['venue_longitude']),
       googleMapsUrl: json['google_maps_url']?.toString(),

@@ -266,7 +266,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onSelected: (_) => setState(() => _statusFilter = f.$1),
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
-                color: selected ? Colors.white : Color(0xFF475569),
+                color: selected ? Colors.white : context.appColors.textSecondary,
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
               ),
@@ -619,10 +619,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.storefront_outlined,
                                 size: 14,
-                                color: Color(0xFF6B7C85),
+                                color: context.appColors.textSecondary,
                               ),
                               const SizedBox(width: 4),
                               Expanded(
@@ -630,9 +630,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   booking.venueName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFF6B7C85),
+                                    color: context.appColors.textSecondary,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -649,9 +649,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3F7F5),
+                        color: context.appColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2EAE6)),
+                        border: Border.all(color: context.appColors.border),
                       ),
                       child: Text(
                         booking.bookingCode,
@@ -668,9 +668,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAF9),
+                    color: context.appColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFEDF2EF)),
+                    border: Border.all(color: context.appColors.border),
                   ),
                   child: Column(
                     children: [
@@ -863,7 +863,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               fit: BoxFit.cover,
               fallbackIcon: Icons.sports_soccer_rounded,
               fallbackIconColor: context.appColors.textSecondary,
-              backgroundColor: const Color(0xFFE9EFEC),
+              backgroundColor: context.appColors.surfaceMuted,
             ),
             DecoratedBox(
               decoration: BoxDecoration(
@@ -996,17 +996,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
             width: 118,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7C85)),
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
             ),
           ),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF24333A),
+                color: context.appColors.textPrimary,
               ),
             ),
           ),
@@ -1026,17 +1026,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.info_outline_rounded,
             size: 16,
-            color: Color(0xFF7A8A91),
+            color: context.appColors.textSecondary,
           ),
           const SizedBox(width: 10),
           SizedBox(
             width: 118,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7C85)),
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
             ),
           ),
           Expanded(
@@ -1095,7 +1095,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => _showBookingDetail(booking),
                 icon: const Icon(Icons.info_outline_rounded, size: 18),
-                style: _outlineStyle(const Color(0xFF334155)),
+                style: _outlineStyle(context.appColors.textPrimary),
                 label: const Text('Lihat Detail'),
               ),
             ),
@@ -1117,7 +1117,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: OutlinedButton.icon(
                 onPressed: showReceipt ? () => _printReceipt(booking) : null,
                 icon: const Icon(Icons.print_outlined, size: 18),
-                style: _outlineStyle(const Color(0xFF475569)),
+                style: _outlineStyle(context.appColors.textSecondary),
                 label: const Text('Cetak Struk'),
               ),
             ),
@@ -1157,6 +1157,37 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ],
         ),
+        if (booking.pendingReschedule case final pending?) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: context.appColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: context.appColors.border),
+            ),
+            child: Text(
+              'Reschedule menunggu persetujuan admin venue -> ${pending.requestedDate} - ${pending.requestedStartTime}-${pending.requestedEndTime}',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: context.appColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ] else if (booking.canReschedule) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _requestReschedule(booking),
+              icon: const Icon(Icons.calendar_month_rounded, size: 18),
+              style: _outlineStyle(const Color(0xFF0F766E)),
+              label: const Text('Reschedule Booking'),
+            ),
+          ),
+        ],
         if (extendBlocked) ...[
           const SizedBox(height: 10),
           Container(
@@ -1415,7 +1446,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       margin: EdgeInsets.only(bottom: 8),
                       padding: EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Color(0xFFF8FAFC),
+                        color: context.appColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: context.appColors.border),
                       ),
@@ -1470,7 +1501,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 _detailAction(
                   icon: Icons.print_outlined,
                   label: 'Cetak Struk',
-                  color: const Color(0xFF475569),
+                  color: context.appColors.textSecondary,
                   enabled: booking.canPrintReceipt,
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -1487,6 +1518,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       _showPaymentProof(booking.paymentProofUrl!);
                     },
                   ),
+                _detailAction(
+                  icon: Icons.calendar_month_rounded,
+                  label: booking.pendingReschedule != null
+                      ? 'Reschedule (Menunggu Persetujuan)'
+                      : 'Reschedule Booking',
+                  color: const Color(0xFF0F766E),
+                  enabled: booking.canReschedule,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _requestReschedule(booking);
+                  },
+                ),
                 _detailAction(
                   icon: Icons.more_time_rounded,
                   label:
@@ -1564,10 +1607,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF24333A),
+                color: context.appColors.textPrimary,
               ),
             ),
           ),
@@ -1813,6 +1856,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     int selectedHours = 1;
     int? selectedVoucherId;
+    String selectedPaymentMethod = 'Midtrans';
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -1891,7 +1935,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       width: double.infinity,
                       padding: EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Color(0xFFF8FAFC),
+                        color: context.appColors.background,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: context.appColors.border),
                       ),
@@ -1904,45 +1948,39 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     )
                   else
-                    DropdownButtonFormField<int?>(
-                      initialValue: selectedVoucherId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('Tanpa voucher'),
+                    Column(
+                      children: [
+                        _buildExtensionVoucherCard(
+                          title: 'Tanpa voucher',
+                          subtitle: 'Bayar sesuai durasi tambahan',
+                          icon: Icons.money_off_rounded,
+                          selected: selectedVoucherId == null,
+                          onTap: () => setDialogState(() {
+                            selectedVoucherId = null;
+                          }),
                         ),
                         ...playtimeVouchers.map((v) {
                           final id = (v['id'] as num?)?.toInt();
                           final title = (v['reward_title'] ?? 'Voucher')
                               .toString();
                           final hours = (v['free_hours'] as num?)?.toInt() ?? 1;
-                          return DropdownMenuItem<int?>(
-                            value: id,
-                            child: Text('$title (+$hours jam)'),
+                          final image = (v['image_url'] ??
+                                  v['reward']?['image_url'] ??
+                                  '')
+                              .toString();
+                          return _buildExtensionVoucherCard(
+                            title: title,
+                            subtitle: 'Gratis +$hours jam bermain',
+                            imageUrl: image,
+                            icon: Icons.confirmation_number_outlined,
+                            selected: selectedVoucherId == id,
+                            onTap: () => setDialogState(() {
+                              selectedVoucherId = id;
+                              selectedHours = hours;
+                            }),
                           );
                         }),
                       ],
-                      onChanged: (value) => setDialogState(() {
-                        selectedVoucherId = value;
-                        if (value != null) {
-                          for (final v in playtimeVouchers) {
-                            if ((v['id'] as num?)?.toInt() == value) {
-                              selectedHours =
-                                  (v['free_hours'] as num?)?.toInt() ??
-                                  selectedHours;
-                              break;
-                            }
-                          }
-                        }
-                      }),
                     ),
                   SizedBox(height: 14),
                   Text(
@@ -2000,6 +2038,45 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ),
                   ),
+                  if (selectedVoucherId == null) ...[
+                    SizedBox(height: 16),
+                    Text(
+                      'Metode Pembayaran',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: context.appColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildPaymentMethodOption(
+                            title: 'Midtrans',
+                            subtitle: 'Bayar online',
+                            icon: Icons.credit_card_rounded,
+                            selected: selectedPaymentMethod == 'Midtrans',
+                            onTap: () => setDialogState(
+                              () => selectedPaymentMethod = 'Midtrans',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildPaymentMethodOption(
+                            title: 'Tunai',
+                            subtitle: 'Bayar di venue',
+                            icon: Icons.payments_outlined,
+                            selected: selectedPaymentMethod == 'Tunai',
+                            onTap: () => setDialogState(
+                              () => selectedPaymentMethod = 'Tunai',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -2016,6 +2093,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 onPressed: () => Navigator.pop(dialogContext, {
                   'hours': effectiveHours,
                   'voucherId': selectedVoucherId,
+                  'paymentMethod': selectedPaymentMethod,
                 }),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
@@ -2043,6 +2121,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (result == null) return;
     final hours = (result['hours'] as num?)?.toInt() ?? 0;
     final playtimeVoucherId = (result['voucherId'] as num?)?.toInt();
+    final paymentMethod =
+        (result['paymentMethod'] ?? 'Midtrans').toString();
     if (hours < 1) return;
 
     try {
@@ -2065,9 +2145,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
         booking.id,
         hours: hours,
         playtimeVoucherId: playtimeVoucherId,
+        paymentMethod: playtimeVoucherId == null ? paymentMethod : null,
       );
       if (!mounted) return;
       final extension = created.extension;
+
+      if (created.requiresAdminConfirmation) {
+        _refreshData(force: true);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Pengajuan perpanjangan tunai berhasil. Bayar di venue dan tunggu konfirmasi admin venue untuk +${extension.hours} jam.',
+            ),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+        return;
+      }
 
       if (!created.requiresPayment) {
         _refreshData(force: true);
@@ -2135,6 +2230,403 @@ class _HistoryScreenState extends State<HistoryScreen> {
         SnackBar(content: Text(e.message), backgroundColor: Colors.red),
       );
     }
+  }
+
+  Widget _buildExtensionVoucherCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+    String? imageUrl,
+  }) {
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: selected ? colors.lightGreen : colors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppColors.primary : colors.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  color: colors.surfaceMuted,
+                  child: (imageUrl ?? '').trim().isNotEmpty
+                      ? AppNetworkImage(
+                          imageUrl,
+                          width: 46,
+                          height: 46,
+                          fit: BoxFit.cover,
+                          errorWidget: Icon(icon, color: AppColors.primary),
+                        )
+                      : Icon(icon, color: AppColors.primary, size: 22),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected ? AppColors.primary : colors.textSecondary,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentMethodOption({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colors = context.appColors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? colors.lightGreen : colors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? AppColors.primary : colors.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: AppColors.primary),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+            Text(
+              subtitle,
+              style: TextStyle(fontSize: 10, color: colors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _requestReschedule(BookingModel booking) async {
+    if (!booking.canReschedule) {
+      final pending = booking.pendingReschedule;
+      final message = pending != null
+          ? 'Masih ada pengajuan reschedule yang menunggu persetujuan admin venue.'
+          : 'Reschedule hanya tersedia untuk booking Lunas yang belum dimulai.';
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red),
+      );
+      return;
+    }
+
+    DateTime selectedDate = DateTime.now();
+    TimeOfDay selectedStart = _parseTimeOfDay(booking.startTime);
+    String note = '';
+    String? errorText;
+    bool submitting = false;
+
+    final submit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          String two(int v) => v.toString().padLeft(2, '0');
+          final startLabel =
+              '${two(selectedStart.hour)}:${two(selectedStart.minute)}';
+          final endTotal =
+              selectedStart.hour * 60 + selectedStart.minute + booking.hours * 60;
+          final endLabel =
+              '${two((endTotal ~/ 60) % 24)}:${two(endTotal % 60)}';
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Row(
+              children: [
+                Icon(Icons.calendar_month_rounded, color: AppColors.primary),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Reschedule Booking',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Jadwal saat ini: ${booking.bookingDate} • ${booking.timeLabel} (${booking.hours} jam)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.appColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.event_rounded,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Tanggal Baru'),
+                    subtitle: Text(
+                      '${selectedDate.year}-${two(selectedDate.month)}-${two(selectedDate.day)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: submitting
+                        ? null
+                        : () async {
+                            final picked = await showDatePicker(
+                              context: dialogContext,
+                              initialDate: selectedDate,
+                              firstDate: DateTime.now(),
+                              lastDate: DateTime.now().add(
+                                const Duration(days: 365),
+                              ),
+                            );
+                            if (picked != null) {
+                              setDialogState(() {
+                                selectedDate = picked;
+                                errorText = null;
+                              });
+                            }
+                          },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.schedule_rounded,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Jam Mulai'),
+                    subtitle: Text('$startLabel - $endLabel'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: submitting
+                        ? null
+                        : () async {
+                            final picked = await showTimePicker(
+                              context: dialogContext,
+                              initialTime: selectedStart,
+                            );
+                            if (picked != null) {
+                              setDialogState(() {
+                                selectedStart = picked;
+                                errorText = null;
+                              });
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 4),
+                  TextField(
+                    enabled: !submitting,
+                    maxLength: 1000,
+                    maxLines: 2,
+                    onChanged: (value) => note = value,
+                    decoration: const InputDecoration(
+                      labelText: 'Catatan (opsional)',
+                      hintText: 'Contoh: ada keperluan mendadak',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  Text(
+                    'Durasi reschedule harus sama dengan booking awal (${booking.hours} jam). Jadwal berubah setelah disetujui admin venue.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.35,
+                      color: context.appColors.textSecondary,
+                    ),
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorText!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFDC2626),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: submitting
+                    ? null
+                    : () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        final now = DateTime.now();
+                        final today = DateTime(now.year, now.month, now.day);
+                        final dateOnly = DateTime(
+                          selectedDate.year,
+                          selectedDate.month,
+                          selectedDate.day,
+                        );
+                        final startMinutes =
+                            selectedStart.hour * 60 + selectedStart.minute;
+                        if (dateOnly.isBefore(today)) {
+                          setDialogState(
+                            () => errorText =
+                                'Tanggal reschedule tidak boleh tanggal yang sudah lewat.',
+                          );
+                          return;
+                        }
+                        if (dateOnly == today &&
+                            startMinutes <= now.hour * 60 + now.minute) {
+                          setDialogState(
+                            () => errorText =
+                                'Untuk tanggal hari ini, jam mulai harus masih akan datang.',
+                          );
+                          return;
+                        }
+                        if (endTotal <= startMinutes ||
+                            endTotal > 24 * 60) {
+                          setDialogState(
+                            () => errorText =
+                                'Jam selesai tidak valid / melewati tengah malam.',
+                          );
+                          return;
+                        }
+                        setDialogState(() {
+                          submitting = true;
+                          errorText = null;
+                        });
+                        try {
+                          final dateText =
+                              '${selectedDate.year}-${two(selectedDate.month)}-${two(selectedDate.day)}';
+                          await ApiService.instance.requestReschedule(
+                            booking.id,
+                            requestedDate: dateText,
+                            requestedStartTime: startLabel,
+                            requestedEndTime: endLabel,
+                            note: note,
+                          );
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext, true);
+                          }
+                        } on ApiException catch (e) {
+                          if (dialogContext.mounted) {
+                            setDialogState(() {
+                              submitting = false;
+                              errorText = e.message;
+                            });
+                          }
+                        } catch (_) {
+                          if (dialogContext.mounted) {
+                            setDialogState(() {
+                              submitting = false;
+                              errorText =
+                                  'Gagal mengirim pengajuan reschedule. Coba lagi.';
+                            });
+                          }
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: submitting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Ajukan Reschedule',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (submit != true || !mounted) return;
+    await _refreshData(force: true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Pengajuan reschedule berhasil dikirim. Menunggu persetujuan admin venue.',
+        ),
+        backgroundColor: AppColors.primary,
+      ),
+    );
+  }
+
+  TimeOfDay _parseTimeOfDay(String value) {
+    final parts = value.trim().split(':');
+    final hour = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 9 : 9;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    return TimeOfDay(hour: hour.clamp(0, 23), minute: minute.clamp(0, 59));
   }
 
   Future<String?> _extensionAvailabilityIssue(
@@ -2231,7 +2723,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
     if (result == null || !mounted) return;
 
-    if (result.comment.trim().isEmpty) {
+    final comment = result.comment.trim();
+    if (comment.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Ulasan wajib diisi sebelum mengirim rating.'),
@@ -2241,14 +2734,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
       return;
     }
 
-    final ok = await RatingApi.submit(
-      fieldId: booking.court?.id ?? 0,
-      bookingId: booking.id,
-      rating: result.rating,
-      comment: result.comment,
-    );
-    if (!mounted) return;
-    if (ok) {
+    try {
+      await RatingApi.submitOrThrow(
+        bookingId: booking.id,
+        rating: result.rating,
+        comment: comment,
+      );
+      if (!mounted) return;
       await _refreshData(force: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2257,10 +2749,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
           backgroundColor: AppColors.primary,
         ),
       );
-    } else {
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Rating gagal disimpan.'),
+          content: Text('Rating gagal disimpan. Coba lagi.'),
           backgroundColor: Colors.red,
         ),
       );

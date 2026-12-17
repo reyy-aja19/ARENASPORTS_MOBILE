@@ -432,7 +432,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         duration: Duration(milliseconds: 150),
         padding: EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? Color(0xFFF0FAF4) : Colors.white,
+          color: selected ? context.appColors.lightGreen : context.appColors.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? AppColors.primary : Color(0xFFDCE5DF),
@@ -491,7 +491,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAF9),
+        color: context.appColors.surfaceMuted,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFDCEBE2)),
       ),
@@ -649,7 +649,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
               labelText: 'Pilih Booking',
               labelStyle: const TextStyle(color: Color(0xFF4D6658)),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.appColors.surface,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 14,
@@ -766,7 +766,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? const Color(0xFFF0FAF4)
+                                ? context.appColors.lightGreen
                                 : Colors.white,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
@@ -899,9 +899,9 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF0FAF4),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            decoration: BoxDecoration(
+              color: context.appColors.lightGreen,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: Row(
               children: [
@@ -977,10 +977,10 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF4FAF6),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
-              border: Border(top: BorderSide(color: Color(0xFFE3EEE7))),
+            decoration: BoxDecoration(
+              color: context.appColors.surfaceMuted,
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+              border: Border(top: BorderSide(color: context.appColors.border)),
             ),
             child: Row(
               children: [
@@ -1056,7 +1056,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FAF4),
+              color: context.appColors.lightGreen,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, size: 15, color: const Color(0xFF168653)),
@@ -1172,7 +1172,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                         margin: const EdgeInsets.only(bottom: 16),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF4FAF6),
+                          color: context.appColors.surfaceMuted,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: const Color(0xFFDCEBE2)),
                         ),

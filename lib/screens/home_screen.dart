@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
@@ -35,11 +35,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onProfileTap;
   final VoidCallback? onRewardsTap;
 
-  const HomeScreen({
-    super.key,
-    this.onProfileTap,
-    this.onRewardsTap,
-  });
+  const HomeScreen({super.key, this.onProfileTap, this.onRewardsTap});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -54,17 +50,17 @@ class _HomeScreenState extends State<HomeScreen> {
   static const List<(String badge, String title, String subtitle)>
   _fallbackBannerCopy = [
     (
-      'Promo Spesial âš¡',
+      'Promo Spesial',
       'Booking Lapangan\nLebih Mudah!',
-      'Main lebih seru, harga lebih hemat âœ¨',
+      'Main lebih seru, harga lebih hemat',
     ),
     (
-      'Main Bareng âš½',
+      'Main Bareng',
       'Temukan Venue Terbaik\nDi Sekitarmu',
       'Cek jadwal real-time tanpa ribet',
     ),
     (
-      'Arena Rewards ðŸ†',
+      'Arena Rewards',
       'Kumpulkan Poin Setiap\nKali Booking!',
       'Tukar poin dengan voucher diskon',
     ),
@@ -419,7 +415,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final rating = field.rating;
       final matchesRating = _minRating <= 0 || rating >= _minRating;
 
-      return matchesCategory && matchesQuery && matchesPrice && matchesDistance && matchesRating;
+      return matchesCategory &&
+          matchesQuery &&
+          matchesPrice &&
+          matchesDistance &&
+          matchesRating;
     }).toList();
 
     if (_sortBy != 'default') {
@@ -534,13 +534,18 @@ class _HomeScreenState extends State<HomeScreen> {
     recommendedVenues = candidates.take(_recommendationLimit).toList();
   }
 
-
   void _openNearbyVenues() {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => NearbyVenuesScreen(
           initialQuery: searchQuery.trim().isEmpty ? null : searchQuery.trim(),
+          initialSport: selectedCategory,
+          initialMinPrice: _minPrice,
+          initialMaxPrice: _maxPrice,
+          initialMaxDistanceKm: _maxDistanceKm != 25 ? _maxDistanceKm : null,
+          initialMinRating: _minRating,
+          initialSort: _sortBy,
         ),
       ),
     );
@@ -631,9 +636,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return 'Venue A-Z';
       case 'nearest':
       default:
-        return userPosition == null
-            ? 'Venue Terdekat'
-            : 'Venue Terdekat';
+        return userPosition == null ? 'Venue Terdekat' : 'Venue Terdekat';
     }
   }
 
@@ -665,91 +668,254 @@ class _HomeScreenState extends State<HomeScreen> {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return Container(
-              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+              ),
               decoration: BoxDecoration(
                 color: context.appColors.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SizedBox(height: 10),
-                  Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: Row(children: [
-                      const Text('Filter & Urutkan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: () => setModalState(() {
-                          tempCategory = 'Semua'; tempMinPrice = 0; tempMaxPrice = 500000; tempMaxDistance = 25; tempMinRating = 0; tempSort = _defaultSort;
-                        }),
-                        child: const Text('Reset', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
-                      ),
-                    ]),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'Filter & Urutkan',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () => setModalState(() {
+                            tempCategory = 'Semua';
+                            tempMinPrice = 0;
+                            tempMaxPrice = 500000;
+                            tempMaxDistance = 25;
+                            tempMinRating = 0;
+                            tempSort = _defaultSort;
+                          }),
+                          child: const Text(
+                            'Reset',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const Divider(height: 20),
                   Flexible(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('Urutkan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 10),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final option in const [('default','Default'),('nearest','Terdekat'),('cheapest','Termurah'),('expensive','Termahal'),('name','Nama A-Z')])
-                            _buildSheetChip(option.$2, tempSort == option.$1, () => setModalState(() => tempSort = option.$1)),
-                        ]),
-                        const SizedBox(height: 20),
-                        const Text('Kategori Olahraga', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 10),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final c in categories)
-                            _buildSheetChip(c, tempCategory.toLowerCase() == c.toLowerCase(), () => setModalState(() => tempCategory = c)),
-                        ]),
-                        const SizedBox(height: 20),
-                        Row(children: [
-                          const Text('Rentang Harga', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                          const Spacer(),
-                          Text('Rp ${tempMinPrice.toInt()} - Rp ${tempMaxPrice.toInt()}', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, fontWeight: FontWeight.w500)),
-                        ]),
-                        RangeSlider(
-                          values: RangeValues(tempMinPrice, tempMaxPrice), min: 0, max: 500000, divisions: 50,
-                          activeColor: AppColors.primary, inactiveColor: const Color(0xFFDDE8E2),
-                          labels: RangeLabels('Rp ${tempMinPrice.toInt()}', 'Rp ${tempMaxPrice.toInt()}'),
-                          onChanged: (v) => setModalState(() { tempMinPrice = v.start; tempMaxPrice = v.end; }),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(children: [
-                          const Text('Jarak Maksimal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                          const Spacer(),
-                          Text('${tempMaxDistance.toInt()} km', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, fontWeight: FontWeight.w500)),
-                        ]),
-                        Slider(value: tempMaxDistance, min: 1, max: 50, divisions: 49, activeColor: AppColors.primary, inactiveColor: const Color(0xFFDDE8E2), label: '${tempMaxDistance.toInt()} km', onChanged: (v) => setModalState(() => tempMaxDistance = v)),
-                        const SizedBox(height: 8),
-                        const Text('Rating Minimal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 10),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          _buildSheetChip('Semua', tempMinRating == 0, () => setModalState(() => tempMinRating = 0)),
-                          for (final r in [4.5, 4.0, 3.5, 3.0])
-                            _buildSheetChip('â­ $r+', tempMinRating == r, () => setModalState(() => tempMinRating = r)),
-                        ]),
-                      ]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Urutkan',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final option in const [
+                                ('default', 'Default'),
+                                ('nearest', 'Terdekat'),
+                                ('cheapest', 'Termurah'),
+                                ('expensive', 'Termahal'),
+                                ('name', 'Nama A-Z'),
+                              ])
+                                _buildSheetChip(
+                                  option.$2,
+                                  tempSort == option.$1,
+                                  () =>
+                                      setModalState(() => tempSort = option.$1),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Kategori Olahraga',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final c in categories)
+                                _buildSheetChip(
+                                  c,
+                                  tempCategory.toLowerCase() == c.toLowerCase(),
+                                  () => setModalState(() => tempCategory = c),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              const Text(
+                                'Rentang Harga',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                'Rp ${tempMinPrice.toInt()} - Rp ${tempMaxPrice.toInt()}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.appColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          RangeSlider(
+                            values: RangeValues(tempMinPrice, tempMaxPrice),
+                            min: 0,
+                            max: 500000,
+                            divisions: 50,
+                            activeColor: AppColors.primary,
+                            inactiveColor: const Color(0xFFDDE8E2),
+                            labels: RangeLabels(
+                              'Rp ${tempMinPrice.toInt()}',
+                              'Rp ${tempMaxPrice.toInt()}',
+                            ),
+                            onChanged: (v) => setModalState(() {
+                              tempMinPrice = v.start;
+                              tempMaxPrice = v.end;
+                            }),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Text(
+                                'Jarak Maksimal',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${tempMaxDistance.toInt()} km',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.appColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Slider(
+                            value: tempMaxDistance,
+                            min: 1,
+                            max: 50,
+                            divisions: 49,
+                            activeColor: AppColors.primary,
+                            inactiveColor: const Color(0xFFDDE8E2),
+                            label: '${tempMaxDistance.toInt()} km',
+                            onChanged: (v) =>
+                                setModalState(() => tempMaxDistance = v),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Rating Minimal',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _buildSheetChip(
+                                'Semua',
+                                tempMinRating == 0,
+                                () => setModalState(() => tempMinRating = 0),
+                              ),
+                              for (final r in [4.5, 4.0, 3.5, 3.0])
+                                _buildSheetChip(
+                                  '$r+',
+                                  tempMinRating == r,
+                                  () => setModalState(() => tempMinRating = r),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(ctx).padding.bottom + 16),
-                    child: SizedBox(width: double.infinity, height: 48, child: ElevatedButton(
-                      onPressed: () {
-                        setState(() {
-                          selectedCategory = tempCategory; _minPrice = tempMinPrice; _maxPrice = tempMaxPrice; _maxDistanceKm = tempMaxDistance; _minRating = tempMinRating; _sortBy = tempSort;
-                          _applyFilters();
-                        });
-                        _persistFilters();
-                        Navigator.pop(ctx);
-                      },
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                      child: const Text('Terapkan', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                    )),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      8,
+                      20,
+                      MediaQuery.of(ctx).padding.bottom + 16,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          setState(() {
+                            selectedCategory = tempCategory;
+                            _minPrice = tempMinPrice;
+                            _maxPrice = tempMaxPrice;
+                            _maxDistanceKm = tempMaxDistance;
+                            _minRating = tempMinRating;
+                            _sortBy = tempSort;
+                            _applyFilters();
+                          });
+                          _persistFilters();
+                          Navigator.pop(ctx);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Terapkan',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -769,9 +935,18 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: BoxDecoration(
           color: selected ? AppColors.primary : context.appColors.surface,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? AppColors.primary : const Color(0xFFDDE8E2)),
+          border: Border.all(
+            color: selected ? AppColors.primary : const Color(0xFFDDE8E2),
+          ),
         ),
-        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: selected ? Colors.white : context.appColors.textPrimary)),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? Colors.white : context.appColors.textPrimary,
+          ),
+        ),
       ),
     );
   }
@@ -793,7 +968,6 @@ class _HomeScreenState extends State<HomeScreen> {
             : 'Diurutkan dari lokasimu saat ini';
     }
   }
-
 
   Widget _buildPromoCarousel() {
     final useApiPromos = _promos.isNotEmpty;
@@ -818,7 +992,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _fallbackBannerCopy[index % _fallbackBannerCopy.length];
 
               final badgeText = promo != null
-                  ? (promo.valueLabel ?? promo.typeLabel ?? 'Promo Spesial âš¡')
+                  ? (promo.valueLabel ?? promo.typeLabel ?? 'Promo Spesial')
                   : fallbackCopy.$1;
               final titleText = promo != null ? promo.name : fallbackCopy.$2;
               final subtitleText = promo != null
@@ -863,9 +1037,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           Image.asset(
                             fallbackAsset,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: AppColors.darkGreen,
-                            ),
+                            errorBuilder: (_, _, _) =>
+                                Container(color: AppColors.darkGreen),
                           ),
                         DecoratedBox(
                           decoration: BoxDecoration(
@@ -1027,16 +1200,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final dataFields = filteredFields;
-    final recommendedVenues = allFields
-        .where((f) => f.rating > 0 || f.isOperational)
-        .toList()
-      ..sort((a, b) {
-        final ar = a.rating.compareTo(b.rating);
-        if (ar != 0) return -ar;
-        return a.name.compareTo(b.name);
-      });
+    final recommendedVenues =
+        allFields.where((f) => f.rating > 0 || f.isOperational).toList()
+          ..sort((a, b) {
+            final ar = a.rating.compareTo(b.rating);
+            if (ar != 0) return -ar;
+            return a.name.compareTo(b.name);
+          });
     final topRecommended = recommendedVenues.take(10).toList();
-    final showRecommended = searchQuery.trim().isEmpty && topRecommended.isNotEmpty;
+    final showRecommended =
+        searchQuery.trim().isEmpty && topRecommended.isNotEmpty;
 
     return Scaffold(
       backgroundColor: context.appColors.background,
@@ -1054,10 +1227,10 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildHeader(),
               const SizedBox(height: 20),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
-                child: const SectionHeader(
-                  title: 'Kategori Olahraga',
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.page,
                 ),
+                child: const SectionHeader(title: 'Kategori Olahraga'),
               ),
               const SizedBox(height: 12),
               PointsCategoryCard(
@@ -1094,7 +1267,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               else ...[
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
                   child: SectionHeader(
                     title: 'Promo Untuk Kamu',
                     subtitle: 'Penawaran spesial dari venue pilihan.',
@@ -1107,10 +1282,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 22),
                 if (showRecommended) ...[
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.page,
+                    ),
                     child: SectionHeader(
                       title: 'Rekomendasi Venue',
-                      subtitle: 'Pilihan terbaik berdasarkan rating & lokasimu.',
+                      subtitle:
+                          'Pilihan terbaik berdasarkan rating & lokasimu.',
                       actionLabel: 'Lihat semua',
                       onAction: _openNearbyVenues,
                     ),
@@ -1120,7 +1298,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 252,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.page,
+                      ),
                       itemCount: topRecommended.length,
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, index) {
@@ -1132,7 +1312,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             distanceMeters: _distanceTo(field),
                             onTap: () => Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => DetailScreen(field: field)),
+                              MaterialPageRoute(
+                                builder: (_) => DetailScreen(field: field),
+                              ),
                             ),
                           ),
                         );
@@ -1142,7 +1324,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 22),
                 ],
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
                   child: SectionHeader(
                     title: _sortLabel(),
                     subtitle: _sortSubtitle(),
@@ -1153,12 +1337,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 12),
                 if (dataFields.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.page,
+                    ),
                     child: AppEmptyState(
                       icon: Icons.search_off_rounded,
                       title: 'Venue tidak ditemukan',
-                      message: 'Coba ubah kata kunci, kategori olahraga, atau urutan pencarian.',
-                      actionLabel: selectedCategory != 'Semua' ? 'Reset Filter' : null,
+                      message:
+                          'Coba ubah kata kunci, kategori olahraga, atau urutan pencarian.',
+                      actionLabel: selectedCategory != 'Semua'
+                          ? 'Reset Filter'
+                          : null,
                       onAction: selectedCategory != 'Semua'
                           ? () {
                               setState(() {
@@ -1181,7 +1370,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildVenueList(BuildContext context, List<FieldModel> fields) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.25);
+    final textScale = MediaQuery.textScalerOf(
+      context,
+    ).scale(1.0).clamp(1.0, 1.25);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
       child: GridView.builder(
@@ -1210,7 +1401,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeader() {
-
     return ClipRRect(
       borderRadius: const BorderRadius.only(
         bottomLeft: Radius.circular(28),
@@ -1265,8 +1455,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(
                                 _userName.isNotEmpty
-                                    ? 'Hai, $_userName ðŸ‘‹'
-                                    : 'Hai, siap main? ðŸ‘‹',
+                                    ? 'Hai, $_userName'
+                                    : 'Hai, siap main?',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1294,7 +1484,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                     children: [
                                       if (isLoadingLocation)
                                         Padding(
-                                          padding: const EdgeInsets.only(right: 6),
+                                          padding: const EdgeInsets.only(
+                                            right: 6,
+                                          ),
                                           child: SizedBox(
                                             width: 12,
                                             height: 12,
@@ -1348,9 +1540,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           future: futureNotifications,
                           builder: (context, snapshot) {
                             final count =
-                                snapshot.data
-                                    ?.where((n) => !n.isRead)
-                                    .length ??
+                                snapshot.data?.where((n) => !n.isRead).length ??
                                 0;
                             return Stack(
                               clipBehavior: Clip.none,
@@ -1452,9 +1642,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               onTap: _openNearbyVenues,
                               child: Container(
                                 height: 48,
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
+                                padding: EdgeInsets.symmetric(horizontal: 14),
                                 child: Row(
                                   children: [
                                     Icon(
@@ -1499,16 +1687,31 @@ class _HomeScreenState extends State<HomeScreen> {
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.25),
+                                  ),
                                 ),
-                                child: Icon(Icons.tune_rounded, color: context.appColors.surface, size: 22),
+                                child: Icon(
+                                  Icons.tune_rounded,
+                                  color: context.appColors.surface,
+                                  size: 22,
+                                ),
                               ),
                               if (_hasActiveFilters)
                                 Positioned(
-                                  right: -2, top: -2,
+                                  right: -2,
+                                  top: -2,
                                   child: Container(
-                                    width: 10, height: 10,
-                                    decoration: BoxDecoration(color: AppColors.warning, shape: BoxShape.circle, border: Border.all(color: AppColors.primary, width: 1.5)),
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.warning,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: AppColors.primary,
+                                        width: 1.5,
+                                      ),
+                                    ),
                                   ),
                                 ),
                             ],

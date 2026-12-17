@@ -38,15 +38,19 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
 
 
   Future<void> _refreshDetail() async {
-    if (!_match.isOpenMatch) return;
+    if (!_match.isOpenMatch && !_match.isTournament) return;
     setState(() => _loading = true);
     try {
-      final fresh = await MatchApi.matchDetail(_match.id);
+      final MatchModel? fresh = _match.isOpenMatch
+          ? await MatchApi.matchDetail(_match.id)
+          : await MatchApi.eventDetailFromFeed(_match.id);
       if (!mounted) return;
       setState(() {
-        _match = fresh;
-        _joinedMatchIds = fresh.joined ? {..._joinedMatchIds, fresh.id} : _joinedMatchIds;
-        _createdMatchIds = fresh.isHost ? {..._createdMatchIds, fresh.id} : _createdMatchIds;
+        if (fresh != null) {
+          _match = fresh;
+          _joinedMatchIds = fresh.joined ? {..._joinedMatchIds, fresh.id} : _joinedMatchIds;
+          _createdMatchIds = fresh.isHost ? {..._createdMatchIds, fresh.id} : _createdMatchIds;
+        }
         _loading = false;
       });
     } catch (_) {
@@ -321,7 +325,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   ? (match.registrationFee == 0 ? 'GRATIS' : formatRupiah(match.registrationFee))
                   : (match.isFree ? 'GRATIS' : '${formatRupiah(match.biayaPerPemain ?? 0)} / ${match.capacityLabel}')),
               _infoRow(Icons.people_outline, 'Kapasitas', '${match.jumlahBergabung}/${match.jumlahPemain} ${match.capacityLabel}'),
-              _infoRow(Icons.flag_outlined, 'Status', match.statusLabel.isNotEmpty ? match.statusLabel : match.status),
+              _infoRow(Icons.flag_outlined, 'Status', match.displayStatus),
             ]),
             if (match.deskripsi.trim().isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -341,11 +345,24 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                         icon: match.isGroupMatch ? Icons.shield_outlined : Icons.person_outline,
                       )),
                   if (match.registrations.isEmpty)
-                    ...match.participants.map((p) => _personTile(
-                          title: p.name,
-                          subtitle: '${p.role}${p.isHost ? '\nHost' : ''}',
-                          icon: Icons.person_outline,
-                        )),
+                    ...match.participants.map((p) {
+                      final roleLabel = p.isHost
+                          ? 'Pembuat match'
+                          : (p.role.trim().isNotEmpty && p.role.trim().toLowerCase() != 'host'
+                                ? p.role.trim()
+                                : 'Peserta');
+                      final details = <String>[roleLabel];
+                      final team = (p.teamName ?? '').trim();
+                      if (team.isNotEmpty) details.add('Tim $team');
+                      if (p.memberCount > 1) details.add('${p.memberCount} orang');
+                      return _personTile(
+                        title: p.name,
+                        subtitle: details.join('\n'),
+                        icon: p.isHost
+                            ? Icons.workspace_premium_outlined
+                            : Icons.person_outline,
+                      );
+                    }),
                 ],
               ] else ...[
                 if (match.registrations.isEmpty)
@@ -485,8 +502,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   Widget _heroCard(MatchModel match, bool started, bool ended, bool joined) {
-    final statusColor = ended || started ? Colors.grey : (match.isFull ? Colors.orange : AppColors.primary);
-    final statusText = ended ? 'Selesai' : (started ? 'Berlangsung' : (match.isFull ? 'Penuh' : (match.statusLabel.isNotEmpty ? match.statusLabel : 'Open')));
+    final statusText = match.displayStatus;
+    final statusColor = statusText == 'Penuh' || statusText == 'Dibatalkan'
+        ? const Color(0xFFDC2626)
+        : (statusText == 'Hampir Penuh' || statusText == 'Berlangsung'
+              ? const Color(0xFFD97706)
+              : (statusText == 'Selesai' ? Colors.grey : AppColors.primary));
     final total = match.jumlahPemain <= 0 ? 1 : match.jumlahPemain;
     final progress = (match.jumlahBergabung / total).clamp(0.0, 1.0);
     return Container(
@@ -502,7 +523,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
             child: Stack(
               children: [
-                AppNetworkImage(match.imageUrl, width: double.infinity, height: 190, fit: BoxFit.cover,
+                AppNetworkImage(match.posterUrl, width: double.infinity, height: 190, fit: BoxFit.cover,
                   errorWidget: Container(height: 190, color: context.appColors.lightGreen, child: Center(child: Icon(Icons.sports_soccer, color: AppColors.primary, size: 48)))),
                 Positioned.fill(
                   child: DecoratedBox(

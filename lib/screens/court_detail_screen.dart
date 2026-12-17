@@ -776,7 +776,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FAF3),
+                color: context.appColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFCCE8D5)),
               ),
@@ -871,7 +871,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7FAF8),
+                  color: context.appColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: context.appColors.border),
                 ),
@@ -966,7 +966,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FAF3),
+                color: context.appColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFCCE8D5)),
               ),
@@ -1032,7 +1032,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF7F9F8),
+                color: context.appColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFE7ECE9)),
               ),
@@ -1108,11 +1108,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
         if (booked) {
           border = Color(0xFFDC2626);
-          background = Color(0xFFFEE2E2);
+          background = const Color(0xFFEF4444).withValues(alpha: 0.12);
           foreground = Color(0xFF991B1B);
         } else if (past) {
           border = Color(0xFFD1D5DB);
-          background = Color(0xFFF3F4F6);
+          background = context.appColors.surfaceMuted;
           foreground = Color(0xFF9CA3AF);
         } else if (selected) {
           border = Color(0xFF15803D);
@@ -1263,7 +1263,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                                   if (isBest)
                                     Container(
                                       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(color: Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
+                                      decoration: BoxDecoration(color: const Color(0xFFF59E0B).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
                                       child: Text('Paling Untung', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
                                     ),
                                 ]),
@@ -1540,7 +1540,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFF0FAF3), Color(0xFFE4F6EA)]),
+        gradient: LinearGradient(colors: [context.appColors.lightGreen, context.appColors.surfaceMuted]),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFCCE8D5)),
       ),
@@ -1693,7 +1693,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAFCFB),
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE7ECE9)),
       ),
@@ -1754,7 +1754,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FAF3),
+                color: context.appColors.lightGreen,
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Text(
@@ -1917,7 +1917,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Color(0xFFF1F5F9),
+        color: context.appColors.surfaceMuted,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(

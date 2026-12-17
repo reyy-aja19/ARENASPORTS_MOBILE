@@ -165,6 +165,49 @@ class BookingExtensionModel {
   }
 }
 
+class BookingRescheduleModel {
+  final int id;
+  final int bookingId;
+  final String requestedDate;
+  final String requestedStartTime;
+  final String requestedEndTime;
+  final String? note;
+  final String status;
+  final String? adminNote;
+  final DateTime? createdAt;
+  final DateTime? processedAt;
+
+  const BookingRescheduleModel({
+    required this.id,
+    required this.bookingId,
+    required this.requestedDate,
+    required this.requestedStartTime,
+    required this.requestedEndTime,
+    this.note,
+    required this.status,
+    this.adminNote,
+    this.createdAt,
+    this.processedAt,
+  });
+
+  bool get isPending => status.trim().toLowerCase() == 'menunggu';
+
+  factory BookingRescheduleModel.fromJson(Map<String, dynamic> json) {
+    return BookingRescheduleModel(
+      id: _int(json['id']),
+      bookingId: _int(json['booking_id']),
+      requestedDate: _string(json['requested_date']) ?? '-',
+      requestedStartTime: _string(json['requested_start_time']) ?? '-',
+      requestedEndTime: _string(json['requested_end_time']) ?? '-',
+      note: _string(json['note']),
+      status: _string(json['status']) ?? 'Menunggu',
+      adminNote: _string(json['admin_note']),
+      createdAt: _date(json['created_at']),
+      processedAt: _date(json['processed_at']),
+    );
+  }
+}
+
 class BookingModel {
   final int id;
   final String status;
@@ -187,6 +230,7 @@ class BookingModel {
   final bool hasReview;
   final String? paymentProofUrl;
   final List<BookingExtensionModel> extensions;
+  final List<BookingRescheduleModel> rescheduleRequests;
   final int? promoId;
   final Map<String, dynamic>? promo;
   final PriceBreakdownModel? priceBreakdown;
@@ -213,6 +257,7 @@ class BookingModel {
     this.hasReview = false,
     this.paymentProofUrl,
     this.extensions = const [],
+    this.rescheduleRequests = const [],
     this.promoId,
     this.promo,
     this.priceBreakdown,
@@ -413,6 +458,7 @@ class BookingModel {
 
   bool get canReview =>
       isPaid &&
+      hasEnded &&
       (status.toLowerCase() == 'lunas' ||
           effectiveStatus.toLowerCase() == 'selesai' ||
           bookingStatusKey == 'selesai' ||
@@ -440,6 +486,42 @@ class BookingModel {
     } catch (_) {
       return null;
     }
+  }
+
+  DateTime? _endDateTime() {
+    try {
+      final date = bookingDate.trim();
+      final time = endTime.trim();
+      if (date.isEmpty || date == '-' || time.isEmpty || time == '-') {
+        return null;
+      }
+      final datePart = date.length >= 10 ? date.substring(0, 10) : date;
+      final t = time.length >= 5 ? time.substring(0, 5) : time;
+      return DateTime.parse('${datePart}T$t:00');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get hasEnded {
+    final end = _endDateTime();
+    if (end == null) return false;
+    return !DateTime.now().isBefore(end);
+  }
+
+  BookingRescheduleModel? get pendingReschedule {
+    for (final request in rescheduleRequests) {
+      if (request.isPending) return request;
+    }
+    return null;
+  }
+
+  bool get canReschedule {
+    if (!isPaid || status.toLowerCase() != 'lunas' || !isActive) return false;
+    if (pendingReschedule != null) return false;
+    final start = _startDateTime();
+    if (start == null) return false;
+    return DateTime.now().isBefore(start);
   }
 
   bool get hasPromo =>
@@ -529,6 +611,14 @@ class BookingModel {
           .map(
             (item) =>
                 BookingExtensionModel.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList(),
+      rescheduleRequests: (json['reschedule_requests'] as List? ?? [])
+          .whereType<Map>()
+          .map(
+            (item) => BookingRescheduleModel.fromJson(
+              Map<String, dynamic>.from(item),
+            ),
           )
           .toList(),
       promoId: json['promo_id'] == null ? null : _int(json['promo_id']),

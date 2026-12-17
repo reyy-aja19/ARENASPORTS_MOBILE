@@ -128,7 +128,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     _messages.add(
       ChatMessage(
         text:
-            'Halo$namePart! 👋 Saya ArenaSports AI. Saya siap membantu kamu mencari lapangan, melakukan booking, dan menjawab pertanyaan seputar ArenaSports.',
+            'Halo$namePart! Saya ArenaSports AI. Saya siap membantu kamu mencari lapangan, melakukan booking, dan menjawab pertanyaan seputar ArenaSports.',
         isUser: false,
         time: DateTime.now(),
         showQuickActions: true,
@@ -252,7 +252,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         msg.contains('timeout');
   }
 
-  Future<void> _sendMessage(String text, {bool skipDuplicateUser = false}) async {
+  Future<void> _sendMessage(
+    String text, {
+    bool skipDuplicateUser = false,
+  }) async {
     final message = text.trim();
     if (message.isEmpty || _isTyping) return;
 
@@ -280,76 +283,30 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   data['response'])
               ?.toString()
               .trim();
-      final courtsRaw = data['courts'] ?? data['venues'] ?? data['data'];
-      var courts = (courtsRaw is List ? courtsRaw : const [])
+      final cardsRaw = data['courts'] ?? data['cards'] ?? data['venues'] ?? data['data'];
+      final cards = (cardsRaw is List ? cardsRaw : const [])
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
       final promosRaw = data['promos'] ?? data['promo_list'] ?? data['promo'];
-      var promos = (promosRaw is List ? promosRaw : const [])
+      final promos = (promosRaw is List ? promosRaw : const [])
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
 
-      // Fallback lokal: kalau user tanya promo tapi API tidak kirim kartu promo
-      final lower = message.toLowerCase();
-      final asksPromo = lower.contains('promo') || lower.contains('diskon') || lower.contains('voucher');
-      final asksVenue = lower.contains('lapangan') || lower.contains('venue') || lower.contains('terdekat') || lower.contains('rekomendasi');
-
-      if (asksPromo && promos.isEmpty) {
-        try {
-          final promoRes = await ApiService.instance.promos(perPage: 5);
-          promos = promoRes.promos
-              .map((p) => {
-                    'id': p.id,
-                    'name': p.name,
-                    'description': p.description ?? '',
-                    'banner_url': p.bannerUrl ?? '',
-                    'type_label': p.typeLabel ?? p.type,
-                    'value_label': p.valueLabel ?? '',
-                    'period_label': p.periodLabel ?? '',
-                    'venue_name': p.venueName ?? '',
-                    'url': p.url ?? '',
-                  })
-              .toList();
-        } catch (_) {}
-      }
-
-      if (asksVenue && courts.isEmpty) {
-        try {
-          final fields = await ApiService.instance.venues(
-            lat: _latitude,
-            lng: _longitude,
-          );
-          courts = fields.take(5).map((f) => {
-                'venue_id': f.id,
-                'venue_name': f.name,
-                'name': f.type,
-                'type': f.type,
-                'price': f.price,
-                'image_url': f.imageUrl ?? '',
-                'venue_address': f.address ?? '',
-                'rating': f.rating,
-                'review_count': f.reviewCount,
-                'distance_km': f.distanceKm,
-              }).toList();
-        } catch (_) {}
-      }
+      // Hanya tampilkan kartu yang memang dikirim API untuk intent yang relevan.
+      // Jangan pakai fallback lokal yang memunculkan lapangan/promo di setiap chat.
 
       if (!mounted) return;
       final resolvedReply = (reply == null || reply.isEmpty)
           ? (promos.isNotEmpty
-              ? 'Ini promo yang sedang tersedia untuk kamu:'
-              : courts.isNotEmpty
-                  ? 'Berikut rekomendasi lapangan untuk kamu:'
-                  : 'Maaf, saya belum memahami pertanyaan itu. Coba tanyakan dengan kata kunci lain ya.')
+                ? 'Ini promo yang sedang tersedia untuk kamu:'
+                : cards.isNotEmpty
+                    ? 'Berikut rekomendasi yang bisa kamu cek:'
+                    : 'Maaf, saya belum memahami pertanyaan itu. Coba tanyakan dengan kata kunci lain ya.')
           : reply;
       setState(() {
-        _addBotMessage(
-          resolvedReply,
-          courts: courts,
-          promos: promos,
-        );
+        _addBotMessage(resolvedReply, courts: cards, promos: promos);
         _isTyping = false;
         _isOffline = false;
       });
@@ -553,23 +510,65 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     });
   }
 
+  int? _extractVenueId(Map<String, dynamic> court) {
+    int? asInt(dynamic value) {
+      if (value is num) return value.toInt();
+      return int.tryParse(value?.toString() ?? '');
+    }
+
+    final type = (court['type'] ?? '').toString().toLowerCase();
+    final venueId = asInt(court['venue_id']) ?? asInt(court['venueId']);
+    if (venueId != null && venueId > 0) return venueId;
+
+    final id = asInt(court['id']);
+    if (id != null && id > 0 && type != 'promo') {
+      // Untuk kartu venue/court, id bisa berupa venue id.
+      return id;
+    }
+
+    final url = (court['url'] ?? court['link'] ?? '').toString();
+    for (final pattern in [
+      RegExp(r'/user/venue/(\d+)'),
+      RegExp(r'/venue/(\d+)'),
+      RegExp(r'[?&]venue_id=(\d+)'),
+    ]) {
+      final match = pattern.firstMatch(url);
+      final parsed = int.tryParse(match?.group(1) ?? '');
+      if (parsed != null && parsed > 0) return parsed;
+    }
+    return null;
+  }
+
   void _openVenue(Map<String, dynamic> court) {
-    final venueId = (court['venue_id'] as num?)?.toInt();
-    if (venueId == null) {
+    final venueId = _extractVenueId(court);
+    if (venueId == null || venueId <= 0) {
       _showSnackBar(
-        'Detail venue tidak tersedia untuk lapangan ini.',
+        'Detail venue belum tersedia untuk rekomendasi ini.',
         AppColors.error,
       );
       return;
     }
 
+    final venueName = (court['venue_name'] ?? court['title'] ?? court['name'])
+            ?.toString()
+            .trim();
+    final type = (court['type_label'] ?? court['court_type'] ?? court['type'])
+            ?.toString()
+            .trim();
+    final image = (court['image_url'] ?? court['image'] ?? court['banner_url'])
+        ?.toString();
+    final address = (court['venue_address'] ?? court['address'] ?? court['meta'])
+        ?.toString();
+
     final field = FieldModel(
       id: venueId,
-      name: court['venue_name']?.toString() ?? 'Venue ArenaSports',
-      type: court['type']?.toString() ?? 'Umum',
+      name: (venueName != null && venueName.isNotEmpty)
+          ? venueName
+          : 'Venue ArenaSports',
+      type: (type != null && type.isNotEmpty) ? type : 'Umum',
       price: (court['price'] as num?)?.toInt() ?? 0,
-      imageUrl: court['image_url']?.toString(),
-      address: court['venue_address']?.toString(),
+      imageUrl: image,
+      address: address,
       rating: (court['rating'] as num?)?.toDouble() ?? 0,
       reviewCount: (court['review_count'] as num?)?.toInt() ?? 0,
       distanceKm: (court['distance_km'] as num?)?.toDouble(),
@@ -1013,10 +1012,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   onTap: () => _handleQuickAction(action.prompt),
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: context.appColors.border),
@@ -1024,11 +1020,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          action.icon,
-                          size: 19,
-                          color: AppColors.primary,
-                        ),
+                        Icon(action.icon, size: 19, color: AppColors.primary),
                         SizedBox(height: 4),
                         Text(
                           action.label,
@@ -1113,9 +1105,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     }
 
     final bubbleColor = msg.isError
-        ? (msg.isOffline
-              ? Color(0xFFFFF8E8)
-              : Color(0xFFFEF2F2))
+        ? (msg.isOffline ? Color(0xFFFFF8E8) : Color(0xFFFEF2F2))
         : context.appColors.surface;
     final bubbleBorder = msg.isError
         ? (msg.isOffline
@@ -1297,18 +1287,27 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   Widget _buildCourtCard(Map<String, dynamic> court) {
-    final name = court['name']?.toString() ?? 'Lapangan';
-    final venueName = court['venue_name']?.toString();
-    final type = court['type']?.toString() ?? 'Umum';
+    final rawName = (court['name'] ?? court['title'])?.toString().trim() ?? '';
+    final venueName = (court['venue_name'] ?? court['meta'])?.toString().trim();
+    final type = (court['type_label'] ?? court['court_type'] ?? court['type'])
+            ?.toString()
+            .trim();
     final price = (court['price'] as num?)?.toInt() ?? 0;
     final distance = (court['distance_km'] as num?)?.toDouble();
     final rating = (court['rating'] as num?)?.toDouble() ?? 0;
-    final address = court['venue_address']?.toString();
-    final image = court['image_url']?.toString();
+    final address = (court['venue_address'] ?? court['address'] ?? court['subtitle'])
+        ?.toString()
+        .trim();
+    final image = (court['image_url'] ?? court['image'] ?? court['banner_url'])
+        ?.toString();
 
-    final displayTitle = (venueName != null && venueName.isNotEmpty)
-        ? '$venueName - $name'
-        : name;
+    final safeName = rawName.isNotEmpty ? rawName : 'Lapangan';
+    final displayTitle = (venueName != null &&
+            venueName.isNotEmpty &&
+            venueName.toLowerCase() != safeName.toLowerCase())
+        ? '$venueName - $safeName'
+        : safeName;
+    final typeLabel = (type != null && type.isNotEmpty) ? type : 'Venue';
 
     return Material(
       color: context.appColors.surface,
@@ -1329,11 +1328,11 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: AppNetworkImage(
-                  image,
+                  image ?? '',
                   width: 86,
                   height: 106,
                   fit: BoxFit.cover,
-                  errorWidget: _courtPlaceholder(type),
+                  errorWidget: _courtPlaceholder(typeLabel),
                 ),
               ),
               SizedBox(width: 10),
@@ -1357,7 +1356,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                type,
+                                typeLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1400,9 +1399,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                         SizedBox(height: 2),
                         Text(
                           distance != null
-                              ? '${distance.toStringAsFixed(1)} km${address != null && address.isNotEmpty ? ' - $address' : ''}'
-                              : (address?.isNotEmpty == true
-                                    ? address!
+                              ? '${distance.toStringAsFixed(1)} km${(address != null && address.isNotEmpty) ? ' - $address' : ''}'
+                              : ((address != null && address.isNotEmpty)
+                                    ? address
                                     : 'Tersedia di ArenaSports'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1493,10 +1492,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => PromoDetailScreen(
-            promoId: model.id,
-            initialPromo: model,
-          ),
+          builder: (_) =>
+              PromoDetailScreen(promoId: model.id, initialPromo: model),
         ),
       );
     } catch (_) {
@@ -1542,7 +1539,11 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     width: 240,
                     height: 78,
                     color: context.appColors.lightGreen,
-                    child: Icon(Icons.local_offer_rounded, color: AppColors.primary, size: 28),
+                    child: Icon(
+                      Icons.local_offer_rounded,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
                   ),
                 ),
               ),
@@ -1554,7 +1555,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     Row(
                       children: [
                         Container(
-                          padding: EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: context.appColors.lightGreen,
                             borderRadius: BorderRadius.circular(999),
@@ -1571,7 +1575,11 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                           ),
                         ),
                         Spacer(),
-                        Icon(Icons.arrow_forward_rounded, size: 13, color: AppColors.primary),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 13,
+                          color: AppColors.primary,
+                        ),
                       ],
                     ),
                     SizedBox(height: 5),
@@ -1590,7 +1598,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       period.isNotEmpty ? '$subtitle - $period' : subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, color: context.appColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: context.appColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),

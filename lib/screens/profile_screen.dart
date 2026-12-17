@@ -601,7 +601,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               value: '$userPoints',
                               icon: Icons.stars_rounded,
                               iconColor: Color(0xFFEAB308),
-                              iconBg: Color(0xFFFEFCE8),
+                              iconBg: context.appColors.lightGreen,
                             ),
                           ),
                           SizedBox(width: 12),
