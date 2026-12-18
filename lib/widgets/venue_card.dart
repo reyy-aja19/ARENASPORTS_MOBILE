@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 
 import '../models/field_model.dart';
 import '../theme/app_theme.dart';
@@ -68,7 +68,7 @@ class VenueCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AspectRatio(
-                aspectRatio: 1.95,
+                aspectRatio: 1.6,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -171,12 +171,12 @@ class VenueCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(11, 8, 11, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(11, 8, 11, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                     Text(
                       field.name,
                       maxLines: 2,
@@ -254,126 +254,110 @@ class VenueCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    SizedBox(height: 8),
-                    Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: () {
-                              final promoPrice = field.promoEstimatedPrice;
-                              if (!hasPrice) {
-                                return Text(
-                                  'Harga belum tersedia',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: context.appColors.textSecondary,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 11.5,
-                                  ),
-                                );
-                              }
-                              if (promoPrice != null) {
-                                return RichText(
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  text: TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: '${formatRupiah(field.cheapestCourtPrice)} ',
-                                        style: TextStyle(
-                                          color: context.appColors.textSecondary,
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 10.5,
-                                          decoration: TextDecoration.lineThrough,
-                                        ),
-                                      ),
-                                      TextSpan(
-                                        text: 'Mulai ${formatRupiah(promoPrice)}',
-                                        style: const TextStyle(
-                                          color: Color(0xFFB42318),
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12.5,
-                                        ),
-                                      ),
-                                      TextSpan(
-                                        text: '/jam (estimasi promo)',
-                                        style: TextStyle(
-                                          color: context.appColors.textSecondary,
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }
-                              return RichText(
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: 'Mulai dari ',
-                                      style: TextStyle(
-                                        color: context.appColors.textSecondary,
-                                        fontWeight: FontWeight.w500,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: formatRupiah(field.cheapestCourtPrice),
-                                      style: const TextStyle(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12.5,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: '/jam',
-                                      style: TextStyle(
-                                        color: context.appColors.textSecondary,
-                                        fontWeight: FontWeight.w500,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }(),
+                    const Spacer(),
+                    () {
+                      final promoPrice = field.promoEstimatedPrice;
+                      if (!hasPrice) {
+                        return Text(
+                          'Harga belum tersedia',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontWeight: FontWeight.w500,
+                            fontSize: 11.5,
                           ),
-                          SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: context.appColors.lightGreen,
-                              borderRadius: BorderRadius.circular(10),
+                        );
+                      }
+                      if (promoPrice != null) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              formatRupiah(field.cheapestCourtPrice),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: context.appColors.textSecondary,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 10.5,
+                                decoration: TextDecoration.lineThrough,
+                              ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                Text(
-                                  'Detail',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                SizedBox(width: 2),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 12,
-                                  color: AppColors.primary,
-                                ),
-                              ],
+                            const SizedBox(height: 2),
+                            Text(
+                              '${formatRupiah(promoPrice)}/jam',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFFB42318),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Mulai dari',
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: context.appColors.textSecondary,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${formatRupiah(field.cheapestCourtPrice)}/jam',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
                             ),
                           ),
                         ],
+                      );
+                    }(),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: context.appColors.lightGreen,
+                        borderRadius: BorderRadius.circular(20),
                       ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Detail',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          SizedBox(width: 4),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 13,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         ),

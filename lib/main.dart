@@ -134,6 +134,7 @@ class _MainNavigationState extends State<MainNavigation> {
   late final PageController _pageController;
   late final List<Widget> _pages;
   final ValueNotifier<int> _pointRefreshSignal = ValueNotifier<int>(0);
+  Offset _chatOffset = Offset.zero;
 
   @override
   void initState() {
@@ -233,9 +234,16 @@ class _MainNavigationState extends State<MainNavigation> {
             ),
           ),
           Positioned(
-            right: 16,
-            bottom: navReserve,
-            child: ArenoChatbotButton(showGreeting: _index == 0),
+            right: (16 - _chatOffset.dx).clamp(8.0, MediaQuery.of(context).size.width - 74.0),
+            bottom: (navReserve - _chatOffset.dy).clamp(8.0, MediaQuery.of(context).size.height - 160.0),
+            child: GestureDetector(
+              onPanUpdate: (details) {
+                setState(() {
+                  _chatOffset += Offset(details.delta.dx, details.delta.dy);
+                });
+              },
+              child: ArenoChatbotButton(showGreeting: _index == 0),
+            ),
           ),
         ],
       ),

@@ -92,8 +92,9 @@ class FacilityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final icon = facilityIconFor(name);
     return SizedBox(
-      width: 70,
+      width: 76,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -102,20 +103,20 @@ class FacilityBadge extends StatelessWidget {
             height: size,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: context.appColors.surface,
+              color: context.appColors.lightGreen,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFE7ECE9)),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.12)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
             child: Icon(
-              facilityIconFor(name),
-              size: size * 0.45,
+              icon,
+              size: size * 0.46,
               color: accentColor,
             ),
           ),
@@ -125,11 +126,11 @@ class FacilityBadge extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              height: 1.25,
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.3,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF334155),
+              color: context.appColors.textPrimary,
             ),
           ),
         ],

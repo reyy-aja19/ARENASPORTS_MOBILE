@@ -635,12 +635,15 @@ class _DetailScreenState extends State<DetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 14,
-                        children: _field.fasilitas
-                            .map((facility) => FacilityBadge(name: facility))
-                            .toList(),
+                      Center(
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 10,
+                          runSpacing: 16,
+                          children: _field.fasilitas
+                              .map((facility) => FacilityBadge(name: facility))
+                              .toList(),
+                        ),
                       ),
                     ],
 

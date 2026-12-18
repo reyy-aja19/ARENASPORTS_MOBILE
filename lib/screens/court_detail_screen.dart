@@ -1931,7 +1931,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               const SizedBox(height: 8),
               _summaryRow(
                 'Voucher reward',
-                _selectedVoucherPercent > 0 ? 'Diskon ${_selectedVoucherPercent}%' : 'Dipilih',
+                _selectedVoucherPercent > 0 ? 'Diskon $_selectedVoucherPercent%' : 'Dipilih',
                 valueColor: const Color(0xFF166534),
               ),
             ],

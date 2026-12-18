@@ -1,3 +1,5 @@
+﻿import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
@@ -18,7 +20,7 @@ class ArenaNavItem {
 /// Bottom navigation bar standar ArenaSports:
 /// bar putih mengambang dengan sudut atas membulat, tab aktif hijau,
 /// dan tombol aksi tengah berbentuk lingkaran (ikon bola).
-class ArenaBottomNavBar extends StatelessWidget {
+class ArenaBottomNavBar extends StatefulWidget {
   const ArenaBottomNavBar({
     super.key,
     required this.currentIndex,
@@ -60,6 +62,43 @@ class ArenaBottomNavBar extends StatelessWidget {
   ];
 
   @override
+  State<ArenaBottomNavBar> createState() => _ArenaBottomNavBarState();
+}
+
+class _ArenaBottomNavBarState extends State<ArenaBottomNavBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spinController;
+  Timer? _spinTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _spinController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _startSpinLoop();
+  }
+
+  void _startSpinLoop() {
+    _spinTimer?.cancel();
+    _spinTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted) return;
+      _spinController.forward(from: 0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _spinTimer?.cancel();
+    _spinController.dispose();
+    super.dispose();
+  }
+
+  int get _centerIndex =>
+      widget.items.indexWhere((item) => item.isCenter);
+
+  @override
   Widget build(BuildContext context) {
     final c = context.appColors;
     return Container(
@@ -89,12 +128,12 @@ class ArenaBottomNavBar extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: Row(
-                  children: List.generate(items.length, (index) {
-                    final item = items[index];
+                  children: List.generate(widget.items.length, (index) {
+                    final item = widget.items[index];
                     return Expanded(
                       child: item.isCenter
-                          ? SizedBox.shrink()
-                          : _buildItem(context, index, item, currentIndex == index),
+                          ? const SizedBox.shrink()
+                          : _buildItem(context, index, item, widget.currentIndex == index),
                     );
                   }),
                 ),
@@ -112,15 +151,12 @@ class ArenaBottomNavBar extends StatelessWidget {
     );
   }
 
-  int get _centerIndex =>
-      items.indexWhere((item) => item.isCenter);
-
   Widget _buildItem(BuildContext context, int index, ArenaNavItem item, bool isSelected) {
     final c = context.appColors;
     final color = isSelected ? AppColors.primary : c.textSecondary;
 
     return InkWell(
-      onTap: () => onTap(index),
+      onTap: () => widget.onTap(index),
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
       child: Column(
@@ -151,23 +187,23 @@ class ArenaBottomNavBar extends StatelessWidget {
 
   Widget _buildCenterButton(BuildContext context) {
     final index = _centerIndex;
-    final isSelected = currentIndex == index;
-    final item = index >= 0 ? items[index] : null;
+    final isSelected = widget.currentIndex == index;
+    final item = index >= 0 ? widget.items[index] : null;
 
     return Semantics(
       button: true,
       label: item?.label ?? 'Aksi',
       child: GestureDetector(
-        onTap: index >= 0 ? () => onTap(index) : null,
+        onTap: index >= 0 ? () => widget.onTap(index) : null,
         behavior: HitTestBehavior.opaque,
         child: AnimatedScale(
           scale: isSelected ? 1.04 : 1,
-          duration: Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           child: Container(
             width: 64,
             height: 64,
-            padding: EdgeInsets.all(4),
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: context.appColors.surface,
               shape: BoxShape.circle,
@@ -202,10 +238,15 @@ class ArenaBottomNavBar extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Icon(
-                item?.activeIcon ?? Icons.sports_soccer,
-                size: 30,
-                color: context.appColors.surface,
+              child: RotationTransition(
+                turns: Tween<double>(begin: 0, end: 1).animate(
+                  CurvedAnimation(parent: _spinController, curve: Curves.easeInOutCubic),
+                ),
+                child: Icon(
+                  item?.activeIcon ?? Icons.sports_soccer,
+                  size: 30,
+                  color: context.appColors.surface,
+                ),
               ),
             ),
           ),

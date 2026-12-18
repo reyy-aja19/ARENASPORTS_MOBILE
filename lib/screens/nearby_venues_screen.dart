@@ -753,7 +753,7 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                   mainAxisExtent:
-                      198 *
+                      262 *
                       MediaQuery.textScalerOf(
                         context,
                       ).scale(1.0).clamp(1.0, 1.25),
