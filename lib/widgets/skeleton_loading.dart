@@ -123,7 +123,7 @@ class _HomeVenueGridSkeleton extends StatelessWidget {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          mainAxisExtent: 204,
+          mainAxisExtent: 262,
         ),
         itemBuilder: (context, index) => const _VenueCardSkeleton(),
       ),
@@ -136,32 +136,38 @@ class _VenueCardSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE9EFEC)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AspectRatio(
-            aspectRatio: 1.95,
-            child: SkeletonBox(width: double.infinity, height: double.infinity, borderRadius: 0),
+            aspectRatio: 1.6,
+            child: SkeletonBox(
+              width: double.infinity,
+              height: double.infinity,
+              borderRadius: 0,
+            ),
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SkeletonBox(width: double.infinity, height: 12, borderRadius: 5),
-                  const SizedBox(height: 7),
-                  const SkeletonBox(width: 96, height: 10, borderRadius: 5),
+                  const SkeletonBox(width: double.infinity, height: 14, borderRadius: 5),
+                  const SizedBox(height: 8),
+                  const SkeletonBox(width: 110, height: 10, borderRadius: 5),
                   const Spacer(),
-                  Row(
-                    children: const [
-                      Expanded(child: SkeletonBox(width: double.infinity, height: 12, borderRadius: 5)),
-                      SizedBox(width: 8),
-                      SkeletonBox(width: 30, height: 30, borderRadius: 10),
-                    ],
-                  ),
+                  const SkeletonBox(width: 56, height: 9, borderRadius: 4),
+                  const SizedBox(height: 6),
+                  const SkeletonBox(width: 120, height: 14, borderRadius: 5),
+                  const SizedBox(height: 10),
+                  const SkeletonBox(width: double.infinity, height: 38, borderRadius: 12),
                 ],
               ),
             ),

@@ -70,6 +70,7 @@ dependencies:
   google_fonts: ^6.2.1
 
   material_ui: any
+  visibility_detector: ^0.4.0+2
 dependency_overrides:
   archive: ^4.7.1
 

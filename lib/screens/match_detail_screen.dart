@@ -12,6 +12,7 @@ import '../utils/auth_guard.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
 import 'chat_screen.dart';
+import 'create_match_screen.dart';
 
 class MatchDetailScreen extends StatefulWidget {
   const MatchDetailScreen({super.key, required this.match});
@@ -283,6 +284,15 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     }
   }
 
+  Future<void> _handleEditMatch() async {
+    await Navigator.push<dynamic>(
+      context,
+      MaterialPageRoute(builder: (_) => CreateMatchScreen(match: _match)),
+    );
+    if (!mounted) return;
+    await _refreshDetail();
+  }
+
   Future<void> _handleCancelMatch() async {
     final match = _match;
     final confirmed = await showDialog<bool>(
@@ -311,7 +321,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         backgroundColor: success ? AppColors.primary : Colors.red,
       ));
       if (success) {
-        await _refreshDetail();
+        Navigator.pop(context, true);
+        return;
       }
     } finally {
       if (mounted) setState(() => _acting = false);
@@ -402,6 +413,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final isCancelled = statusText.contains('dibatalkan') || statusText.contains('batal');
     final showJoin = match.isOpenMatch && !isHost && !joined && !match.isFull && !started && !ended && !isCancelled;
     final showRegister = match.isTournament && !match.isRegistered && !match.isFull && !started && !ended && !isCancelled;
+    final canEditOpenMatch = match.isOpenMatch && isHost && !ended && !isCancelled;
     final canCancelOpenMatch = match.isOpenMatch && isHost && !ended && !isCancelled;
     final canLeaveOpenMatch = match.isOpenMatch && joined && !isHost && !ended && !isCancelled;
     final canCancelEventRegistration = match.isTournament && match.isRegistered && !ended && !isCancelled;
@@ -594,8 +606,25 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   ),
                 ),
               ],
-              if (canCancelOpenMatch) ...[
+              if (canEditOpenMatch) ...[
                 if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost))) const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _acting ? null : _handleEditMatch,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.primary),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit Open Match', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+              if (canCancelOpenMatch) ...[
+                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost)) || canEditOpenMatch) const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -612,7 +641,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 ),
               ],
               if (canLeaveOpenMatch) ...[
-                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost)) || canCancelOpenMatch) const SizedBox(height: 8),
+                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost)) || canEditOpenMatch || canCancelOpenMatch) const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -629,7 +658,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 ),
               ],
               if (canCancelEventRegistration) ...[
-                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost)) || canCancelOpenMatch || canLeaveOpenMatch) const SizedBox(height: 8),
+                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost)) || canEditOpenMatch || canCancelOpenMatch || canLeaveOpenMatch) const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -646,7 +675,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 ),
               ],
               if (_whatsappUrl(match) != null) ...[
-                if (showRegister || showJoin || (match.isOpenMatch && (joined || isHost)) || canCancelOpenMatch || canLeaveOpenMatch || canCancelEventRegistration) const SizedBox(height: 8),
+                if (showRegister || showJoin || (match.isOpenMatch && (joined || isHost)) || canEditOpenMatch || canCancelOpenMatch || canLeaveOpenMatch || canCancelEventRegistration) const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   height: 48,

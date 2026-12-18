@@ -4,6 +4,7 @@ import '../models/field_model.dart';
 import '../theme/app_theme.dart';
 import '../utils/currency_format.dart';
 import 'app_network_image.dart';
+import 'scroll_fade_up.dart';
 import 'points_category_card.dart';
 
 class VenueCard extends StatelessWidget {
@@ -51,7 +52,8 @@ class VenueCard extends StatelessWidget {
     final sport = field.sports.isNotEmpty ? field.sports.first : field.type;
     final isOperational = field.isOperational;
 
-    return Material(
+    return ScrollFadeUp(
+      child: Material(
       color: context.appColors.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
@@ -362,6 +364,10 @@ class VenueCard extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
+
+
+

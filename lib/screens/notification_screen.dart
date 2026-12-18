@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
 
@@ -9,6 +9,7 @@ import '../services/push_notification_service.dart';
 import '../services/session_service.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/skeleton_loading.dart';
+import '../widgets/scroll_fade_up.dart';
 import '../widgets/top_banner.dart';
 
 class NotificationScreen extends StatefulWidget {
@@ -263,7 +264,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       itemBuilder: (context, index) {
                         final notif = _notifications[index];
                         final color = _colorFor(notif.type);
-                        return Dismissible(
+                        return ScrollFadeUp(
+                          child: Dismissible(
                           key: ValueKey(notif.id),
                           direction: DismissDirection.endToStart,
                           background: Container(
@@ -372,6 +374,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               ),
                             ),
                           ),
+                        ),
                         );
                       },
                     ),
@@ -379,4 +382,5 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 }
+
 

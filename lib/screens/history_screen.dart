@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +14,7 @@ import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/guest_access_overlay.dart';
 import '../widgets/skeleton_loading.dart';
+import '../widgets/scroll_fade_up.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/photo_gallery_screen.dart';
@@ -410,7 +411,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   ),
                                   itemCount: filtered.length,
                                   itemBuilder: (context, i) =>
-                                      _historyCard(filtered[i]),
+                                      ScrollFadeUp(child: _historyCard(filtered[i])),
                                 ),
                         ),
                       ),
@@ -2462,7 +2463,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Jadwal saat ini: ${booking.bookingDate} • ${booking.timeLabel} (${booking.hours} jam)',
+                    'Jadwal saat ini: ${booking.bookingDate} â€¢ ${booking.timeLabel} (${booking.hours} jam)',
                     style: TextStyle(
                       fontSize: 12,
                       color: context.appColors.textSecondary,
@@ -2952,6 +2953,8 @@ class _PaymentCountdownState extends State<_PaymentCountdown> {
     );
   }
 }
+
+
 
 
 

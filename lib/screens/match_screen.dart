@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -15,6 +15,7 @@ import '../utils/auth_guard.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/skeleton_loading.dart';
+import '../widgets/scroll_fade_up.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
 import 'chat_screen.dart';
@@ -1299,7 +1300,7 @@ class _MatchScreenState extends State<MatchScreen> {
                           ),
                           itemCount: matches.length,
                           itemBuilder: (context, index) {
-                            return _matchCard(matches[index]);
+                            return ScrollFadeUp(child: _matchCard(matches[index]));
                           },
                         ),
                       );
@@ -1651,15 +1652,38 @@ class _MatchScreenState extends State<MatchScreen> {
                       const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () => _showMatchDetail(match),
-                          icon: const Icon(Icons.info_outline, size: 18),
-                          label: const Text('Detail & Lokasi'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF168653),
-                            side: const BorderSide(color: Color(0xFF168653)),
-                          ),
-                        ),
+                        child: (match.isOpenMatch && isCreator && !isEnded)
+                            ? OutlinedButton.icon(
+                                onPressed: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          CreateMatchScreen(match: match),
+                                    ),
+                                  );
+                                  if (mounted) _refreshData(force: true);
+                                },
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                label: const Text('Edit Open Match'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF168653),
+                                  side: const BorderSide(
+                                    color: Color(0xFF168653),
+                                  ),
+                                ),
+                              )
+                            : OutlinedButton.icon(
+                                onPressed: () => _showMatchDetail(match),
+                                icon: const Icon(Icons.info_outline, size: 18),
+                                label: const Text('Detail & Lokasi'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF168653),
+                                  side: const BorderSide(
+                                    color: Color(0xFF168653),
+                                  ),
+                                ),
+                              ),
                       ),
                       if (match.isTournament && waUrl != null) ...[
                         const SizedBox(height: 8),
@@ -1923,3 +1947,5 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 }
+
+

@@ -1222,8 +1222,13 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                             title: 'Individu',
                             subtitle: 'Cari pemain',
                             icon: Icons.person_outline,
-                            onTap: () =>
-                                setState(() => _registrationType = 'Individu'),
+                            onTap: () => setState(() {
+                              _registrationType = 'Individu';
+                              if (!_isEdit) {
+                                _jmlPemainController.text = '10';
+                                _hostMemberCountController.text = '1';
+                              }
+                            }),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1233,8 +1238,13 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                             title: 'Kelompok',
                             subtitle: 'Cari lawan tim',
                             icon: Icons.groups_outlined,
-                            onTap: () =>
-                                setState(() => _registrationType = 'Kelompok'),
+                            onTap: () => setState(() {
+                              _registrationType = 'Kelompok';
+                              if (!_isEdit) {
+                                _hostMemberCountController.text = '5';
+                                _jmlPemainController.text = '2';
+                              }
+                            }),
                           ),
                         ),
                       ],

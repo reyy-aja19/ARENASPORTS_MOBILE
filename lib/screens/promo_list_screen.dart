@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
 
@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../widgets/app_network_image.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/skeleton_loading.dart';
+import '../widgets/scroll_fade_up.dart';
 import 'promo_detail_screen.dart';
 
 class PromoListScreen extends StatefulWidget {
@@ -64,7 +65,8 @@ class _PromoListScreenState extends State<PromoListScreen> {
                         separatorBuilder: (_, _) => SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           final promo = _promos[index];
-                          return InkWell(
+                          return ScrollFadeUp(
+                            child: InkWell(
                             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PromoDetailScreen(promoId: promo.id, initialPromo: promo))),
                             borderRadius: BorderRadius.circular(14),
                             child: Container(
@@ -93,6 +95,7 @@ class _PromoListScreenState extends State<PromoListScreen> {
                                 ),
                               ]),
                             ),
+                          ),
                           );
                         },
                       ),
@@ -100,5 +103,6 @@ class _PromoListScreenState extends State<PromoListScreen> {
     );
   }
 }
+
 
 
