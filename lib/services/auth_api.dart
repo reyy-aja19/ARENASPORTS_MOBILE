@@ -196,7 +196,11 @@ class AuthApi {
     _ensureMobileUserRole(user);
 
     await SessionService.save(token: token, user: user);
-    await PushNotificationService.registerTokenIfPossible();
+    try {
+      await PushNotificationService.registerTokenIfPossible();
+    } catch (_) {
+      // Registrasi notifikasi tidak boleh menggagalkan login/reset PIN.
+    }
     return user;
   }
 

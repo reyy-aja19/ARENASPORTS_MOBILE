@@ -114,12 +114,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return null;
   }
 
+  int _readDiscountPercent(Map<String, dynamic> v) {
+    final reward = v['reward'] is Map ? Map<String, dynamic>.from(v['reward'] as Map) : const <String, dynamic>{};
+    final raw = v['discount_percent'] ??
+        v['discountPercent'] ??
+        reward['discount_percent'] ??
+        reward['discountPercent'] ??
+        reward['percent'];
+    final percent = (raw as num?)?.toInt() ?? int.tryParse('${raw ?? ''}') ?? 0;
+    return percent.clamp(0, 100);
+  }
+
   int get _voucherDiscountPercent {
     final v = _selectedVoucher;
     if (v == null) return 0;
-    final raw = v['discount_percent'] ?? v['reward']?['discount_percent'];
-    final percent = (raw as num?)?.toInt() ?? 0;
-    return percent.clamp(0, 100);
+    return _readDiscountPercent(v);
   }
 
   // Diskon promo berasal dari hasil quote backend (dikirim dari detail).
@@ -507,7 +516,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 v['reward']?['title'] ??
                                 'Voucher')
                             .toString();
-                        final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
+                        final percent = _readDiscountPercent(Map<String, dynamic>.from(v));
                         final venue = (v['venue'] ?? 'ARENASPORTS').toString();
                         final isGlobal = (v['venue_id'] == null ||
                             (v['venue_id'] as num?)?.toInt() == 0);

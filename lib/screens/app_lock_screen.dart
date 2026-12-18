@@ -207,11 +207,13 @@ class _AppLockScreenState extends State<AppLockScreen> {
 
       setState(() => _checking = true);
       await AuthApi.login(identifier: identifier, password: trimmedPassword);
-      await _pinService.clearAll();
       if (!mounted) return;
 
       final newPin = await _askNewPin();
+      if (!mounted) return;
       if (newPin == null) {
+        // Password sudah terverifikasi; izinkan masuk lalu user bisa atur ulang PIN.
+        await _pinService.clearAll();
         await _pinService.setLockEnabled(false);
         AppLockService.instance.unlock();
         if (!mounted) return;
@@ -224,6 +226,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
         );
         return;
       }
+
+      await _pinService.clearAll();
       await _pinService.setPin(newPin);
       await _pinService.setLockEnabled(true);
       await _pinService.setBiometricEnabled(false);
@@ -240,7 +244,10 @@ class _AppLockScreenState extends State<AppLockScreen> {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Gagal memproses lupa PIN: $e');
+        setState(
+          () => _error =
+              'Gagal memproses lupa PIN. Periksa koneksi lalu coba lagi.',
+        );
       }
     } finally {
       if (mounted) setState(() => _checking = false);

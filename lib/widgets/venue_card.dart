@@ -171,92 +171,91 @@ class VenueCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(11, 9, 11, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        field.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          height: 1.22,
-                          color: context.appColors.textPrimary,
-                        ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(11, 8, 11, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      field.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        height: 1.2,
+                        color: context.appColors.textPrimary,
                       ),
-                      SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.star_rounded,
-                            size: 14,
-                            color: AppColors.warning,
+                    ),
+                    SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: AppColors.warning,
+                        ),
+                        SizedBox(width: 3),
+                        Text(
+                          rating > 0 ? rating.toStringAsFixed(1) : 'Baru',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.appColors.textPrimary,
                           ),
+                        ),
+                        if (reviewCount > 0) ...[
                           SizedBox(width: 3),
-                          Text(
-                            rating > 0 ? rating.toStringAsFixed(1) : 'Baru',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: context.appColors.textPrimary,
-                            ),
-                          ),
-                          if (reviewCount > 0) ...[
-                            SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                '(${_formatReviewCount(reviewCount)} ulasan)',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: context.appColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
-                          SizedBox(width: 8),
-                          Icon(
-                            Icons.location_on_outlined,
-                            size: 12,
-                            color: context.appColors.textSecondary,
-                          ),
-                          SizedBox(width: 2),
-                          Expanded(
+                          Flexible(
                             child: Text(
-                              location.isNotEmpty
-                                  ? location
-                                  : 'Lokasi belum tersedia',
+                              '(${_formatReviewCount(reviewCount)} ulasan)',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
+                                fontSize: 10,
                                 color: context.appColors.textSecondary,
-                                fontSize: 10.5,
                               ),
                             ),
                           ),
                         ],
-                      ),
-                      if (reason != null && reason!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          reason!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
+                        SizedBox(width: 8),
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 12,
+                          color: context.appColors.textSecondary,
+                        ),
+                        SizedBox(width: 2),
+                        Expanded(
+                          child: Text(
+                            location.isNotEmpty
+                                ? location
+                                : 'Lokasi belum tersedia',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.appColors.textSecondary,
+                              fontSize: 10.5,
+                            ),
                           ),
                         ),
                       ],
-                      const Spacer(),
-                      SizedBox(height: 8),
-                      Row(
+                    ),
+                    if (reason != null && reason!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        reason!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    SizedBox(height: 8),
+                    Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
@@ -375,7 +374,6 @@ class VenueCard extends StatelessWidget {
                     ],
                   ),
                 ),
-              ),
             ],
           ),
         ),

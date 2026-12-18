@@ -441,8 +441,6 @@ class _PointCenterState extends State<PointCenter> {
             ),
         ] else if (_tabIndex == 1) ...[
           _buildVoucherFilterChips(),
-          SizedBox(height: 10),
-          Text('Voucher Diskon dipakai saat checkout booking. Voucher Jam Bermain dipakai saat perpanjangan booking.', style: TextStyle(fontSize: 11.5, height: 1.4, color: context.appColors.textSecondary)),
           SizedBox(height: 12),
           if (visibleVouchers.isEmpty)
             _buildEmptyState(Icons.confirmation_number_outlined, 'Belum ada voucher', _voucherFilter == 'active' ? 'Voucher aktif akan muncul di sini setelah ditukar.' : 'Belum ada voucher pada kategori ini.')
@@ -457,8 +455,6 @@ class _PointCenterState extends State<PointCenter> {
               Text('${_redemptions.length} item', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
             ],
           ),
-          SizedBox(height: 10),
-          Text('Semua riwayat penukaran poin kamu, termasuk voucher dan hadiah fisik.', style: TextStyle(fontSize: 11.5, height: 1.4, color: context.appColors.textSecondary)),
           SizedBox(height: 12),
           if (_redemptions.isEmpty)
             _buildEmptyState(Icons.history_rounded, 'Belum ada riwayat', 'Riwayat penukaran poin akan muncul di sini setelah kamu menukar reward.')

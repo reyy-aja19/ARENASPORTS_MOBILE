@@ -18,6 +18,7 @@ import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
 import 'court_detail_screen.dart';
 import 'promo_detail_screen.dart';
+import 'promo_list_screen.dart';
 
 class DetailScreen extends StatefulWidget {
   final FieldModel field;
@@ -776,13 +777,31 @@ class _DetailScreenState extends State<DetailScreen> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
-            Text(
-              '${activePromos.length} promo',
-              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+            TextButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PromoListScreen(
+                      venueId: _field.id,
+                      title: 'Promo ${_field.name}',
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Lihat semua'),
             ),
           ],
         ),
-        SizedBox(height: 10),
+        if (activePromos.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              '${activePromos.length} promo aktif di venue ini',
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+            ),
+          ),
+        SizedBox(height: 4),
         if (activePromos.isEmpty)
           Container(
             width: double.infinity,

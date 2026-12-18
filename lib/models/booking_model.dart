@@ -137,9 +137,12 @@ class BookingExtensionModel {
     return method == 'midtrans' || method == 'cash' || method == 'tunai';
   }
 
-  /// Batas pembayaran perpanjangan harus mengikuti backend.
-  /// Jika backend belum mengirim expires_at, jangan menebak durasi lokal.
+  /// Batas pembayaran perpanjangan (aturan web): 10 menit.
   DateTime? get paymentExpiresAt {
+    final base = createdAt;
+    if (base != null) {
+      return base.add(const Duration(minutes: 10));
+    }
     return expiredAt ?? payment?.expiresAt;
   }
 
@@ -268,9 +271,15 @@ class BookingModel {
   bool get isCashPayment =>
       const {'cash', 'tunai'}.contains(paymentMethod.toLowerCase());
 
-  /// Batas pembayaran harus mengikuti backend (expires_at/payment_expires_at).
-  /// Jika backend tidak mengirimnya, UI tidak boleh menebak durasi statis.
+  /// Batas pembayaran (aturan web): Midtrans 15 menit, Cash 30 menit.
   DateTime? get paymentExpiresAt {
+    final base = createdAt;
+    if (base != null) {
+      if (isCashPayment) return base.add(const Duration(minutes: 30));
+      if (paymentMethod.toLowerCase() == 'midtrans') {
+        return base.add(const Duration(minutes: 15));
+      }
+    }
     return expiresAt ?? payment?.expiresAt;
   }
 
@@ -312,6 +321,19 @@ class BookingModel {
       'paid',
     }.contains(value)) {
       return 'lunas';
+    }
+    if (const {
+      'confirmed',
+      'dikonfirmasi',
+      'disetujui',
+      'approved',
+      'accept',
+      'accepted',
+      'booked',
+      'aktif',
+      'active',
+    }.contains(value)) {
+      return isPaid ? 'lunas' : 'menunggu_konfirmasi';
     }
     if (const {
       'menunggu_konfirmasi',

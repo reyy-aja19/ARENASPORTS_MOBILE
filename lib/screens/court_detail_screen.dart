@@ -221,10 +221,54 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return total;
   }
 
+  Map<String, dynamic>? get _selectedVoucher {
+    if (_selectedVoucherId == null) return null;
+    for (final v in _discountVouchers) {
+      if ((v['id'] as num?)?.toInt() == _selectedVoucherId) {
+        return Map<String, dynamic>.from(v);
+      }
+    }
+    return null;
+  }
+
+  int _readDiscountPercent(Map<String, dynamic> v) {
+    final reward = v['reward'] is Map
+        ? Map<String, dynamic>.from(v['reward'] as Map)
+        : const <String, dynamic>{};
+    final raw = v['discount_percent'] ??
+        v['discountPercent'] ??
+        reward['discount_percent'] ??
+        reward['discountPercent'] ??
+        reward['percent'];
+    final percent = (raw as num?)?.toInt() ?? int.tryParse('${raw ?? ''}') ?? 0;
+    return percent.clamp(0, 100);
+  }
+
+  int get _selectedVoucherPercent {
+    final v = _selectedVoucher;
+    if (v == null) return 0;
+    return _readDiscountPercent(v);
+  }
+
+  int get _voucherDiscountAmount {
+    if (_selectedVoucherId == null) return 0;
+    final percent = _selectedVoucherPercent;
+    final original = _selectedTotalPrice;
+    if (percent <= 0 || original <= 0) return 0;
+    final discount = ((original * percent) / 100).round();
+    if (discount < 0) return 0;
+    if (discount > original) return original;
+    return discount;
+  }
+
   int get _displayTotalPrice {
     final quote = _promoQuote;
     if (_selectedPromoId != null && quote != null && quote.promoId == _selectedPromoId) {
       return quote.total;
+    }
+    if (_selectedVoucherId != null) {
+      final total = _selectedTotalPrice - _voucherDiscountAmount;
+      return total < 0 ? 0 : total;
     }
     return _selectedTotalPrice;
   }
@@ -1040,6 +1084,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
           const SizedBox(height: 8),
           _buildSlotGrid(),
+          const SizedBox(height: 10),
+          _buildSlotLegend(),
           const SizedBox(height: 16),
           _buildPromoSelector(),
           const SizedBox(height: 16),
@@ -1179,6 +1225,41 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildSlotLegend() {
+    Widget item(Color bg, Color border, String label, {Color? textColor}) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: border),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: textColor ?? context.appColors.textSecondary),
+          ),
+        ],
+      );
+    }
+
+    return Wrap(
+      spacing: 14,
+      runSpacing: 8,
+      children: [
+        item(context.appColors.lightGreen, const Color(0xFF16A34A), 'Tersedia'),
+        item(const Color(0xFFBBF7D0), const Color(0xFF15803D), 'Dipilih'),
+        item(const Color(0xFFFEE2E2), const Color(0xFFDC2626), 'Sudah dibooking'),
+        item(context.appColors.surfaceMuted, const Color(0xFFD1D5DB), 'Kedaluwarsa/Lewat'),
+      ],
     );
   }
 
@@ -1378,6 +1459,212 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     );
   }
 
+  Future<void> _openVoucherPicker() async {
+    final hasSelection = _selectedSlots.isNotEmpty;
+    final canUseDiscount = hasSelection && _contiguousGroups.length == 1;
+    if (!canUseDiscount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih jam berurutan terlebih dahulu untuk memakai voucher.')),
+      );
+      return;
+    }
+    if (_loadingVouchers) return;
+    if (_discountVouchers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Belum ada voucher reward yang bisa dipakai untuk venue ini.')),
+      );
+      return;
+    }
+
+    final picked = await showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.appColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: context.appColors.border,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Pilih Voucher Reward',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (_selectedVoucherId != null)
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, -1),
+                        child: const Text('Hapus Voucher'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Pilih satu voucher reward. Promo dan voucher tidak dapat digabung.',
+                  style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _discountVouchers.length + 1,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        final selected = _selectedVoucherId == null;
+                        return InkWell(
+                          onTap: () => Navigator.pop(context, -1),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF9FAFB),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: selected ? AppColors.primary : const Color(0xFFE5E7EB),
+                                width: selected ? 1.6 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3F4F6),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(Icons.money_off_outlined, color: Color(0xFF6B7280)),
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Tanpa voucher', style: TextStyle(fontWeight: FontWeight.w700)),
+                                      SizedBox(height: 2),
+                                      Text('Gunakan harga normal', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                                    ],
+                                  ),
+                                ),
+                                if (selected)
+                                  const Icon(Icons.check_circle, color: AppColors.primary),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+
+                      final v = Map<String, dynamic>.from(_discountVouchers[index - 1]);
+                      final id = (v['id'] as num?)?.toInt();
+                      final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher Reward').toString();
+                      final percent = _readDiscountPercent(v);
+                      final venue = (v['venue'] ?? 'ARENASPORTS').toString();
+                      final isGlobal = (v['venue_id'] == null || (v['venue_id'] as num?)?.toInt() == 0);
+                      final source = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
+                      final selected = id != null && id == _selectedVoucherId;
+                      final discountEstimate = percent > 0 ? ((_selectedTotalPrice * percent) / 100).round() : 0;
+
+                      return InkWell(
+                        onTap: id == null ? null : () => Navigator.pop(context, id),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: selected ? const Color(0xFFF0FBF4) : const Color(0xFFF6FCF8),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected ? AppColors.primary : const Color(0xFFBFE5CB),
+                              width: selected ? 1.6 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE7F7EC),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(Icons.confirmation_number_outlined, color: AppColors.primary),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        _promoChip(percent > 0 ? 'Diskon $percent%' : 'Voucher Diskon', const Color(0xFF166534)),
+                                        _promoChip(source, isGlobal ? const Color(0xFF1D4ED8) : const Color(0xFF92400E)),
+                                      ],
+                                    ),
+                                    if (discountEstimate > 0) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Estimasi hemat: ${_formatRupiah(discountEstimate)}',
+                                        style: const TextStyle(fontSize: 12, color: Color(0xFF166534), fontWeight: FontWeight.w600),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                selected ? Icons.check_circle : Icons.circle_outlined,
+                                color: selected ? AppColors.primary : const Color(0xFF9CA3AF),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || picked == null) return;
+    if (picked == -1) {
+      setState(() => _selectedVoucherId = null);
+      return;
+    }
+    setState(() {
+      _selectedVoucherId = picked;
+      _selectedPromoId = null;
+      _promoQuote = null;
+    });
+  }
+
   Widget _buildPromoSelector() {
     final hasSelection = _selectedSlots.isNotEmpty;
     final canUseDiscount = hasSelection && _contiguousGroups.length == 1;
@@ -1465,66 +1752,82 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               children: [
                 Expanded(child: Text('Voucher Reward', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
                 if (_selectedVoucherId != null)
-                  TextButton(onPressed: () { setState(() => _selectedVoucherId = null); }, child: Text('Hapus')),
+                  TextButton(onPressed: () { setState(() => _selectedVoucherId = null); }, child: const Text('Hapus')),
               ],
             ),
             if (_loadingVouchers)
-              Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator(color: AppColors.primary)))
-            else if (_discountVouchers.isEmpty)
-              Text('Belum ada voucher diskon yang bisa dipakai untuk venue ini.', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary))
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+              )
             else
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: canUseDiscount ? const Color(0xFFF6FCF8) : const Color(0xFFF9FAFB),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _selectedVoucherId != null ? const Color(0xFF86CFA0) : const Color(0xFFE5E7EB)),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int?>(
-                    value: _selectedVoucherId,
-                    isExpanded: true,
-                    hint: const Text('Pilih voucher reward'),
-                    items: [
-                      const DropdownMenuItem<int?>(value: null, child: Text('Tanpa voucher')),
-                      ..._discountVouchers.map((v) {
-                        final id = (v['id'] as num?)?.toInt();
-                        final title = (v['reward_title'] ?? v['reward']?['title'] ?? 'Voucher').toString();
-                        final percent = (v['discount_percent'] as num?)?.toInt() ?? 0;
-                        final venue = (v['venue'] ?? 'ARENASPORTS').toString();
-                        final isGlobal = (v['venue_id'] == null || (v['venue_id'] as num?)?.toInt() == 0);
-                        final badge = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
-                        return DropdownMenuItem<int?>(
-                          value: id,
-                          child: Text('$title ($percent%) - $badge', overflow: TextOverflow.ellipsis),
-                        );
-                      }),
+              InkWell(
+                onTap: (!canUseDiscount || _discountVouchers.isEmpty) ? null : _openVoucherPicker,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: canUseDiscount && _discountVouchers.isNotEmpty ? const Color(0xFFF6FCF8) : const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _selectedVoucherId != null ? const Color(0xFF86CFA0) : const Color(0xFFE5E7EB)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(color: const Color(0xFFE7F7EC), borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.confirmation_number_outlined, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _discountVouchers.isEmpty
+                            ? Text(
+                                'Belum ada voucher reward yang bisa dipakai untuk venue ini.',
+                                style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+                              )
+                            : _selectedVoucherId == null
+                                ? Text(
+                                    'Pilih voucher reward',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.appColors.textPrimary),
+                                  )
+                                : Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (selectedVoucher?['reward_title'] ?? selectedVoucher?['reward']?['title'] ?? 'Voucher reward').toString(),
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.appColors.textPrimary),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        () {
+                                          final percent = selectedVoucher == null ? 0 : _readDiscountPercent(selectedVoucher);
+                                          final venue = (selectedVoucher?['venue'] ?? 'ARENASPORTS').toString();
+                                          final isGlobal = selectedVoucher?['venue_id'] == null || (selectedVoucher?['venue_id'] as num?)?.toInt() == 0;
+                                          final source = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
+                                          final discountLabel = percent > 0 ? 'Diskon $percent%' : 'Voucher diskon';
+                                          return '$discountLabel • $source';
+                                        }(),
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFF166534)),
+                                      ),
+                                    ],
+                                  ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: canUseDiscount && _discountVouchers.isNotEmpty ? AppColors.primary : Colors.grey,
+                      ),
                     ],
-                    onChanged: !canUseDiscount ? null : (value) {
-                      setState(() {
-                        _selectedVoucherId = value;
-                        if (value != null) {
-                          _selectedPromoId = null;
-                          _promoQuote = null;
-                        }
-                      });
-                      if (value == null) _refreshQuote();
-                    },
                   ),
                 ),
               ),
             if (_selectedVoucherId != null) ...[
               const SizedBox(height: 8),
               Text(
-                'Voucher dipilih. Potongan akhir dihitung dan divalidasi oleh server saat booking dikonfirmasi.',
+                _voucherDiscountAmount > 0
+                    ? 'Estimasi potongan langsung ditampilkan. Potongan final tetap divalidasi server saat booking dibuat.'
+                    : 'Voucher dipilih. Potongan final divalidasi server saat booking dibuat.',
                 style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
-              ),
-            ],
-            if (selectedVoucher != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Sumber: ',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF166534), fontWeight: FontWeight.w600),
               ),
             ],
           ],
@@ -1615,8 +1918,28 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               ),
           ],
           if (_selectedVoucherId != null && _selectedPromoId == null) ...[
-            const SizedBox(height: 8),
-            _summaryRow('Voucher reward', 'Dipilih (diskon divalidasi server)', valueColor: const Color(0xFF166534)),
+            if (_voucherDiscountAmount > 0) ...[
+              const SizedBox(height: 8),
+              _summaryRow('Harga normal', _formatRupiah(_selectedTotalPrice)),
+              const SizedBox(height: 8),
+              _summaryRow(
+                'Diskon voucher${_selectedVoucherPercent > 0 ? ' ($_selectedVoucherPercent%)' : ''}',
+                '-${_formatRupiah(_voucherDiscountAmount)}',
+                valueColor: const Color(0xFFDC2626),
+              ),
+            ] else ...[
+              const SizedBox(height: 8),
+              _summaryRow(
+                'Voucher reward',
+                _selectedVoucherPercent > 0 ? 'Diskon ${_selectedVoucherPercent}%' : 'Dipilih',
+                valueColor: const Color(0xFF166534),
+              ),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              'Potongan voucher divalidasi server saat booking dibuat.',
+              style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
+            ),
           ],
           const SizedBox(height: 8),
           _summaryRow('Total bayar', _formatRupiah(total), valueColor: _green, bold: true),

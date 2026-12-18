@@ -1295,7 +1295,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
-                    height: 252,
+                    height: 228,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(
@@ -1383,7 +1383,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          mainAxisExtent: 248 * textScale,
+          mainAxisExtent: 224 * textScale,
         ),
         itemBuilder: (context, index) {
           final field = fields[index];

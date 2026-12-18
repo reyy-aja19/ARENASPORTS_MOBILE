@@ -380,17 +380,22 @@ class PushNotificationService {
   }
 
   static Future<void> registerTokenIfPossible() async {
-    final userId = await SessionService.userId();
-    final token =
-        _lastToken ??
-        await FirebaseMessaging.instance.getToken().catchError((_) => null);
-    _lastToken = token;
-    if (userId == null || token == null || token.isEmpty) return;
-    if (_lastRegisteredUserId == userId && _lastRegisteredToken == token) {
-      return;
-    }
-
     try {
+      final userId = await SessionService.userId();
+      String? token = _lastToken;
+      if (token == null || token.isEmpty) {
+        try {
+          token = await FirebaseMessaging.instance.getToken();
+        } catch (_) {
+          token = null;
+        }
+      }
+      _lastToken = token;
+      if (userId == null || token == null || token.isEmpty) return;
+      if (_lastRegisteredUserId == userId && _lastRegisteredToken == token) {
+        return;
+      }
+
       await ApiService.instance.registerDeviceToken(
         token: token,
         platform: _platformName(),
@@ -404,12 +409,19 @@ class PushNotificationService {
   }
 
   static Future<void> unregisterCurrentToken() async {
-    final token =
-        _lastToken ??
-        await FirebaseMessaging.instance.getToken().catchError((_) => null);
+    String? token = _lastToken;
+    if (token == null || token.isEmpty) {
+      try {
+        token = await FirebaseMessaging.instance.getToken();
+      } catch (_) {
+        token = null;
+      }
+    }
     if (token == null || token.isEmpty) return;
     try {
       await ApiService.instance.unregisterDeviceToken(token);
+    } catch (_) {
+      // Abaikan: logout lokal tetap harus berjalan.
     } finally {
       if (_lastRegisteredToken == token || _lastRegisteredToken == null) {
         _lastRegisteredToken = null;

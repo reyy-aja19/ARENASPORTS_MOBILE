@@ -283,6 +283,114 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     }
   }
 
+  Future<void> _handleCancelMatch() async {
+    final match = _match;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan Open Match'),
+        content: const Text('Yakin ingin membatalkan open match ini? Tindakan ini tidak bisa dibatalkan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _acting = true);
+    try {
+      final result = await MatchApi.cancelMatch(match.id);
+      if (!mounted) return;
+      final success = result['success'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result['message']?.toString() ?? (success ? 'Open match dibatalkan.' : 'Gagal membatalkan open match.')),
+        backgroundColor: success ? AppColors.primary : Colors.red,
+      ));
+      if (success) {
+        await _refreshDetail();
+      }
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _handleLeaveMatch() async {
+    final match = _match;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari Open Match'),
+        content: const Text('Yakin ingin keluar dari open match ini?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Ya, Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _acting = true);
+    try {
+      final result = await MatchApi.leaveMatch(match.id);
+      if (!mounted) return;
+      final success = result['success'] == true;
+      if (success) {
+        _joinedMatchIds = {..._joinedMatchIds}..remove(match.id);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result['message']?.toString() ?? (success ? 'Berhasil keluar dari open match.' : 'Gagal keluar dari open match.')),
+        backgroundColor: success ? AppColors.primary : Colors.red,
+      ));
+      if (success) {
+        await _refreshDetail();
+      }
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _handleCancelEventRegistration() async {
+    final match = _match;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan Pendaftaran'),
+        content: Text('Yakin ingin membatalkan pendaftaran ${match.isTournament ? 'turnamen' : 'event'} ini?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _acting = true);
+    try {
+      final result = await MatchApi.cancelEventRegistration(match.id);
+      if (!mounted) return;
+      final success = result['success'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result['message']?.toString() ?? (success ? 'Pendaftaran dibatalkan.' : 'Gagal membatalkan pendaftaran.')),
+        backgroundColor: success ? AppColors.primary : Colors.red,
+      ));
+      if (success) {
+        await _refreshDetail();
+      }
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final match = _match;
@@ -290,8 +398,13 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     final ended = _eventEnded(match);
     final joined = match.joined || _joinedMatchIds.contains(match.id);
     final isHost = match.isHost || _createdMatchIds.contains(match.id);
-    final showJoin = match.isOpenMatch && !isHost && !joined && !match.isFull && !started && !ended;
-    final showRegister = match.isTournament && !match.isRegistered && !match.isFull && !started && !ended;
+    final statusText = match.displayStatus.toLowerCase();
+    final isCancelled = statusText.contains('dibatalkan') || statusText.contains('batal');
+    final showJoin = match.isOpenMatch && !isHost && !joined && !match.isFull && !started && !ended && !isCancelled;
+    final showRegister = match.isTournament && !match.isRegistered && !match.isFull && !started && !ended && !isCancelled;
+    final canCancelOpenMatch = match.isOpenMatch && isHost && !ended && !isCancelled;
+    final canLeaveOpenMatch = match.isOpenMatch && joined && !isHost && !ended && !isCancelled;
+    final canCancelEventRegistration = match.isTournament && match.isRegistered && !ended && !isCancelled;
 
     return Scaffold(
       backgroundColor: context.appColors.background,
@@ -481,8 +594,59 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   ),
                 ),
               ],
+              if (canCancelOpenMatch) ...[
+                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost))) const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _acting ? null : _handleCancelMatch,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                      side: BorderSide(color: Colors.red.shade300),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: Text(_acting ? 'Memproses...' : 'Batalkan Open Match', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+              if (canLeaveOpenMatch) ...[
+                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost)) || canCancelOpenMatch) const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _acting ? null : _handleLeaveMatch,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                      side: BorderSide(color: Colors.red.shade300),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.exit_to_app_rounded),
+                    label: Text(_acting ? 'Memproses...' : 'Keluar dari Match', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+              if (canCancelEventRegistration) ...[
+                if (showJoin || showRegister || (match.isOpenMatch && (joined || isHost)) || canCancelOpenMatch || canLeaveOpenMatch) const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _acting ? null : _handleCancelEventRegistration,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                      side: BorderSide(color: Colors.red.shade300),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: Text(_acting ? 'Memproses...' : 'Batalkan Pendaftaran', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
               if (_whatsappUrl(match) != null) ...[
-                if (showRegister || showJoin || (match.isOpenMatch && (joined || isHost))) const SizedBox(height: 8),
+                if (showRegister || showJoin || (match.isOpenMatch && (joined || isHost)) || canCancelOpenMatch || canLeaveOpenMatch || canCancelEventRegistration) const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   height: 48,

@@ -271,6 +271,54 @@ class MatchApi {
     }
   }
 
+  static Future<Map<String, dynamic>> cancelMatch(int matchId) async {
+    try {
+      final data = await ApiClient.instance.delete('/open-matches/$matchId');
+      final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+      bumpData();
+      return {
+        'success': true,
+        'message': map['message']?.toString() ?? 'Open match berhasil dibatalkan.',
+      };
+    } on ApiException catch (e) {
+      return {'success': false, 'message': e.message};
+    } catch (_) {
+      return {'success': false, 'message': 'Gagal membatalkan open match.'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> leaveMatch(int matchId) async {
+    try {
+      final data = await ApiClient.instance.delete('/open-matches/$matchId/join');
+      final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+      bumpData();
+      return {
+        'success': true,
+        'message': map['message']?.toString() ?? 'Berhasil keluar dari open match.',
+      };
+    } on ApiException catch (e) {
+      return {'success': false, 'message': e.message};
+    } catch (_) {
+      return {'success': false, 'message': 'Gagal keluar dari open match.'};
+    }
+  }
+
+  static Future<Map<String, dynamic>> cancelEventRegistration(int eventId) async {
+    try {
+      final data = await ApiClient.instance.delete('/events/$eventId/register');
+      final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+      bumpData();
+      return {
+        'success': true,
+        'message': map['message']?.toString() ?? 'Pendaftaran event berhasil dibatalkan.',
+      };
+    } on ApiException catch (e) {
+      return {'success': false, 'message': e.message};
+    } catch (_) {
+      return {'success': false, 'message': 'Gagal membatalkan pendaftaran event.'};
+    }
+  }
+
   /// Pesan baru saja (opsional) agar polling hanya mengambil yang belum ada.
   static Future<List<Map<String, dynamic>>> fetchMessages(
     int matchId, {

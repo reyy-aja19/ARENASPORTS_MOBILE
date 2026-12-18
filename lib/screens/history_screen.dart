@@ -225,7 +225,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   List<BookingModel> _filteredBookings(List<BookingModel> all) {
     if (_statusFilter == 'semua') return all;
-    return all.where((b) => b.bookingStatusKey == _statusFilter).toList();
+    return all.where((b) {
+      final key = b.bookingStatusKey;
+      switch (_statusFilter) {
+        case 'menunggu':
+          return key == 'menunggu_pembayaran' ||
+              key == 'menunggu_konfirmasi' ||
+              key == 'menunggu' ||
+              key == 'pending';
+        case 'lunas':
+          return key == 'lunas';
+        case 'selesai':
+          return key == 'selesai';
+        case 'dibatalkan':
+          return key == 'dibatalkan';
+        default:
+          return key == _statusFilter;
+      }
+    }).toList();
   }
 
   static const List<(String, String)> _bookingFilters = [

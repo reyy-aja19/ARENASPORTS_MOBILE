@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +22,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _hasPin = false;
+  bool _loadError = false;
 
   @override
   void initState() {
@@ -28,12 +31,30 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
   }
 
   Future<void> _load() async {
-    final hasPin = await PinService.instance.hasPin();
-    if (!mounted) return;
     setState(() {
-      _hasPin = hasPin;
-      _loading = false;
+      _loading = true;
+      _loadError = false;
     });
+    try {
+      final hasPin = await PinService.instance.hasPin().timeout(
+        const Duration(seconds: 8),
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasPin = hasPin;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = true;
+      });
+      _show(
+        'Gagal memuat status PIN. Coba buka ulang halaman ini.',
+        Colors.red,
+      );
+    }
   }
 
   @override
@@ -179,7 +200,40 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
+          : _loadError
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.red, size: 40),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Gagal memuat status PIN.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Periksa penyimpanan perangkat lalu coba lagi.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFF6B7280)),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _load,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Container(
                 padding: const EdgeInsets.all(20),
