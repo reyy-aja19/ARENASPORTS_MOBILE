@@ -2150,21 +2150,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
       if (!mounted) return;
       final extension = created.extension;
 
-      if (created.requiresAdminConfirmation) {
+      final extensionMethod =
+          (extension.paymentMethod.trim().isNotEmpty
+                  ? extension.paymentMethod
+                  : paymentMethod)
+              .toLowerCase()
+              .trim();
+      final isCashExtension = created.requiresAdminConfirmation ||
+          extensionMethod == 'cash' ||
+          extensionMethod == 'tunai';
+
+      if (isCashExtension) {
         _refreshData(force: true);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Pengajuan perpanjangan tunai berhasil. Bayar di venue dan tunggu konfirmasi admin venue untuk +${extension.hours} jam.',
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PaymentSuccessScreen(
+              venueName: booking.courtName,
+              date: booking.bookingDate,
+              time: '${extension.previousEndTime} - ${extension.newEndTime}',
+              totalPrice: extension.amount.toDouble(),
+              isPendingConfirmation: true,
+              title: 'Pengajuan Perpanjangan Terkirim',
+              message:
+                  'Pengajuan perpanjangan +${extension.hours} jam berhasil dikirim.\nSilakan bayar tunai di venue dan tunggu konfirmasi admin venue.',
+              primaryButtonLabel: 'Kembali ke Riwayat Booking',
             ),
-            backgroundColor: AppColors.primary,
           ),
         );
+        if (mounted) _refreshData(force: true);
         return;
       }
 
-      if (!created.requiresPayment) {
+      if (!created.requiresPayment || extensionMethod == 'voucher') {
         _refreshData(force: true);
         try {
           await ApiService.instance.profile();
@@ -2176,6 +2195,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
           SnackBar(
             content: Text(
               'Perpanjangan berhasil dikonfirmasi. +${RewardRules.kBookingRewardPoints} Poin ditambahkan ke akun Anda.',
+            ),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+        return;
+      }
+
+      // Midtrans hanya untuk metode online (bukan cash/voucher).
+      if (extensionMethod != 'midtrans') {
+        _refreshData(force: true);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Perpanjangan berhasil dibuat. Cek status pembayaran di riwayat booking.',
             ),
             backgroundColor: AppColors.primary,
           ),

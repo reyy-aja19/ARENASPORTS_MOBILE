@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 import '../services/api_service.dart';
@@ -105,13 +105,49 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return int.tryParse(digits) ?? 0;
   }
 
+  Map<String, dynamic>? get _selectedVoucher {
+    if (_selectedVoucherId == null) return null;
+    for (final v in _discountVouchers) {
+      final id = (v['id'] as num?)?.toInt();
+      if (id == _selectedVoucherId) return v;
+    }
+    return null;
+  }
+
+  int get _voucherDiscountPercent {
+    final v = _selectedVoucher;
+    if (v == null) return 0;
+    final raw = v['discount_percent'] ?? v['reward']?['discount_percent'];
+    final percent = (raw as num?)?.toInt() ?? 0;
+    return percent.clamp(0, 100);
+  }
+
   // Diskon promo berasal dari hasil quote backend (dikirim dari detail).
-  // Diskon voucher TIDAK dihitung lokal sebagai sumber kebenaran; backend yang memvalidasi saat create booking.
   int get _promoDiscountAmount => (_promoId != null) ? (widget.discountAmount ?? 0) : 0;
 
+  // Estimasi diskon voucher untuk tampilan (validasi final tetap di backend).
+  int get _voucherDiscountAmount {
+    if (!_hasVoucher) return 0;
+    final percent = _voucherDiscountPercent;
+    if (percent <= 0) return 0;
+    final discount = ((_originalTotal * percent) / 100).round();
+    if (discount < 0) return 0;
+    if (discount > _originalTotal) return _originalTotal;
+    return discount;
+  }
+
+  int get _displayDiscountAmount {
+    if (_hasPromo) return _promoDiscountAmount;
+    if (_hasVoucher) return _voucherDiscountAmount;
+    return 0;
+  }
+
   int get _displayTotal {
-    if (_promoId != null && widget.totalPrice != null) return widget.totalPrice!;
-    // Untuk voucher, tampilkan harga asli sebagai estimasi sebelum validasi server.
+    if (_hasPromo && widget.totalPrice != null) return widget.totalPrice!;
+    if (_hasVoucher) {
+      final total = _originalTotal - _voucherDiscountAmount;
+      return total < 0 ? 0 : total;
+    }
     return _originalTotal;
   }
 
@@ -304,6 +340,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     _divider(),
                     _summaryRow(Icons.add_alarm_outlined, "Bonus Promo", "Gratis +${widget.bonusHours} jam"),
                   ],
+                  if (_displayDiscountAmount > 0) ...[
+                    _divider(),
+                    _summaryRow(Icons.sell_outlined, "Harga Awal", _formatRupiah(_originalTotal)),
+                    _divider(),
+                    _summaryRow(
+                      Icons.local_offer_outlined,
+                      _hasVoucher ? "Potongan Voucher" : "Potongan Promo",
+                      "-${_formatRupiah(_displayDiscountAmount)}",
+                    ),
+                  ],
                   _divider(),
                   Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
@@ -336,7 +382,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            if (_promoDiscountAmount > 0)
+                            if (_displayDiscountAmount > 0)
                               Text(
                                 _formatRupiah(_originalTotal),
                                 style: TextStyle(
@@ -357,7 +403,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               Padding(
                                 padding: EdgeInsets.only(top: 2),
                                 child: Text(
-                                  'Diskon voucher diverifikasi server',
+                                  _voucherDiscountAmount > 0
+                                      ? 'Estimasi diskon, validasi akhir oleh server'
+                                      : 'Voucher dipilih (diskon divalidasi server)',
                                   style: TextStyle(fontSize: 10.5, color: context.appColors.textSecondary),
                                 ),
                               ),
@@ -814,36 +862,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: context.appColors.lightGreen.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFBFE5CB)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE7ECE9)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              _discountSourceBadge(badge, badgeColor, badgeBg),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: context.appColors.lightGreen,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  badge,
+                  style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
               const Spacer(),
               if (valueText != null)
                 Text(
                   valueText,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF166534),
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             title,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: context.appColors.textPrimary,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: context.appColors.textPrimary),
           ),
           const SizedBox(height: 4),
           Text(
@@ -851,25 +903,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
           ),
           if (note != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               note,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF166534),
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
             ),
           ],
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: onRemove,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 36),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
               child: Text(removeLabel),
             ),
           ),
@@ -888,94 +931,89 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     required String? valueText,
     required VoidCallback onTap,
   }) {
-    final borderColor =
-        selected ? AppColors.primary : context.appColors.border;
-    final bg = selected
-        ? context.appColors.lightGreen.withValues(alpha: 0.45)
-        : context.appColors.surface;
+    final borderColor = selected ? AppColors.primary : const Color(0xFFE7ECE9);
+    final bg = selected ? context.appColors.lightGreen.withValues(alpha: 0.35) : Colors.white;
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: borderColor, width: selected ? 1.4 : 1),
           ),
-          child: Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _discountSourceBadge(badge, badgeColor, badgeBg),
-                    const SizedBox(height: 8),
-                    Text(
-                      title,
-                      style: TextStyle(
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: context.appColors.lightGreen,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: context.appColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                  ),
+                  const Spacer(),
+                  if (valueText != null)
                     Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.appColors.textSecondary,
+                      'Diskon $valueText',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: context.appColors.textPrimary,
                 ),
               ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Icon(
-                    selected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: selected ? AppColors.primary : Colors.grey,
-                    size: 20,
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12, color: context.appColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.primary : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.primary),
                   ),
-                  if (valueText != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      valueText,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF166534),
-                      ),
+                  child: Text(
+                    selected ? 'Dipakai' : 'Pakai',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : AppColors.primary,
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _discountSourceBadge(String text, Color color, Color bg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: color,
         ),
       ),
     );

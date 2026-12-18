@@ -79,12 +79,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }
   }
 
+  DateTime _nowWib() => DateTime.now().toUtc().add(const Duration(hours: 7));
+
   bool _isSlotPast(String time) {
-    final now = DateTime.now();
+    final nowWib = _nowWib();
     final isToday =
-        selectedDate.year == now.year &&
-        selectedDate.month == now.month &&
-        selectedDate.day == now.day;
+        selectedDate.year == nowWib.year &&
+        selectedDate.month == nowWib.month &&
+        selectedDate.day == nowWib.day;
     if (!isToday) return false;
 
     final parts = time.split(':');
@@ -97,7 +99,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       hour,
       minute,
     );
-    return !slotTime.isAfter(now);
+    final nowWibLocal = DateTime(
+      nowWib.year,
+      nowWib.month,
+      nowWib.day,
+      nowWib.hour,
+      nowWib.minute,
+      nowWib.second,
+    );
+    // Jam yang sudah lewat / sedang berjalan tidak bisa dipilih.
+    return !slotTime.isAfter(nowWibLocal);
   }
 
   /// Slot hanya boleh dipilih sebagai satu blok jam yang berurutan.
@@ -299,22 +310,22 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       Color bgColor;
                       Color borderColor;
                       Color textColor;
-                      if (isBooked) {
-                        bgColor = Colors.red.shade400;
-                        borderColor = Colors.red.shade400;
-                        textColor = Colors.white;
-                      } else if (isPast) {
-                        bgColor = context.appColors.border;
-                        borderColor = context.appColors.textSecondary;
-                        textColor = context.appColors.textSecondary;
+                      if (isPast) {
+                        bgColor = const Color(0xFFF3F4F6);
+                        borderColor = const Color(0xFFD1D5DB);
+                        textColor = const Color(0xFF9CA3AF);
+                      } else if (isBooked) {
+                        bgColor = const Color(0xFFFEE2E2);
+                        borderColor = const Color(0xFFDC2626);
+                        textColor = const Color(0xFF991B1B);
                       } else if (isSelected) {
                         bgColor = AppColors.primary;
-                        borderColor = context.appColors.border;
+                        borderColor = AppColors.primary;
                         textColor = Colors.white;
                       } else {
-                        bgColor = Colors.white;
-                        borderColor = context.appColors.border;
-                        textColor = Colors.black;
+                        bgColor = context.appColors.lightGreen;
+                        borderColor = const Color(0xFF16A34A);
+                        textColor = const Color(0xFF166534);
                       }
 
                       return GestureDetector(

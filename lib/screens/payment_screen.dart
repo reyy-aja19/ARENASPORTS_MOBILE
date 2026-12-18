@@ -420,12 +420,22 @@ class PaymentSuccessScreen extends StatefulWidget {
     required this.date,
     required this.time,
     required this.totalPrice,
+    this.isPendingConfirmation = false,
+    this.title,
+    this.message,
+    this.primaryButtonLabel,
+    this.onPrimaryPressed,
   });
 
   final String venueName;
   final String date;
   final String time;
   final double totalPrice;
+  final bool isPendingConfirmation;
+  final String? title;
+  final String? message;
+  final String? primaryButtonLabel;
+  final VoidCallback? onPrimaryPressed;
 
   @override
   State<PaymentSuccessScreen> createState() => _PaymentSuccessScreenState();
@@ -440,9 +450,10 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
   @override
   void initState() {
     super.initState();
-    // Sinkronkan poin dari server setelah pembayaran berhasil agar Home/Poin
-    // langsung menampilkan saldo terbaru.
-    unawaited(_syncPointsAfterBooking());
+    // Sinkronkan poin hanya untuk pembayaran yang benar-benar berhasil/lunas.
+    if (!widget.isPendingConfirmation) {
+      unawaited(_syncPointsAfterBooking());
+    }
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1250),
@@ -532,7 +543,10 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                   child: Column(
                     children: [
                       Text(
-                        'Pembayaran Berhasil!',
+                        widget.title ??
+                            (widget.isPendingConfirmation
+                                ? 'Pengajuan Perpanjangan Terkirim'
+                                : 'Pembayaran Berhasil!'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Color(0xFF163B29),
@@ -542,7 +556,10 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                       ),
                       SizedBox(height: 10),
                       Text(
-                        'Pembayaran sudah terverifikasi dan booking kamu selesai.',
+                        widget.message ??
+                            (widget.isPendingConfirmation
+                                ? 'Perpanjangan kamu sudah diajukan. Silakan bayar di venue dan tunggu konfirmasi admin venue.'
+                                : 'Pembayaran sudah terverifikasi dan booking kamu selesai.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: context.appColors.textSecondary,
@@ -570,39 +587,68 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 18),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.appColors.lightGreen,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFBFE5CB)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.stars_rounded,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                '+${RewardRules.kBookingRewardPoints} Poin ditambahkan ke akun Anda',
-                                style: const TextStyle(
-                                  color: Color(0xFF166534),
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
+                      if (!widget.isPendingConfirmation) ...[
+                        SizedBox(height: 18),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.appColors.lightGreen,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFBFE5CB)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.stars_rounded,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  '+${RewardRules.kBookingRewardPoints} Poin ditambahkan ke akun Anda',
+                                  style: const TextStyle(
+                                    color: Color(0xFF166534),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                      ] else ...[
+                        SizedBox(height: 18),
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF7ED),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFFED7AA)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.info_outline_rounded, color: Color(0xFFC2410C), size: 20),
+                              SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Status: Menunggu pembayaran di venue & konfirmasi admin venue',
+                                  style: TextStyle(
+                                    color: Color(0xFF9A3412),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -612,15 +658,25 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                 width: double.infinity,
                 height: 54,
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      '/home',
-                      (route) => false,
-                    );
-                  },
-                  icon: const Icon(Icons.home_outlined),
-                  label: const Text('Kembali ke Beranda'),
+                  onPressed: widget.onPrimaryPressed ??
+                      () {
+                        if (widget.isPendingConfirmation) {
+                          Navigator.pop(context);
+                          return;
+                        }
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          '/home',
+                          (route) => false,
+                        );
+                      },
+                  icon: Icon(widget.isPendingConfirmation
+                      ? Icons.receipt_long_outlined
+                      : Icons.home_outlined),
+                  label: Text(widget.primaryButtonLabel ??
+                      (widget.isPendingConfirmation
+                          ? 'Kembali ke Riwayat Booking'
+                          : 'Kembali ke Beranda')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,

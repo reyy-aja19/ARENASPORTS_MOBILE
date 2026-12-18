@@ -97,8 +97,21 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       );
 
   int _priceForDateTime(DateTime date, String? startTime) {
-    final rulePrice = _matchPriceRule(date, startTime ?? (_slots.isNotEmpty ? _slots.first.startTime : '00:00'));
+    final normalized = (startTime ?? '').trim();
+    final rulePrice = _matchPriceRule(
+      date,
+      normalized.isNotEmpty ? normalized : (_slots.isNotEmpty ? _slots.first.startTime : '00:00'),
+    );
     if (rulePrice != null && rulePrice > 0) return rulePrice;
+
+    // Gunakan harga per-slot dari availability (lebih akurat per jam).
+    if (normalized.isNotEmpty) {
+      for (final slot in _slots) {
+        if (slot.startTime == normalized && slot.price > 0) {
+          return slot.price;
+        }
+      }
+    }
 
     final isSelectedDate =
         date.year == _selectedDate.year &&
@@ -163,12 +176,14 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   String _formatRupiah(int value) =>
       'Rp ${value.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (match) => '${match[1]}.')}';
 
+  DateTime _nowWib() => DateTime.now().toUtc().add(const Duration(hours: 7));
+
   bool _isPastSlot(String startTime) {
-    final now = DateTime.now();
+    final nowWib = _nowWib();
     final isToday =
-        _selectedDate.year == now.year &&
-        _selectedDate.month == now.month &&
-        _selectedDate.day == now.day;
+        _selectedDate.year == nowWib.year &&
+        _selectedDate.month == nowWib.month &&
+        _selectedDate.day == nowWib.day;
     if (!isToday) return false;
 
     final minutes = _toMinutes(startTime);
@@ -177,7 +192,16 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       _selectedDate.month,
       _selectedDate.day,
     ).add(Duration(minutes: minutes));
-    return !slotTime.isAfter(now);
+    final nowWibLocal = DateTime(
+      nowWib.year,
+      nowWib.month,
+      nowWib.day,
+      nowWib.hour,
+      nowWib.minute,
+      nowWib.second,
+    );
+    // Jam sudah lewat / sedang berjalan tidak bisa dipilih (WIB).
+    return !slotTime.isAfter(nowWibLocal);
   }
 
   List<AvailabilitySlot> get _selectedSlotObjects {
@@ -197,8 +221,21 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     return total;
   }
 
-  int get _displayTotalPrice => _promoQuote?.total ?? _selectedTotalPrice;
-  int get _displayOriginalPrice => _promoQuote?.originalTotal ?? _selectedTotalPrice;
+  int get _displayTotalPrice {
+    final quote = _promoQuote;
+    if (_selectedPromoId != null && quote != null && quote.promoId == _selectedPromoId) {
+      return quote.total;
+    }
+    return _selectedTotalPrice;
+  }
+
+  int get _displayOriginalPrice {
+    final quote = _promoQuote;
+    if (_selectedPromoId != null && quote != null && quote.promoId == _selectedPromoId) {
+      return quote.originalTotal;
+    }
+    return _selectedTotalPrice;
+  }
 
   PromoModel? _selectedPromo() {
     final id = _selectedPromoId;
@@ -1106,14 +1143,14 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         Color background;
         Color foreground;
 
-        if (booked) {
-          border = Color(0xFFDC2626);
-          background = const Color(0xFFEF4444).withValues(alpha: 0.12);
-          foreground = Color(0xFF991B1B);
-        } else if (past) {
+        if (past) {
           border = Color(0xFFD1D5DB);
           background = context.appColors.surfaceMuted;
           foreground = Color(0xFF9CA3AF);
+        } else if (booked) {
+          border = Color(0xFFDC2626);
+          background = const Color(0xFFEF4444).withValues(alpha: 0.12);
+          foreground = Color(0xFF991B1B);
         } else if (selected) {
           border = Color(0xFF15803D);
           background = Color(0xFFBBF7D0);
