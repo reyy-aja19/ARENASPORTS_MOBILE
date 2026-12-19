@@ -17,6 +17,7 @@ class CheckoutScreen extends StatefulWidget {
   final String jam;
   final String jamMulai;
   final int durasiJam;
+  final List<String> selectedSlots; // dukung slot non-berurutan (1 checkout)
   final String harga;
   final int? originalTotal;
   final int? discountAmount;
@@ -37,6 +38,7 @@ class CheckoutScreen extends StatefulWidget {
     required this.jam,
     required this.jamMulai,
     required this.durasiJam,
+    this.selectedSlots = const [],
     required this.harga,
     this.originalTotal,
     this.discountAmount,
@@ -193,6 +195,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         date: widget.tanggal,
         startTime: widget.jamMulai,
         hours: widget.durasiJam,
+        selectedSlots: widget.selectedSlots.isNotEmpty ? widget.selectedSlots : null,
         paymentMethod: paymentMethod,
         discountVoucherId: _hasPromo ? null : _selectedVoucherId,
         promoId: _hasPromo ? _promoId : null,

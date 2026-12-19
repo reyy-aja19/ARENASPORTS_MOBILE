@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -899,7 +899,8 @@ class _DetailScreenState extends State<DetailScreen> {
       height: 340,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(right: 4),
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         itemCount: courtNumbers.length,
         separatorBuilder: (context, index) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
@@ -914,6 +915,8 @@ class _DetailScreenState extends State<DetailScreen> {
     final imageUrl = court.imageUrl ?? _field.imageUrl;
     final isOperate = court.operationalStatus.toLowerCase() == 'beroperasi';
     final canBook = court.canBeBooked;
+    final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
+        .contains(court.operationalStatus.toLowerCase());
 
     return SizedBox(
       width: 240,
@@ -926,7 +929,7 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _openCourtSchedule(court),
+          onTap: isMaintenance ? null : () => _openCourtSchedule(court),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -950,19 +953,18 @@ class _DetailScreenState extends State<DetailScreen> {
                     child: Builder(
                       builder: (context) {
                         final availabilityStatus = _courtAvailabilityStatus[court.id];
-                        final label = !isOperate
-                            ? 'Tidak Beroperasi'
-                            : (availabilityStatus ?? (canBook ? 'Tersedia' : 'Penuh'));
+                        final label = isMaintenance
+                            ? 'Perbaikan'
+                            : (!isOperate
+                                ? 'Tidak Beroperasi'
+                                : (availabilityStatus ?? (canBook ? 'Tersedia' : 'Penuh')));
                         final color = label == 'Tersedia'
                             ? AppColors.primary
-                            : (label == 'Penuh'
+                            : (label == 'Penuh' || label == 'Perbaikan')
                                 ? Colors.orange.shade700
-                                : Colors.red.shade700);
+                                : Colors.red.shade700;
                         return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: color,
                             borderRadius: BorderRadius.circular(999),
@@ -1009,42 +1011,42 @@ class _DetailScreenState extends State<DetailScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 6),
                       Text(
-                        '${formatRupiah(court.minPrice > 0 ? court.minPrice : court.price)} / jam',
-                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 13),
+                        court.price > 0 ? '${formatRupiah(court.price)}/jam' : 'Harga belum tersedia',
+                        style: const TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w700),
                       ),
-                      if (court.floorType != null && court.floorType!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(Icons.layers_outlined, size: 12, color: Colors.grey),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                'Lantai: ${court.floorType!}',
-                                style: TextStyle(color: context.appColors.textSecondary, fontSize: 11),
-                                overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            isMaintenance ? Icons.build_circle_outlined : (isOperate ? Icons.check_circle : Icons.cancel),
+                            size: 14,
+                            color: isMaintenance ? Colors.orange.shade700 : (isOperate ? AppColors.primary : Colors.red.shade700),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              isMaintenance ? 'Sedang Perbaikan' : (isOperate ? 'Beroperasi' : 'Tidak Beroperasi'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isMaintenance ? Colors.orange.shade700 : (isOperate ? AppColors.primary : Colors.red.shade700),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 4),
-                      Text(
-                        court.description.isNotEmpty ? court.description : 'Lapangan siap digunakan.',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: context.appColors.textSecondary, height: 1.3, fontSize: 11),
+                          ),
+                        ],
                       ),
                       const Spacer(),
                       SizedBox(
                         width: double.infinity,
                         height: 38,
                         child: ElevatedButton(
-                          onPressed: () => _openCourtSchedule(court),
+                          onPressed: isMaintenance ? null : () => _openCourtSchedule(court),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: isMaintenance ? Colors.grey.shade400 : AppColors.primary,
                             foregroundColor: Colors.white,
                             minimumSize: Size.zero,
                             padding: EdgeInsets.zero,
@@ -1052,7 +1054,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             elevation: 0,
                             textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                           ),
-                          child: const Text('Detail & Jadwal'),
+                          child: Text(isMaintenance ? 'Sedang Perbaikan' : 'Detail & Jadwal'),
                         ),
                       ),
                     ],
@@ -1065,7 +1067,6 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
     );
   }
-
   Widget _buildReviewsSection() {
     final reviews = _field.reviews;
     final average = _field.averageReviewRating;
@@ -1373,6 +1374,9 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 }
+
+
+
 
 
 

@@ -389,16 +389,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       if (mounted) setState(() => _promoQuote = null);
       return;
     }
-    // Promo hanya aman untuk 1 booking (slot berurutan).
-    if (_contiguousGroups.length != 1) {
-      if (mounted) {
-        setState(() {
-          _promoQuote = null;
-          if (_selectedPromoId != null) _selectedPromoId = null;
-        });
-      }
-      return;
-    }
+    // Promo/voucher divalidasi server untuk seluruh slot terpilih dalam 1 checkout (termasuk non-berurutan).
     setState(() => _loadingQuote = true);
     try {
       final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
@@ -500,104 +491,68 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       return;
     }
 
+    final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
+        .contains(_court.operationalStatus.toLowerCase());
+    if (!_court.canBeBooked || isMaintenance) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lapangan sedang dalam perbaikan dan belum dapat dibooking.'), backgroundColor: Colors.red),
+      );
+      return;
+    }
+
     if (!await requireAuthenticatedUser(context) || !mounted) return;
 
-    if (groups.length == 1) {
-      final group = groups.first;
-      final start = group.first.startTime;
-      final end = group.last.endTime;
-      final hours = group.length;
-      // Pastikan quote terbaru tersedia (sumber harga final dari backend).
-      if (_promoQuote == null && !_loadingQuote) {
-        await _refreshQuote();
-      }
-      final quote = _promoQuote;
-      final total = quote?.total ?? group.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
-      final original = quote?.originalTotal ?? total;
-      if (total <= 0) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Harga lapangan belum tersedia. Booking belum dapat diproses.'), backgroundColor: Colors.red),
-        );
-        return;
-      }
+    final selectedSlots = _selectedSlotObjects.map((s) => s.startTime).toList()..sort();
+    final first = _selectedSlotObjects.first;
+    final last = _selectedSlotObjects.last;
+    final hours = selectedSlots.length;
+    final isContiguous = groups.length == 1;
+    final displayJam = isContiguous
+        ? '${first.startTime} - ${last.endTime}'
+        : selectedSlots.join(', ');
+
+    // Pastikan quote terbaru tersedia (sumber harga final dari backend).
+    if (_promoQuote == null && !_loadingQuote) {
+      await _refreshQuote();
+    }
+    final quote = _promoQuote;
+    final total = quote?.total ??
+        _selectedSlotObjects.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
+    final original = quote?.originalTotal ?? total;
+    if (total <= 0) {
       if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CheckoutScreen(
-            lapanganId: _court.id,
-            namaLapangan: '${_venue.name} - ${_court.displayName}',
-            venueId: _venue.id,
-            tanggal: DateFormat('yyyy-MM-dd').format(_selectedDate),
-            jam: '$start - $end',
-            jamMulai: start,
-            durasiJam: hours,
-            harga: _formatRupiah(total),
-            originalTotal: original,
-            discountAmount: quote?.discount ?? 0,
-            totalPrice: total,
-            promoId: _selectedVoucherId != null ? null : _selectedPromoId,
-            promoLabel: quote?.label,
-            bonusHours: quote?.bonusHours ?? 0,
-            bonusSlots: quote?.bonusSlots ?? const [],
-            selectedPromoName: _selectedPromoName(),
-            discountVoucherId: _selectedPromoId != null ? null : _selectedVoucherId,
-          ),
-        ),
-      );
-      return;
-    }
-
-    if (_selectedPromoId != null || _selectedVoucherId != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Promo/voucher hanya bisa dipakai untuk 1 booking dengan jam berurutan. Hapus pilihan promo/voucher atau pilih jam berurutan.'), backgroundColor: Colors.orange),
+        const SnackBar(content: Text('Harga lapangan belum tersedia. Booking belum dapat diproses.'), backgroundColor: Colors.red),
       );
       return;
     }
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Booking Jam Terpisah'),
-        content: Text(
-          'Kamu memilih ${groups.length} blok waktu yang tidak berurutan. Sistem akan membuat ${groups.length} booking terpisah. Lanjutkan?',
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CheckoutScreen(
+          lapanganId: _court.id,
+          namaLapangan: '${_venue.name} - ${_court.displayName}',
+          venueId: _venue.id,
+          tanggal: DateFormat('yyyy-MM-dd').format(_selectedDate),
+          jam: displayJam,
+          jamMulai: first.startTime,
+          durasiJam: hours,
+          selectedSlots: selectedSlots,
+          harga: _formatRupiah(total),
+          originalTotal: original,
+          discountAmount: quote?.discount ?? 0,
+          totalPrice: total,
+          promoId: _selectedVoucherId != null ? null : _selectedPromoId,
+          promoLabel: quote?.label,
+          bonusHours: quote?.bonusHours ?? 0,
+          bonusSlots: quote?.bonusSlots ?? const [],
+          selectedPromoName: _selectedPromoName(),
+          discountVoucherId: _selectedPromoId != null ? null : _selectedVoucherId,
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lanjutkan')),
-        ],
       ),
     );
-    if (confirm != true || !mounted) return;
-
-    try {
-      for (final group in groups) {
-        await ApiService.instance.createBooking(
-          courtId: _court.id,
-          date: DateFormat('yyyy-MM-dd').format(_selectedDate),
-          startTime: group.first.startTime,
-          hours: group.length,
-          paymentMethod: 'Midtrans',
-        );
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${groups.length} booking berhasil dibuat. Silakan selesaikan pembayaran di riwayat booking.'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal membuat booking: $e'), backgroundColor: Colors.red));
-    }
   }
-
   void _openGallery(int index) {
     final images = _images;
     if (images.isEmpty) return;
@@ -914,6 +869,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 _court.canBeBooked ? Icons.check_circle_outline : Icons.info_outline,
                 _court.canBeBooked ? 'Bisa dibooking' : _court.operationalStatus,
               ),
+              ...(_court.courtFacilities.isNotEmpty ? _court.courtFacilities : _court.facilities)
+                  .map((f) => _infoChip(Icons.check_circle_outline_rounded, f)),
             ],
           ),
           const SizedBox(height: 12),
@@ -1026,6 +983,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   }
 
   Widget _buildBookingCard() {
+    final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
+        .contains(_court.operationalStatus.toLowerCase());
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1040,6 +999,31 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               color: context.appColors.textSecondary,
             ),
           ),
+          if (isMaintenance) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.build_circle_outlined, color: Color(0xFFDC2626), size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Lapangan sedang dalam perbaikan. Jadwal tidak dapat dibooking untuk sementara.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF991B1B), height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           InkWell(
             onTap: _loadingSlots ? null : _pickDate,
@@ -1198,12 +1182,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           background = const Color(0xFFEF4444).withValues(alpha: 0.12);
           foreground = Color(0xFF991B1B);
         } else if (selected) {
-          border = Color(0xFF15803D);
-          background = Color(0xFFBBF7D0);
-          foreground = Color(0xFF14532D);
+          border = AppColors.primary;
+          background = AppColors.primary;
+          foreground = Colors.white;
         } else {
           border = Color(0xFF16A34A);
-          background = context.appColors.lightGreen;
+          background = context.appColors.surface;
           foreground = const Color(0xFF166534);
         }
 
@@ -1255,17 +1239,17 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       spacing: 14,
       runSpacing: 8,
       children: [
-        item(context.appColors.lightGreen, const Color(0xFF16A34A), 'Tersedia'),
-        item(const Color(0xFFBBF7D0), const Color(0xFF15803D), 'Dipilih'),
-        item(const Color(0xFFFEE2E2), const Color(0xFFDC2626), 'Sudah dibooking'),
-        item(context.appColors.surfaceMuted, const Color(0xFFD1D5DB), 'Kedaluwarsa/Lewat'),
+        item(context.appColors.surface, const Color(0xFF16A34A), 'Tersedia'),
+        item(AppColors.primary, AppColors.primary, 'Dipilih', textColor: context.appColors.textSecondary),
+        item(const Color(0xFFFEE2E2), const Color(0xFFDC2626), 'Sudah Dibooking'),
+        item(const Color(0xFFF3F4F6), const Color(0xFFD1D5DB), 'Jam Lewat'),
       ],
     );
   }
 
   String? _promoIneligibleReason(PromoModel promo) {
-    final hasSelection = _selectedSlots.isNotEmpty && _contiguousGroups.length == 1;
-    if (!hasSelection) return 'Pilih jam berurutan terlebih dahulu.';
+    final hasSelection = _selectedSlots.isNotEmpty;
+    if (!hasSelection) return 'Pilih minimal satu jam terlebih dahulu.';
     if (promo.isQuotaExhausted) return 'Kuota promo sudah habis.';
     final base = _selectedTotalPrice;
     if (promo.minTransaction != null && base < promo.minTransaction!) {
@@ -1298,9 +1282,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Future<void> _openPromoPicker() async {
     final hasSelection = _selectedSlots.isNotEmpty;
-    final canUsePromo = hasSelection && _contiguousGroups.length == 1;
-    if (!canUsePromo) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pilih jam berurutan terlebih dahulu untuk memakai promo.')));
+    if (!hasSelection) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih minimal satu jam terlebih dahulu untuk memakai promo.')));
       return;
     }
     if (_promos.isEmpty) {
@@ -1461,10 +1444,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Future<void> _openVoucherPicker() async {
     final hasSelection = _selectedSlots.isNotEmpty;
-    final canUseDiscount = hasSelection && _contiguousGroups.length == 1;
-    if (!canUseDiscount) {
+    if (!hasSelection) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih jam berurutan terlebih dahulu untuk memakai voucher.')),
+        const SnackBar(content: Text('Pilih minimal satu jam terlebih dahulu untuk memakai voucher.')),
       );
       return;
     }
@@ -1667,7 +1649,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Widget _buildPromoSelector() {
     final hasSelection = _selectedSlots.isNotEmpty;
-    final canUseDiscount = hasSelection && _contiguousGroups.length == 1;
+    final canUseDiscount = hasSelection; // backend mendukung 1 checkout multi-slot (termasuk non-berurutan)
     final selected = _selectedPromo();
     PromoCandidateModel? selectedCandidate;
     for (final c in _promoQuote?.candidates ?? const <PromoCandidateModel>[]) {
@@ -1698,7 +1680,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           Text(
             canUseDiscount
                 ? 'Pilih salah satu. Promo dan voucher tidak dapat digabung.'
-                : 'Pilih jam berurutan terlebih dahulu untuk memakai promo/voucher.',
+                : 'Pilih minimal satu jam terlebih dahulu untuk memakai promo/voucher.',
             style: TextStyle(fontSize: 11, color: context.appColors.textSecondary),
           ),
           const SizedBox(height: 10),
@@ -1806,7 +1788,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                                           final isGlobal = selectedVoucher?['venue_id'] == null || (selectedVoucher?['venue_id'] as num?)?.toInt() == 0;
                                           final source = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
                                           final discountLabel = percent > 0 ? 'Diskon $percent%' : 'Voucher diskon';
-                                          return '$discountLabel • $source';
+                                          return '$discountLabel â€¢ $source';
                                         }(),
                                         style: const TextStyle(fontSize: 11, color: Color(0xFF166534)),
                                       ),
@@ -1897,7 +1879,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ),
           if (groups.length > 1) ...[
             const SizedBox(height: 8),
-            _summaryRow('Blok booking', '${groups.length} booking terpisah'),
+            _summaryRow('Catatan slot', 'Slot tidak berurutan (1 checkout)'),
           ],
           if (quote != null && quote.hasDiscount) ...[
             const SizedBox(height: 8),
@@ -1952,7 +1934,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Jam tidak berurutan akan dibuat sebagai beberapa booking terpisah. Promo tidak bisa dipakai untuk mode ini.',
+                'Slot yang dipilih tidak berurutan. Slot akan diproses dalam 1 checkout (promo/voucher tetap bisa dipakai jika memenuhi syarat).',
                 style: TextStyle(fontSize: 11, color: Colors.orange.shade800),
               ),
             ),
@@ -2151,7 +2133,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   }
 
   Widget _buildBottomBar() {
-    final ready = _selectedSlots.isNotEmpty;
+    final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
+        .contains(_court.operationalStatus.toLowerCase());
+    final ready = _selectedSlots.isNotEmpty && _court.canBeBooked && !isMaintenance;
     final total = _displayTotalPrice;
     final original = _displayOriginalPrice;
     final hasDiscount = _promoQuote != null && _promoQuote!.discount > 0;
@@ -2222,9 +2206,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   elevation: 0,
                 ),
-                child: const Text(
-                  'Lanjut Booking',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                child: Text(
+                  isMaintenance ? 'Sedang Perbaikan' : 'Lanjut Booking',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
             ),

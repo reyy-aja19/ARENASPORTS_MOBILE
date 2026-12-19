@@ -421,25 +421,28 @@ class ApiService {
   Future<BookingCreation> createBooking({
     required int courtId,
     required String date,
-    required String startTime,
-    required int hours,
+    String? startTime,
+    int? hours,
+    List<String>? selectedSlots,
     required String paymentMethod,
     int? discountVoucherId,
     Object? promoId, // int, 'auto', or null
   }) async {
-    final data = await ApiClient.instance.post(
-      '/bookings',
-      body: {
-        'lapangan_id': courtId,
-        'booking_date': date,
-        'start_time': startTime,
-        'hours': hours,
-        'payment_method': paymentMethod,
-        'discount_voucher_id': ?discountVoucherId,
-        if (promoId != null && promoId.toString().isNotEmpty)
-          'promo_id': promoId.toString(),
+    final body = <String, dynamic>{
+      'lapangan_id': courtId,
+      'booking_date': date,
+      if (selectedSlots != null && selectedSlots.isNotEmpty)
+        'selected_slots': selectedSlots
+      else ...{
+        'start_time': ?startTime,
+        'hours': ?hours,
       },
-    );
+      'payment_method': paymentMethod,
+      'discount_voucher_id': ?discountVoucherId,
+      if (promoId != null && promoId.toString().isNotEmpty)
+        'promo_id': promoId.toString(),
+    };
+    final data = await ApiClient.instance.post('/bookings', body: body);
     final map = _map(data);
     return BookingCreation(
       booking: BookingModel.fromJson(_map(map['booking'])),

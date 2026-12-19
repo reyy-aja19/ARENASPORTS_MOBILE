@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -2463,7 +2463,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Jadwal saat ini: ${booking.bookingDate} â€¢ ${booking.timeLabel} (${booking.hours} jam)',
+                    'Jadwal saat ini: ${booking.bookingDate} | ${booking.timeLabel} (${booking.hours} jam). Ketentuan: ajukan sebelum jadwal main dimulai, durasi harus sama, slot baru dicek dulu, dan tidak ada penambahan/pengembalian uang. Jadwal lama tetap berlaku sampai disetujui admin.',
                     style: TextStyle(
                       fontSize: 12,
                       color: context.appColors.textSecondary,

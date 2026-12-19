@@ -323,7 +323,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         borderColor = AppColors.primary;
                         textColor = Colors.white;
                       } else {
-                        bgColor = context.appColors.lightGreen;
+                        bgColor = context.appColors.surface;
                         borderColor = const Color(0xFF16A34A);
                         textColor = const Color(0xFF166534);
                       }
@@ -385,10 +385,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                 ),
                                 if (isBooked)
                                   Text(
-                                    "Booked",
+                                    "Dibooking",
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: context.appColors.surface,
+                                      color: textColor,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 if (isPast && !isBooked)
@@ -407,6 +408,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     },
                   ),
                 ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 8,
+              children: [
+                _legendItem(context, context.appColors.surface, const Color(0xFF16A34A), 'Tersedia'),
+                _legendItem(context, AppColors.primary, AppColors.primary, 'Dipilih'),
+                _legendItem(context, const Color(0xFFFEE2E2), const Color(0xFFDC2626), 'Sudah Dibooking'),
+                _legendItem(context, const Color(0xFFF3F4F6), const Color(0xFFD1D5DB), 'Jam Lewat'),
+              ],
+            ),
           ),
           Container(
             padding: const EdgeInsets.all(20),
@@ -435,5 +449,23 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
     );
   }
-}
 
+  Widget _legendItem(BuildContext context, Color bg, Color border, String label, {Color? textColor}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: border),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: TextStyle(fontSize: 11, color: textColor ?? context.appColors.textSecondary)),
+      ],
+    );
+  }
+}
