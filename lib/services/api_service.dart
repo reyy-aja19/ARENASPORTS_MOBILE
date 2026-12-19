@@ -408,7 +408,7 @@ class ApiService {
       if (promoId != null && promoId.toString().isNotEmpty)
         'promo_id': promoId.toString(),
       if (selectedSlots != null && selectedSlots.isNotEmpty)
-        'selected_slots': selectedSlots,
+        'selected_slots[]': selectedSlots,
     };
     final data = await ApiClient.instance.get(
       '/courts/$courtId/availability',

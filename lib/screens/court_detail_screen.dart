@@ -511,14 +511,15 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         ? '${first.startTime} - ${last.endTime}'
         : selectedSlots.join(', ');
 
-    // Pastikan quote terbaru tersedia (sumber harga final dari backend).
-    if (_promoQuote == null && !_loadingQuote) {
+    // Pastikan quote promo terbaru tersedia (hanya jika promo dipakai, bukan voucher).
+    final usePromoQuote = _selectedPromoId != null && _selectedVoucherId == null;
+    if (usePromoQuote && _promoQuote == null && !_loadingQuote) {
       await _refreshQuote();
     }
-    final quote = _promoQuote;
-    final total = quote?.total ??
-        _selectedSlotObjects.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
-    final original = quote?.originalTotal ?? total;
+    final quote = usePromoQuote ? _promoQuote : null;
+    final slotTotal = _selectedSlotObjects.fold<int>(0, (sum, s) => sum + _priceForDateTime(_selectedDate, s.startTime));
+    final total = quote?.total ?? slotTotal;
+    final original = quote?.originalTotal ?? slotTotal;
     if (total <= 0) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -93,6 +93,33 @@ class AuthApi {
     );
   }
 
+  static Future<Map<String, dynamic>> forgotPin(String email) async {
+    final data = await ApiClient.instance.post(
+      '/auth/pin/forgot',
+      auth: false,
+      body: {'email': email.trim().toLowerCase()},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  static Future<Map<String, dynamic>> resetPin({
+    required String otpToken,
+    required String otp,
+    required String pin,
+  }) async {
+    final data = await ApiClient.instance.post(
+      '/auth/pin/reset',
+      auth: false,
+      body: {
+        'otp_token': otpToken.trim(),
+        'otp': otp.trim(),
+        'pin': pin.trim(),
+        'pin_confirmation': pin.trim(),
+      },
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
   /// Selesaikan alur reset password setelah menerima token via email.
   static Future<Map<String, dynamic>> resetPassword({
     required String token,
