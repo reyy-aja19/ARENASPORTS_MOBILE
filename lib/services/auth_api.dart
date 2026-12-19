@@ -96,7 +96,6 @@ class AuthApi {
   static Future<Map<String, dynamic>> forgotPin(String email) async {
     final data = await ApiClient.instance.post(
       '/auth/pin/forgot',
-      auth: false,
       body: {'email': email.trim().toLowerCase()},
     );
     return data is Map ? Map<String, dynamic>.from(data) : {};
@@ -109,7 +108,6 @@ class AuthApi {
   }) async {
     final data = await ApiClient.instance.post(
       '/auth/pin/reset',
-      auth: false,
       body: {
         'otp_token': otpToken.trim(),
         'otp': otp.trim(),

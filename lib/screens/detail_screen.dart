@@ -235,7 +235,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     left: 15,
                     child: CircleAvatar(
                       backgroundColor: context.appColors.surface,
-                      child: const BackButton(color: Colors.black),
+                      child: BackButton(color: context.appColors.textPrimary),
                     ),
                   ),
                   // Badge Status Operasional

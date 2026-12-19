@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../services/app_lock_service.dart';
 import '../services/pin_service.dart';
+import '../services/session_service.dart';
+import 'forgot_pin_screen.dart';
 
 class ChangePinScreen extends StatefulWidget {
   const ChangePinScreen({super.key});
@@ -266,7 +268,24 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
                         controller: _oldPinController,
                         label: 'PIN Lama',
                       ),
-                      const SizedBox(height: 14),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _saving
+                              ? null
+                              : () async {
+                                  final user = await SessionService.currentUser();
+                                  final email = (user?['email'] ?? '').toString().trim();
+                                  if (!context.mounted) return;
+                                  final ok = await ForgotPinScreen.open(context, initialEmail: email);
+                                  if (ok && context.mounted) {
+                                    Navigator.pop(context, true);
+                                  }
+                                },
+                          child: const Text('Lupa PIN?'),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
                     ],
                     _pinField(
                       controller: _newPinController,

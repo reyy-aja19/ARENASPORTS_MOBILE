@@ -37,7 +37,6 @@ class CourtDetailScreen extends StatefulWidget {
 class _CourtDetailScreenState extends State<CourtDetailScreen> {
   static const Color _green = AppColors.primary;
   static const Color _dark = AppColors.textPrimary;
-  static const Color _background = AppColors.background;
 
   late final CourtModel _court = widget.court;
   late final FieldModel _venue = widget.venue;
@@ -568,15 +567,15 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
         title: Text(
           'Detail Lapangan',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+          style: TextStyle(color: context.appColors.textPrimary, fontWeight: FontWeight.bold),
         ),
         backgroundColor: context.appColors.surface,
         elevation: 0,
-        leading: const BackButton(color: Colors.black),
+        leading: BackButton(color: context.appColors.textPrimary),
         actions: [
           IconButton(
             tooltip: 'Muat ulang jadwal',
@@ -764,9 +763,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               const SizedBox(width: 4),
               Text(
                 rating > 0 ? rating.toStringAsFixed(1) : '-',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: _dark,
+                  color: context.appColors.textPrimary,
                 ),
               ),
               if (reviewCount > 0)
@@ -779,10 +778,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           const SizedBox(height: 10),
           Text(
             _court.displayName,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: _dark,
+              color: context.appColors.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -813,17 +812,17 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: context.appColors.lightGreen,
+                color: context.appColors.isDark ? context.appColors.surfaceMuted : context.appColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFCCE8D5)),
+                border: Border.all(color: context.appColors.isDark ? context.appColors.border : const Color(0xFFCCE8D5)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.stadium_outlined,
                     size: 18,
-                    color: Color(0xFF14532D),
+                    color: context.appColors.isDark ? AppColors.primary : const Color(0xFF14532D),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -832,10 +831,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                       children: [
                         Text(
                           venueName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                            color: Color(0xFF14532D),
+                            color: context.appColors.isDark ? AppColors.primary : const Color(0xFF14532D),
                           ),
                         ),
                         if (venueAddress != null &&
@@ -1032,9 +1031,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
               decoration: BoxDecoration(
-                color: context.appColors.lightGreen,
+                color: context.appColors.isDark ? context.appColors.surfaceMuted : context.appColors.lightGreen,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFCCE8D5)),
+                border: Border.all(color: context.appColors.isDark ? context.appColors.border : const Color(0xFFCCE8D5)),
               ),
               child: Row(
                 children: [
@@ -1043,24 +1042,24 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                   Expanded(
                     child: Text(
                       DateFormat('EEE, d MMM yyyy').format(_selectedDate),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: _dark,
+                        color: context.appColors.textPrimary,
                       ),
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: Color(0xFF14532D),
+                    color: context.appColors.isDark ? context.appColors.textPrimary : const Color(0xFF14532D),
                   ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Pilih Jam (bisa lebih dari satu)',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: context.appColors.textPrimary),
           ),
           const SizedBox(height: 2),
           Text(
@@ -2226,7 +2225,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
       decoration: BoxDecoration(
         color: context.appColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE7ECE9)),
+        border: Border.all(color: context.appColors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -2247,10 +2246,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: _dark,
+              color: context.appColors.textPrimary,
             ),
           ),
         ),
@@ -2260,19 +2259,20 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
   Widget _infoChip(IconData icon, String text) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: context.appColors.surfaceMuted,
+        color: context.appColors.isDark ? context.appColors.surfaceMuted : context.appColors.surfaceMuted,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: context.appColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: Color(0xFF475569)),
-          SizedBox(width: 6),
+          Icon(icon, size: 14, color: context.appColors.textSecondary),
+          const SizedBox(width: 6),
           Text(
             text,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.appColors.textPrimary),
           ),
         ],
       ),

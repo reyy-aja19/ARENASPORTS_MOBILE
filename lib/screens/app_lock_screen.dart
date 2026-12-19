@@ -2,13 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
-
-import '../app_navigator.dart';
-import '../services/api_client.dart';
 import '../services/app_lock_service.dart';
-import '../services/auth_api.dart';
 import '../services/pin_service.dart';
 import '../services/session_service.dart';
+import 'forgot_pin_screen.dart';
 
 class AppLockScreen extends StatefulWidget {
   const AppLockScreen({super.key});
@@ -26,6 +23,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
   String _pin = '';
   int? _pinLength;
   bool _checking = false;
+  bool _showForgotPinPage = false;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
   bool _autoBiometricRequested = false;
@@ -179,238 +177,34 @@ class _AppLockScreenState extends State<AppLockScreen> {
 
   Future<void> _showForgotPin() async {
     if (_checking) return;
-
+    String email = '';
     try {
       final user = await SessionService.currentUser();
-      var email = (user?['email'] ?? '').toString().trim();
-
-      if (!mounted) return;
-      if (email.isEmpty) {
-        final manual = await _askIdentifierForReset();
-        if (manual == '__logout__') {
-          await _confirmLogout();
-          return;
-        }
-        email = manual?.trim() ?? '';
-      }
-      if (email.isEmpty || !email.contains('@')) {
-        if (mounted) setState(() => _error = 'Email akun tidak ditemukan. Login ulang lalu coba lagi.');
-        return;
-      }
-
-      setState(() => _checking = true);
-      final sent = await AuthApi.forgotPin(email);
-      if (!mounted) return;
-      setState(() => _checking = false);
-
-      final otpToken = (sent['otp_token'] ?? '').toString();
-      if (otpToken.isEmpty) {
-        if (mounted) setState(() => _error = 'Gagal memulai reset PIN. Coba lagi.');
-        return;
-      }
-
-      final result = await _showOtpResetDialog(email: email, initialOtpToken: otpToken);
-      if (!mounted || result == null) return;
-
-      await _pinService.clearAll();
-      await _pinService.setPin(result);
-      await _pinService.setLockEnabled(true);
-      await _pinService.setBiometricEnabled(false);
-      await AppLockService.instance.refresh();
-      AppLockService.instance.unlock();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('PIN baru berhasil dibuat. Silakan gunakan PIN baru.'),
-          backgroundColor: _green,
-        ),
-      );
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = 'Gagal memproses lupa PIN. Periksa koneksi lalu coba lagi.');
-      }
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
+      email = (user?['email'] ?? '').toString().trim();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _showForgotPinPage = true);
+    // simpan email awal via navigator push fallback tidak bisa di lock gate; render inline.
+    _forgotPinInitialEmail = email;
   }
 
-  Future<String?> _showOtpResetDialog({required String email, required String initialOtpToken}) async {
-    final otpC = TextEditingController();
-    final pinC = TextEditingController();
-    final confirmC = TextEditingController();
-    String otpToken = initialOtpToken;
-    String? error;
-    bool submitting = false;
-    int resendSeconds = 60;
-    Timer? timer;
-
-
-    final result = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setD) {
-          timer ??= (Timer.periodic(const Duration(seconds: 1), (t) {
-            if (resendSeconds <= 1) { t.cancel(); setD(() => resendSeconds = 0); }
-            else { setD(() => resendSeconds -= 1); }
-          }));
-          return AlertDialog(
-            title: const Text('Reset PIN via OTP Email'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Kode OTP dikirim ke $email. Masukkan OTP dan PIN baru (6 digit).', style: const TextStyle(fontSize: 13)),
-                  const SizedBox(height: 12),
-                  TextField(controller: otpC, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'Kode OTP', border: OutlineInputBorder())),
-                  const SizedBox(height: 8),
-                  TextField(controller: pinC, keyboardType: TextInputType.number, obscureText: true, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN Baru (6 digit)', border: OutlineInputBorder())),
-                  const SizedBox(height: 8),
-                  TextField(controller: confirmC, keyboardType: TextInputType.number, obscureText: true, maxLength: 6, decoration: const InputDecoration(labelText: 'Konfirmasi PIN Baru', border: OutlineInputBorder())),
-                  if (error != null) ...[
-                    const SizedBox(height: 8),
-                    Text(error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
-                  ],
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: (resendSeconds > 0 || submitting) ? null : () async {
-                      setD(() { submitting = true; error = null; });
-                      try {
-                        final sent = await AuthApi.forgotPin(email);
-                        otpToken = (sent['otp_token'] ?? otpToken).toString();
-                        resendSeconds = 60;
-                        timer?.cancel();
-                        timer = Timer.periodic(const Duration(seconds: 1), (t) {
-                          if (resendSeconds <= 1) { t.cancel(); setD(() => resendSeconds = 0); }
-                          else { setD(() => resendSeconds -= 1); }
-                        });
-                        setD(() { submitting = false; error = 'Kode OTP baru telah dikirim.'; });
-                      } catch (e) {
-                        setD(() { submitting = false; error = e.toString(); });
-                      }
-                    },
-                    child: Text(resendSeconds > 0 ? 'Kirim ulang OTP (${resendSeconds}s)' : 'Kirim ulang OTP'),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: submitting ? null : () => Navigator.pop(dialogContext), child: const Text('Batal')),
-              ElevatedButton(
-                onPressed: submitting ? null : () async {
-                  final otp = otpC.text.trim();
-                  final pin = pinC.text.trim();
-                  final confirm = confirmC.text.trim();
-                  if (otp.length != 6) { setD(() => error = 'Kode OTP harus 6 digit.'); return; }
-                  if (!RegExp(r'^\d{6}$').hasMatch(pin)) { setD(() => error = 'PIN harus 6 digit angka.'); return; }
-                  if (pin != confirm) { setD(() => error = 'Konfirmasi PIN tidak sama.'); return; }
-                  setD(() { submitting = true; error = null; });
-                  try {
-                    await AuthApi.resetPin(otpToken: otpToken, otp: otp, pin: pin);
-                    if (dialogContext.mounted) Navigator.pop(dialogContext, pin);
-                  } on ApiException catch (e) {
-                    setD(() { submitting = false; error = e.message; });
-                  } catch (e) {
-                    setD(() { submitting = false; error = 'Gagal reset PIN. Coba lagi.'; });
-                  }
-                },
-                child: submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Simpan PIN Baru'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    timer?.cancel();
-    otpC.dispose(); pinC.dispose(); confirmC.dispose();
-    return result;
-  }
-
-  Future<String?> _askIdentifierForReset() async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Lupa PIN'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Data akun tidak terbaca. Masukkan email/nomor HP akun Anda, atau keluar lalu login ulang.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email / Nomor HP',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, '__logout__'),
-            child: const Text('Keluar & login ulang'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Lanjut'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    return result;
-  }
-
-  Future<void> _confirmLogout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar & Login Ulang'),
-        content: const Text(
-          'PIN dan biometrik akan dihapus. Anda perlu login kembali untuk '
-          'membuat PIN baru.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    setState(() => _checking = true);
-    try {
-      await AuthApi.logout();
-    } finally {
-      AppLockService.instance.unlock();
-      appNavigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false,
-      );
-      if (mounted) setState(() => _checking = false);
-    }
-  }
+  String _forgotPinInitialEmail = '';
 
   @override
   Widget build(BuildContext context) {
+    if (_showForgotPinPage) {
+      return ForgotPinScreen(
+        initialEmail: _forgotPinInitialEmail,
+        onClose: (ok) {
+          if (mounted) {
+            setState(() {
+              _showForgotPinPage = false;
+              if (ok) _error = null;
+            });
+          }
+        },
+      );
+    }
     final lockedOut = _isLockedOut;
 
     return PopScope(

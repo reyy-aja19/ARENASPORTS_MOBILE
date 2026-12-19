@@ -191,7 +191,7 @@ class _ChatScreenState extends State<ChatScreen> {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
-                color: Colors.black,
+                color: context.appColors.textPrimary,
               ),
             ),
             Text(
@@ -209,7 +209,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
         backgroundColor: context.appColors.surface,
         elevation: 1,
-        iconTheme: IconThemeData(color: Colors.black),
+        iconTheme: IconThemeData(color: context.appColors.textPrimary),
         centerTitle: true,
       ),
       body: _isLoading
@@ -346,7 +346,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Text(
                 text,
                 style: TextStyle(
-                  color: isMe ? Colors.white : Colors.black87,
+                  color: isMe ? Colors.white : context.appColors.textPrimary,
                   fontSize: 14,
                 ),
               ),
