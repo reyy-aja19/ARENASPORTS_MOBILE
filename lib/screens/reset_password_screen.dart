@@ -189,21 +189,29 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: Color(0xFFFEF2F2),
+            color: context.isDark
+                ? const Color(0xFF33181B)
+                : const Color(0xFFFEF2F2),
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Icon(Icons.link_off_rounded, color: Color(0xFFDC2626), size: 36),
+          child: Icon(
+            Icons.link_off_rounded,
+            color: context.isDark
+                ? const Color(0xFFF87171)
+                : const Color(0xFFDC2626),
+            size: 36,
+          ),
         ),
-        SizedBox(height: 20),
+        const SizedBox(height: 20),
         Text(
           'Tautan tidak valid',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: context.appColors.textPrimary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Tautan reset password tidak ditemukan atau sudah tidak lengkap. Silakan minta tautan baru melalui halaman Lupa Password, lalu buka tautan dari email Anda.',
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14, height: 1.6),
+          style: TextStyle(color: context.appColors.textSecondary, fontSize: 14, height: 1.6),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 28),

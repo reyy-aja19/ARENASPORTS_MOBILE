@@ -1021,30 +1021,82 @@ class _NearbyVenuesScreenState extends State<NearbyVenuesScreen> {
         .take(40)
         .map((venue) {
           final point = ll.LatLng(venue.latitude!, venue.longitude!);
+          final hasRating = venue.rating > 0;
+          final ratingText = hasRating ? venue.rating.toStringAsFixed(1) : 'Baru';
           return Marker(
             point: point,
-            width: 42,
-            height: 42,
+            width: 68,
+            height: 64,
+            alignment: Alignment.bottomCenter,
             child: GestureDetector(
               onTap: () => _openVenue(venue),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: context.appColors.surface,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.primary, width: 2),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 6,
-                      offset: Offset(0, 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: context.appColors.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: hasRating
+                            ? const Color(0xFFF59E0B)
+                            : context.appColors.border,
+                        width: 1,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x22000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.location_on,
-                  color: AppColors.primary,
-                  size: 24,
-                ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.star_rounded,
+                          size: 11,
+                          color: hasRating
+                              ? const Color(0xFFF59E0B)
+                              : context.appColors.textSecondary,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          ratingText,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: context.appColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: context.appColors.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.primary, width: 2),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x22000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.location_on,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                ],
               ),
             ),
           );

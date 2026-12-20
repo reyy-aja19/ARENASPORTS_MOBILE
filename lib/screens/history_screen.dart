@@ -317,7 +317,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         backgroundColor: context.appColors.surface,
-        foregroundColor: Colors.black,
+        foregroundColor: context.appColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0.5,
       ),
@@ -590,6 +590,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final canCancel =
         booking.isActive &&
         !booking.isCancelled &&
+        !booking.hasStarted &&
         const {'menunggu_pembayaran', 'menunggu_konfirmasi'}.contains(status);
 
     return Container(
@@ -751,26 +752,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFF8ED),
+                      color: context.isDark
+                          ? const Color(0xFF2B2110)
+                          : const Color(0xFFFFF8ED),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFDE7C2)),
+                      border: Border.all(
+                        color: context.isDark
+                            ? const Color(0xFF5C4218)
+                            : const Color(0xFFFDE7C2),
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.more_time_rounded,
                           size: 16,
-                          color: Color(0xFFD97706),
+                          color: context.isDark
+                              ? const Color(0xFFFBBF24)
+                              : const Color(0xFFD97706),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _formatExtensionSummary(booking),
                             softWrap: true,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF92400E),
+                              color: context.isDark
+                                  ? const Color(0xFFFDE68A)
+                                  : const Color(0xFF92400E),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -1212,52 +1223,41 @@ class _HistoryScreenState extends State<HistoryScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF1F2),
+              color: context.isDark
+                  ? const Color(0xFF33181B)
+                  : const Color(0xFFFFF1F2),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              border: Border.all(
+                color: context.isDark
+                    ? const Color(0xFF6B282E)
+                    : const Color(0xFFFECACA),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
                   size: 16,
-                  color: Color(0xFFDC2626),
+                  color: context.isDark
+                      ? const Color(0xFFF87171)
+                      : const Color(0xFFDC2626),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     extendBlockReason,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFFB91C1C),
+                      color: context.isDark
+                          ? const Color(0xFFFCA5A5)
+                          : const Color(0xFFB91C1C),
                       height: 1.35,
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
-        if (booking.openMatchId != null) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(
-                Icons.groups_outlined,
-                size: 16,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Sudah membuat Open Match',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: context.appColors.textSecondary,
-                ),
-              ),
-            ],
           ),
         ],
         if (canCancel) ...[

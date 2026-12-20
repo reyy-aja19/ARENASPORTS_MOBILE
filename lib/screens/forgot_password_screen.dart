@@ -146,10 +146,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
           decoration: InputDecoration(
             labelText: 'Email terdaftar',
-            labelStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 13),
-            prefixIcon: const Icon(Icons.email_outlined, size: 20, color: Color(0xFF9CA3AF)),
+            labelStyle: TextStyle(color: context.appColors.textSecondary, fontSize: 13),
+            prefixIcon: Icon(Icons.email_outlined, size: 20, color: context.appColors.textSecondary),
             filled: true,
-            fillColor: const Color(0xFFF3F4F6),
+            fillColor: context.appColors.surfaceMuted,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide.none,

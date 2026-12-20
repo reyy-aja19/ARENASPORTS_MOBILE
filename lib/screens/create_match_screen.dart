@@ -1105,7 +1105,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         ),
         elevation: 0,
         backgroundColor: context.appColors.surface,
-        foregroundColor: Colors.black,
+        foregroundColor: context.appColors.textPrimary,
       ),
       body: (_isLoadingBookings && widget.booking == null && !_isEdit)
           ? const SkeletonListPage(
@@ -1151,13 +1151,23 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF8E1),
+                            color: context.isDark
+                                ? const Color(0xFF2B2110)
+                                : const Color(0xFFFFF8E1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFF2DFB3)),
+                            border: Border.all(
+                              color: context.isDark
+                                  ? const Color(0xFF5C4218)
+                                  : const Color(0xFFF2DFB3),
+                            ),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Tidak ada booking aktif yang bisa dijadikan Open Match. Pastikan booking sudah DP/Lunas dan belum dimulai.',
-                            style: TextStyle(color: Color(0xFF805A12)),
+                            style: TextStyle(
+                              color: context.isDark
+                                  ? const Color(0xFFFDE68A)
+                                  : const Color(0xFF805A12),
+                            ),
                           ),
                         )
                       else

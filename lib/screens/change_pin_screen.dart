@@ -351,7 +351,7 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
         labelText: label,
         counterText: '',
         filled: true,
-        fillColor: const Color(0xFFF3F4F6),
+        fillColor: context.appColors.surfaceMuted,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,

@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
 
@@ -70,7 +70,7 @@ class _PromoListScreenState extends State<PromoListScreen> {
                             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PromoDetailScreen(promoId: promo.id, initialPromo: promo))),
                             borderRadius: BorderRadius.circular(14),
                             child: Container(
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Color(0xFFE7ECE9))),
+                              decoration: BoxDecoration(color: context.appColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.appColors.border)),
                               clipBehavior: Clip.antiAlias,
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 if (promo.bannerUrl != null)

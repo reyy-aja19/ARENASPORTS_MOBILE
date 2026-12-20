@@ -185,7 +185,7 @@ class _PointCenterState extends State<PointCenter> {
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: AppNetworkImage(imageUrl, width: double.infinity, height: 140, fit: BoxFit.cover,
-                errorWidget: Container(height: 140, color: Color(0xFFF1F5F9), child: Icon(Icons.card_giftcard, color: AppColors.primary, size: 40))),
+                errorWidget: Container(height: 140, color: context.appColors.surfaceMuted, child: Icon(Icons.card_giftcard, color: AppColors.primary, size: 40))),
             ),
             SizedBox(height: 12),
             Text(rewardName, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: context.appColors.textPrimary)),
@@ -413,8 +413,8 @@ class _PointCenterState extends State<PointCenter> {
           PointCenterSkeleton()
         else if (_rewardsError != null)
           Container(
-            padding: EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.appColors.border)),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: context.appColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.appColors.border)),
             child: Column(children: [
               Text(_rewardsError!, textAlign: TextAlign.center),
               TextButton.icon(onPressed: _initializeScreen, icon: const Icon(Icons.refresh), label: const Text('Coba Lagi')),
@@ -508,12 +508,12 @@ class _PointCenterState extends State<PointCenter> {
 
   Widget _buildEmptyState(IconData icon, String title, String subtitle) {
     return Container(
-      padding: EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: context.appColors.border)),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+      decoration: BoxDecoration(color: context.appColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: context.appColors.border)),
       child: Column(children: [
-        Icon(icon, size: 42, color: const Color(0xFF9CA3AF)),
+        Icon(icon, size: 42, color: context.appColors.textSecondary),
         const SizedBox(height: 10),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1F2937))),
+        Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
         const SizedBox(height: 4),
         Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
       ]),

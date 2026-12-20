@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
@@ -169,6 +169,7 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
 
 extension AppSurfaceColorsContext on BuildContext {
   AppSurfaceColors get appColors => AppSurfaceColors.of(this);
+  bool get isDark => appColors.isDark;
 }
 
 class AppTextStyles {

@@ -278,10 +278,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 13),
-        prefixIcon: Icon(icon, size: 20, color: const Color(0xFF9CA3AF)),
+        labelStyle: TextStyle(color: context.appColors.textSecondary, fontSize: 13),
+        prefixIcon: Icon(icon, size: 20, color: context.appColors.textSecondary),
         filled: true,
-        fillColor: const Color(0xFFF3F4F6),
+        fillColor: context.appColors.surfaceMuted,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,

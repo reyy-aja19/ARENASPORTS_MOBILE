@@ -292,9 +292,9 @@ class _TicketScreenState extends State<TicketScreen> {
                             ] else ...[
                               Container(
                                 width: double.infinity,
-                                padding: EdgeInsets.all(14),
+                                padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: Color(0xFFF8FAF9),
+                                  color: context.appColors.surfaceMuted,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(color: context.appColors.border),
                                 ),

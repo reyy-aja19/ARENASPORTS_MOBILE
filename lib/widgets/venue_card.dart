@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/field_model.dart';
 import '../theme/app_theme.dart';
@@ -120,21 +120,38 @@ class VenueCard extends StatelessWidget {
                           Spacer(),
                           if (!isOperational)
                             Container(
-                              padding: EdgeInsets.symmetric(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.warning,
+                                color: field.operationalStatus.toLowerCase().contains('perbaikan')
+                                    ? Colors.orange.shade700
+                                    : const Color(0xFFDC2626),
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: Text(
-                                'Tutup',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: context.appColors.textPrimary,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    field.operationalStatus.toLowerCase().contains('perbaikan')
+                                        ? Icons.build_circle_outlined
+                                        : Icons.pause_circle_outline,
+                                    size: 11,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    field.operationalStatus.trim().isNotEmpty
+                                        ? field.operationalStatus.trim()
+                                        : 'Tutup',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
                               ),
                             )
                           else if (distance != null)
@@ -265,7 +282,7 @@ class VenueCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.grey[600],
+                            color: context.appColors.textSecondary,
                             fontWeight: FontWeight.w500,
                             fontSize: 11.5,
                           ),
@@ -333,26 +350,42 @@ class VenueCard extends StatelessWidget {
                       width: double.infinity,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: context.appColors.lightGreen,
+                        color: isOperational
+                            ? context.appColors.lightGreen
+                            : (context.isDark
+                                ? const Color(0xFF3A1D1D)
+                                : const Color(0xFFFEE2E2)),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Detail',
+                            isOperational
+                                ? 'Detail'
+                                : (field.operationalStatus.trim().isNotEmpty
+                                    ? field.operationalStatus.trim()
+                                    : 'Tutup'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
+                              color: isOperational
+                                  ? AppColors.primary
+                                  : (context.isDark
+                                      ? const Color(0xFFFCA5A5)
+                                      : const Color(0xFFB91C1C)),
                             ),
                           ),
-                          SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 13,
-                            color: AppColors.primary,
-                          ),
+                          if (isOperational) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 13,
+                              color: AppColors.primary,
+                            ),
+                          ],
                         ],
                       ),
                     ),

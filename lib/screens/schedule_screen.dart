@@ -111,17 +111,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return !slotTime.isAfter(nowWibLocal);
   }
 
-  /// Slot hanya boleh dipilih sebagai satu blok jam yang berurutan.
+  /// Slot dapat dipilih hingga maksimal [_maxHours] jam (termasuk non-berurutan).
   bool _canAddSlot(String time) {
     if (_selectedTimes.length >= _maxHours) return false;
-    final candidate = [..._selectedTimes, time]..sort();
-    final indexes = <int>[];
-    for (final item in candidate) {
-      final index = _slots.indexWhere((slot) => slot.startTime == item);
-      if (index < 0) return false;
-      indexes.add(index);
-    }
-    return indexes.last - indexes.first == indexes.length - 1;
+    return _slots.any((slot) => slot.startTime == time);
   }
 
   double get _pricePerHour =>
@@ -149,6 +142,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           jam: listJam.join(', '),
           jamMulai: listJam.first,
           durasiJam: listJam.length,
+          selectedSlots: listJam,
           harga: hargaFinal,
         ),
       ),
@@ -180,7 +174,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 5),
             child: Text(
-              "${widget.namaLapangan}\nPilih hingga $_maxHours jam berurutan",
+              "${widget.namaLapangan}\nPilih hingga $_maxHours jam (bisa pilih jam terpisah)",
               style: TextStyle(fontSize: 14, color: context.appColors.textSecondary),
             ),
           ),
@@ -311,13 +305,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       Color borderColor;
                       Color textColor;
                       if (isPast) {
-                        bgColor = const Color(0xFFF3F4F6);
-                        borderColor = const Color(0xFFD1D5DB);
-                        textColor = const Color(0xFF9CA3AF);
+                        bgColor = context.appColors.surfaceMuted;
+                        borderColor = context.appColors.border;
+                        textColor = context.appColors.textSecondary;
                       } else if (isBooked) {
-                        bgColor = const Color(0xFFFEE2E2);
+                        bgColor = context.isDark
+                            ? const Color(0xFF33181B)
+                            : const Color(0xFFFEE2E2);
                         borderColor = const Color(0xFFDC2626);
-                        textColor = const Color(0xFF991B1B);
+                        textColor = context.isDark
+                            ? const Color(0xFFFCA5A5)
+                            : const Color(0xFF991B1B);
                       } else if (isSelected) {
                         bgColor = AppColors.primary;
                         borderColor = AppColors.primary;
@@ -325,7 +323,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       } else {
                         bgColor = context.appColors.surface;
                         borderColor = const Color(0xFF16A34A);
-                        textColor = const Color(0xFF166534);
+                        textColor = context.isDark
+                            ? const Color(0xFF6EE7B7)
+                            : const Color(0xFF166534);
                       }
 
                       return GestureDetector(
@@ -351,11 +351,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     _selectedTimes.sort();
                                   } else {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
+                                      const SnackBar(
                                         content: Text(
-                                          _selectedTimes.length >= _maxHours
-                                              ? "Maksimal $_maxHours jam per booking."
-                                              : "Pilih jam yang berurutan dengan slot sebelumnya.",
+                                          "Maksimal $_maxHours jam per booking.",
                                         ),
                                         backgroundColor: Colors.orange,
                                       ),

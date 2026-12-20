@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
-import 'package:flutter_map/flutter_map.dart';
+import '../widgets/venue_location_picker_dialog.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -12,6 +12,7 @@ import '../constants/indonesia_regions.dart';
 import '../services/api_client.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
+import '../services/venue_geocoding_service.dart';
 import '../widgets/skeleton_loading.dart';
 import '../services/venue_application_draft_service.dart';
 
@@ -81,6 +82,10 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
   final _operatingHoursOther = TextEditingController();
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
+  final _locationSearchCtrl = TextEditingController();
+  bool _searchingLocation = false;
+  List<VenueGeocodeResult> _locationResults = const [];
+  String? _locationSearchError;
   final Set<String> _sports = {};
   final Map<String, String> _documents = {};
   final Set<String> _existingDocumentTypes = {};
@@ -168,6 +173,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       _operatingHoursOther,
       _latitude,
       _longitude,
+      _locationSearchCtrl,
     ]) {
       c.dispose();
     }
@@ -194,6 +200,7 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
       _operatingHoursOther,
       _latitude,
       _longitude,
+      _locationSearchCtrl,
     ]) {
       c.addListener(_scheduleDraftSave);
     }
@@ -1374,6 +1381,130 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
           Row(
             children: [
               Expanded(
+                child: TextField(
+                  controller: _locationSearchCtrl,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _searchInlineLocation(),
+                  decoration: InputDecoration(
+                    labelText: 'Cari Lokasi / Nama Tempat',
+                    hintText: 'Contoh: GOR Senayan, Jl. Sudirman...',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    suffixIcon: _locationSearchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () => setState(() {
+                              _locationSearchCtrl.clear();
+                              _locationResults = const [];
+                              _locationSearchError = null;
+                            }),
+                          )
+                        : null,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: _searchingLocation ? null : _searchInlineLocation,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _green,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: _searchingLocation
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Cari'),
+              ),
+            ],
+          ),
+          if (_locationSearchError != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              _locationSearchError!,
+              style: const TextStyle(fontSize: 12, color: AppColors.error),
+            ),
+          ],
+          if (_locationResults.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 180),
+              decoration: BoxDecoration(
+                color: context.appColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: context.appColors.border),
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _locationResults.length,
+                separatorBuilder: (_, _) =>
+                    Divider(height: 1, color: context.appColors.border),
+                itemBuilder: (ctx, i) {
+                  final item = _locationResults[i];
+                  return ListTile(
+                    dense: true,
+                    leading: const Icon(
+                      Icons.place_outlined,
+                      color: _green,
+                      size: 20,
+                    ),
+                    title: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    subtitle: Text(
+                      item.displayName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onTap: () {
+                      FocusScope.of(context).unfocus();
+                      setState(() {
+                        _latitude.text = item.lat.toStringAsFixed(7);
+                        _longitude.text = item.lon.toStringAsFixed(7);
+                        if (_address.text.trim().isEmpty) {
+                          _address.text = item.displayName;
+                        }
+                        _locationResults = const [];
+                        _locationSearchError = null;
+                      });
+                      _scheduleDraftSave();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Koordinat diisi: ${item.name}'),
+                          backgroundColor: _green,
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
                 child: _field(
                   _latitude,
                   'Latitude (opsional)',
@@ -1549,111 +1680,69 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
     _scheduleDraftSave();
   }
 
-  Future<void> _openMapPicker() async {
-    double? lat = double.tryParse(_latitude.text.trim());
-    double? lng = double.tryParse(_longitude.text.trim());
-    LatLng selected = (lat != null && lng != null)
-        ? LatLng(lat, lng)
-        : const LatLng(-6.200000, 106.816666); // default Jakarta
+  Future<void> _searchInlineLocation() async {
+    final query = _locationSearchCtrl.text.trim();
+    if (query.length < 2) {
+      setState(() {
+        _locationSearchError = 'Masukkan minimal 2 karakter untuk mencari lokasi.';
+        _locationResults = const [];
+      });
+      return;
+    }
+    setState(() {
+      _searchingLocation = true;
+      _locationSearchError = null;
+    });
+    try {
+      final list = await VenueGeocodingService.instance.search(
+        query: query,
+        city: _selectedCity,
+        province: _selectedProvince,
+      );
+      if (!mounted) return;
+      setState(() {
+        _searchingLocation = false;
+        _locationResults = list;
+        if (list.isEmpty) {
+          _locationSearchError =
+              'Lokasi tidak ditemukan. Coba kata kunci lain atau pilih di peta.';
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _searchingLocation = false;
+        _locationResults = const [];
+        _locationSearchError = 'Gagal mencari lokasi. Periksa koneksi internet.';
+      });
+    }
+  }
 
-    final result = await showDialog<LatLng>(
+  Future<void> _openMapPicker() async {
+    final lat = double.tryParse(_latitude.text.trim());
+    final lng = double.tryParse(_longitude.text.trim());
+    final hasInitial = lat != null && lng != null;
+    final initialPoint = hasInitial
+        ? LatLng(lat, lng)
+        : const LatLng(-6.200000, 106.816666);
+
+    final result = await showDialog<VenueLocationPickResult>(
       context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModal) {
-            return AlertDialog(
-              title: const Text('Pilih Lokasi Venue'),
-              contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-              content: SizedBox(
-                width: MediaQuery.of(ctx).size.width * 0.9,
-                height: 420,
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: FlutterMap(
-                          options: MapOptions(
-                            initialCenter: selected,
-                            initialZoom: 15,
-                            onTap: (_, point) =>
-                                setModal(() => selected = point),
-                          ),
-                          children: [
-                            TileLayer(
-                              urlTemplate:
-                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'com.arenasports.mobile',
-                            ),
-                            MarkerLayer(
-                              markers: [
-                                Marker(
-                                  point: selected,
-                                  width: 42,
-                                  height: 42,
-                                  child: const Icon(
-                                    Icons.location_pin,
-                                    color: AppColors.primary,
-                                    size: 42,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const RichAttributionWidget(
-                              attributions: [
-                                TextSourceAttribution(
-                                  'OpenStreetMap contributors',
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Lat: ${selected.latitude.toStringAsFixed(6)}, Lng: ${selected.longitude.toStringAsFixed(6)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Tap peta untuk memilih titik lokasi venue.',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Batal'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, selected),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _green,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Gunakan Lokasi'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (ctx) => VenueLocationPickerDialog(
+        initialPoint: initialPoint,
+        hasInitialCoordinates: hasInitial,
+        city: _selectedCity,
+        province: _selectedProvince,
+      ),
     );
 
     if (result == null || !mounted) return;
     setState(() {
-      _latitude.text = result.latitude.toStringAsFixed(7);
-      _longitude.text = result.longitude.toStringAsFixed(7);
+      _latitude.text = result.point.latitude.toStringAsFixed(7);
+      _longitude.text = result.point.longitude.toStringAsFixed(7);
     });
     _scheduleDraftSave();
   }
-
   List<Widget> _buildStepDocuments() {
     final needsAuth =
         _relationship == 'manager' || _relationship == 'representative';
@@ -1908,13 +1997,17 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E0),
+                    color: context.isDark
+                        ? const Color(0xFF2B2110)
+                        : const Color(0xFFFFF3E0),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Wajib',
                     style: TextStyle(
-                      color: Color(0xFFE65100),
+                      color: context.isDark
+                          ? const Color(0xFFFBBF24)
+                          : const Color(0xFFE65100),
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2114,18 +2207,26 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFF4E5),
+                      color: context.isDark
+                          ? const Color(0xFF2B2110)
+                          : const Color(0xFFFFF4E5),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Catatan Superadmin',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: context.appColors.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 4),
-                        Text(note),
+                        Text(
+                          note,
+                          style: TextStyle(color: context.appColors.textPrimary),
+                        ),
                       ],
                     ),
                   ),

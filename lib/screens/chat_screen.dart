@@ -181,7 +181,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -224,8 +224,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         Container(
                           width: 72,
                           height: 72,
-                          decoration: BoxDecoration(color: Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20)),
-                          child: Icon(Icons.lock_outline_rounded, color: Color(0xFF64748B), size: 34),
+                          decoration: BoxDecoration(color: context.appColors.surfaceMuted, borderRadius: BorderRadius.circular(20)),
+                          child: Icon(Icons.lock_outline_rounded, color: context.appColors.textSecondary, size: 34),
                         ),
                         SizedBox(height: 14),
                         Text('Chat Terkunci', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.appColors.textPrimary)),
@@ -381,7 +381,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     borderRadius: BorderRadius.circular(25),
                     borderSide: BorderSide.none,
                   ),
-                  fillColor: const Color(0xFFF4F6F8),
+                  fillColor: context.appColors.surfaceMuted,
                   filled: true,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,

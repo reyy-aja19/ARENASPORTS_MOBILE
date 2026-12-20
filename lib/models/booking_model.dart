@@ -1,4 +1,4 @@
-﻿import 'field_model.dart';
+import 'field_model.dart';
 import 'promo_model.dart';
 
 class PaymentModel {
@@ -525,6 +525,12 @@ class BookingModel {
     }
   }
 
+  bool get hasStarted {
+    final start = _startDateTime();
+    if (start == null) return false;
+    return !DateTime.now().isBefore(start);
+  }
+
   bool get hasEnded {
     final end = _endDateTime();
     if (end == null) return false;
@@ -532,6 +538,7 @@ class BookingModel {
   }
 
   BookingRescheduleModel? get pendingReschedule {
+    if (hasStarted || !isActive || isCancelled) return null;
     for (final request in rescheduleRequests) {
       if (request.isPending) return request;
     }

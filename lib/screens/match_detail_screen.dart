@@ -11,6 +11,8 @@ import '../services/match_api.dart';
 import '../utils/auth_guard.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
+import '../widgets/event_register_sheet.dart';
+import '../widgets/open_match_join_sheet.dart';
 import 'chat_screen.dart';
 import 'create_match_screen.dart';
 
@@ -143,49 +145,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       return;
     }
 
-    int? memberCount;
-    String? teamName;
-    if (match.isGroupMatch) {
-      final teamController = TextEditingController();
-      final memberController = TextEditingController(text: '1');
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Gabung Cari Lawan'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: teamController, decoration: const InputDecoration(labelText: 'Nama tim')),
-              const SizedBox(height: 10),
-              TextField(controller: memberController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah anggota')),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Gabung')),
-          ],
-        ),
-      );
-      teamName = teamController.text.trim();
-      memberCount = int.tryParse(memberController.text.trim());
-      teamController.dispose();
-      memberController.dispose();
-      if (result != true) return;
-      if (teamName.isEmpty) return;
-    } else {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Gabung Open Match'),
-          content: const Text('Gabung sebagai pemain individu?'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Gabung')),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
+    final joinInput = await showOpenMatchJoinSheet(context, match: match);
+    if (joinInput == null || !mounted) return;
+    final memberCount = joinInput.memberCount;
+    final teamName = joinInput.teamName;
 
     setState(() => _acting = true);
     try {
@@ -214,59 +177,18 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     }
     if (!mounted) return;
     final match = _match;
-    final teamController = TextEditingController();
-    final captainController = TextEditingController();
-    final phoneController = TextEditingController();
-    final membersController = TextEditingController(text: '1');
-    final notesController = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Daftar ${match.isTournament ? 'Turnamen' : 'Event'}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: teamController, decoration: const InputDecoration(labelText: 'Nama tim / peserta')),
-              TextField(controller: captainController, decoration: const InputDecoration(labelText: 'Nama kapten / PIC')),
-              TextField(controller: phoneController, decoration: const InputDecoration(labelText: 'No. WhatsApp')),
-              TextField(controller: membersController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah anggota')),
-              TextField(controller: notesController, decoration: const InputDecoration(labelText: 'Catatan')),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Daftar')),
-        ],
-      ),
-    );
-    final team = teamController.text.trim();
-    final captain = captainController.text.trim();
-    final phone = phoneController.text.trim();
-    final members = int.tryParse(membersController.text.trim()) ?? 1;
-    final notes = notesController.text.trim();
-    teamController.dispose();
-    captainController.dispose();
-    phoneController.dispose();
-    membersController.dispose();
-    notesController.dispose();
-    if (ok != true) return;
-    if (!mounted) return;
-    if (team.isEmpty || captain.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama tim dan kapten wajib diisi.')));
-      return;
-    }
+    final form = await showEventRegisterSheet(context, match: match);
+    if (form == null || !mounted) return;
 
     setState(() => _acting = true);
     try {
       final result = await MatchApi.registerEvent(
         eventId: match.id,
-        teamName: team,
-        captainName: captain,
-        captainPhone: phone,
-        memberCount: members,
-        notes: notes,
+        teamName: form.teamName,
+        captainName: form.captainName,
+        captainPhone: form.captainPhone,
+        memberCount: form.memberCount,
+        notes: form.notes,
       );
       if (!mounted) return;
       final success = result['success'] == true;
@@ -567,7 +489,11 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         top: false,
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Color(0x12000000), blurRadius: 10, offset: Offset(0, -2))]),
+          decoration: BoxDecoration(
+            color: context.appColors.surface,
+            border: Border(top: BorderSide(color: context.appColors.border)),
+            boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 10, offset: Offset(0, -2))],
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -707,7 +633,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       decoration: BoxDecoration(
         color: context.appColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Color(0xFFE7ECE9)),
+        border: Border.all(color: context.appColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -762,11 +688,36 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFDE68A))),
+                  decoration: BoxDecoration(
+                    color: context.isDark
+                        ? const Color(0xFF2B2110)
+                        : const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: context.isDark
+                          ? const Color(0xFF5C4218)
+                          : const Color(0xFFFDE68A),
+                    ),
+                  ),
                   child: Row(children: [
-                    const Icon(Icons.emoji_events_rounded, color: Color(0xFFD97706)),
+                    Icon(
+                      Icons.emoji_events_rounded,
+                      color: context.isDark
+                          ? const Color(0xFFFBBF24)
+                          : const Color(0xFFD97706),
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text('Total Hadiah: ${match.prize}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF92400E)))),
+                    Expanded(
+                      child: Text(
+                        'Total Hadiah: ${match.prize}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: context.isDark
+                              ? const Color(0xFFFDE68A)
+                              : const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
                   ]),
                 ),
               ],
@@ -787,7 +738,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       decoration: BoxDecoration(
         color: context.appColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Color(0xFFE7ECE9)),
+        border: Border.all(color: context.appColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -825,7 +776,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: const Color(0xFFF8FAF9), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: context.appColors.surfaceMuted, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
           Icon(icon, size: 18, color: AppColors.primary),

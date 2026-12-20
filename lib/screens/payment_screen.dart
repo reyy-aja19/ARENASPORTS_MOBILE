@@ -624,22 +624,36 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                       ] else ...[
                         SizedBox(height: 18),
                         Container(
-                          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF7ED),
+                            color: context.isDark
+                                ? const Color(0xFF2B2110)
+                                : const Color(0xFFFFF7ED),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFFED7AA)),
+                            border: Border.all(
+                              color: context.isDark
+                                  ? const Color(0xFF5C4218)
+                                  : const Color(0xFFFED7AA),
+                            ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.info_outline_rounded, color: Color(0xFFC2410C), size: 20),
-                              SizedBox(width: 8),
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: context.isDark
+                                    ? const Color(0xFFFBBF24)
+                                    : const Color(0xFFC2410C),
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
                                   'Status: Menunggu pembayaran di venue & konfirmasi admin venue',
                                   style: TextStyle(
-                                    color: Color(0xFF9A3412),
+                                    color: context.isDark
+                                        ? const Color(0xFFFDE68A)
+                                        : const Color(0xFF9A3412),
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12.5,
                                   ),

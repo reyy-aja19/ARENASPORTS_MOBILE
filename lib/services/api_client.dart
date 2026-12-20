@@ -2,6 +2,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import '../app_navigator.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -324,8 +326,13 @@ class ApiClient {
       decoded = null;
     }
 
-    if (response.statusCode == 401 && auth && requestToken != null) {
-      unawaited(_clearSessionIfTokenMatches(requestToken));
+    final isRoleRestricted = response.statusCode == 403 &&
+        decoded is Map<String, dynamic> &&
+        (decoded['code'] == 'ROLE_RESTRICTED' ||
+            (decoded['message']?.toString().toLowerCase().contains('pengelola') ?? false));
+
+    if ((response.statusCode == 401 && auth && requestToken != null) || isRoleRestricted) {
+      unawaited(_handleForcedLogout(requestToken, isRoleRestricted ? _errorMessage(decoded) : null));
     }
 
     if (decoded is Map<String, dynamic>) {
@@ -349,7 +356,7 @@ class ApiClient {
       return decoded;
     }
 
-    final rawMessage = decoded is Map && decoded['message'] != null
+    final rawMessage = decoded is Map<String, dynamic> && decoded['message'] != null
         ? _sanitizeError(decoded['message'].toString())
         : 'Permintaan gagal (HTTP ${response.statusCode}).';
 
@@ -364,10 +371,31 @@ class ApiClient {
 
   /// Hapus sesi hanya bila token yang ditolak server masih token aktif.
   /// Ini mencegah respons 401 lama menghapus sesi baru setelah login ulang.
-  Future<void> _clearSessionIfTokenMatches(String requestToken) async {
+  static bool _handlingForcedLogout = false;
+
+  Future<void> _handleForcedLogout(String? requestToken, String? notice) async {
     final currentToken = await SessionService.token();
-    if (currentToken == requestToken) {
-      await SessionService.clear();
+    if (requestToken != null && currentToken != null && currentToken != requestToken) {
+      return;
+    }
+    await SessionService.clear();
+    if (_handlingForcedLogout) return;
+    _handlingForcedLogout = true;
+    try {
+      final nav = appNavigatorKey.currentState;
+      final ctx = appNavigatorKey.currentContext;
+      if (nav != null) {
+        nav.pushNamedAndRemoveUntil('/login', (route) => false);
+      }
+      if (notice != null && notice.isNotEmpty && ctx != null && ctx.mounted) {
+        ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+          SnackBar(content: Text(notice), backgroundColor: Colors.red.shade700),
+        );
+      }
+    } finally {
+      Future.delayed(const Duration(seconds: 2), () {
+        _handlingForcedLogout = false;
+      });
     }
   }
 

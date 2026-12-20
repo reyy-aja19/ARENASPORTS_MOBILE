@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -808,8 +808,12 @@ class _DetailScreenState extends State<DetailScreen> {
         if (activePromos.isEmpty)
           Container(
             width: double.infinity,
-            padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: Color(0xFFF8FAF9), borderRadius: BorderRadius.circular(12), border: Border.all(color: Color(0xFFE5E7EB))),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: context.appColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: context.appColors.border),
+            ),
             child: Text('Venue ini belum memiliki promo aktif saat ini.', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
           )
         else
@@ -913,10 +917,12 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Widget _buildCourtCard(CourtModel court) {
     final imageUrl = court.imageUrl ?? _field.imageUrl;
-    final isOperate = court.operationalStatus.toLowerCase() == 'beroperasi';
-    final canBook = court.canBeBooked;
+    final venueIsOperate = _field.isOperational;
+    final isOperate = venueIsOperate && court.operationalStatus.toLowerCase() == 'beroperasi';
+    final canBook = venueIsOperate && court.canBeBooked;
     final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
         .contains(court.operationalStatus.toLowerCase());
+    final canOpenSchedule = isOperate && !isMaintenance;
 
     return SizedBox(
       width: 240,
@@ -925,11 +931,11 @@ class _DetailScreenState extends State<DetailScreen> {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFFE7ECE9)),
+          side: BorderSide(color: context.appColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: isMaintenance ? null : () => _openCourtSchedule(court),
+          onTap: canOpenSchedule ? () => _openCourtSchedule(court) : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -956,7 +962,9 @@ class _DetailScreenState extends State<DetailScreen> {
                         final label = isMaintenance
                             ? 'Perbaikan'
                             : (!isOperate
-                                ? 'Tidak Beroperasi'
+                                ? (!venueIsOperate && _field.operationalStatus.trim().isNotEmpty
+                                    ? _field.operationalStatus.trim()
+                                    : 'Tidak Beroperasi')
                                 : (availabilityStatus ?? (canBook ? 'Tersedia' : 'Penuh')));
                         final color = label == 'Tersedia'
                             ? AppColors.primary
@@ -1044,9 +1052,13 @@ class _DetailScreenState extends State<DetailScreen> {
                         width: double.infinity,
                         height: 38,
                         child: ElevatedButton(
-                          onPressed: isMaintenance ? null : () => _openCourtSchedule(court),
+                          onPressed: canOpenSchedule ? () => _openCourtSchedule(court) : null,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: isMaintenance ? Colors.grey.shade400 : AppColors.primary,
+                            backgroundColor: canOpenSchedule ? AppColors.primary : Colors.grey.shade400,
+                            disabledBackgroundColor: context.isDark
+                                ? const Color(0xFF2B3A35)
+                                : const Color(0xFFE2E8F0),
+                            disabledForegroundColor: context.appColors.textSecondary,
                             foregroundColor: Colors.white,
                             minimumSize: Size.zero,
                             padding: EdgeInsets.zero,
@@ -1054,7 +1066,13 @@ class _DetailScreenState extends State<DetailScreen> {
                             elevation: 0,
                             textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                           ),
-                          child: Text(isMaintenance ? 'Sedang Perbaikan' : 'Detail & Jadwal'),
+                          child: Text(
+                            isMaintenance
+                                ? 'Sedang Perbaikan'
+                                : (!venueIsOperate
+                                    ? 'Venue Tutup'
+                                    : (!isOperate ? 'Tidak Beroperasi' : 'Detail & Jadwal')),
+                          ),
                         ),
                       ),
                     ],
@@ -1259,7 +1277,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.55,
-                      color: Colors.grey.shade800,
+                      color: context.appColors.textPrimary,
                     ),
                   ),
                 ],
@@ -1269,7 +1287,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF4FAF6),
+                      color: context.appColors.lightGreen,
                       border: const Border(
                         left: BorderSide(color: Color(0xFF168653), width: 3),
                       ),
@@ -1278,10 +1296,12 @@ class _DetailScreenState extends State<DetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Tanggapan Pengelola Venue',
                           style: TextStyle(
-                            color: Color(0xFF166534),
+                            color: context.isDark
+                                ? const Color(0xFF6EE7B7)
+                                : const Color(0xFF166534),
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),

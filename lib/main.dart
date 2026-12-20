@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Import Screens
 import 'screens/login_screen.dart';
@@ -27,6 +27,7 @@ import 'app_navigator.dart';
 import 'firebase_options.dart';
 import 'services/deep_link_service.dart';
 import 'services/push_notification_service.dart';
+import 'services/auth_api.dart';
 import 'services/session_service.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
@@ -124,7 +125,7 @@ class MainNavigation extends StatefulWidget {
   State<MainNavigation> createState() => _MainNavigationState();
 }
 
-class _MainNavigationState extends State<MainNavigation> {
+class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObserver {
   static const int _initialIndex = 0; // Default ke Beranda (Home)
   static const Duration _pageSwitchDuration = Duration(milliseconds: 320);
   static const Curve _pageSwitchCurve = Curves.easeOutCubic;
@@ -139,6 +140,8 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _verifyUserSessionRole();
     _pageController = PageController(initialPage: _initialIndex);
     _pages = [
       KeepAlivePage(
@@ -156,9 +159,27 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     _pointRefreshSignal.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _verifyUserSessionRole();
+    }
+  }
+
+  Future<void> _verifyUserSessionRole() async {
+    try {
+      if (await SessionService.isLoggedIn()) {
+        await AuthApi.me();
+      }
+    } catch (_) {
+      // Penolakan role / 401 sudah ditangani otomatis oleh AuthApi & ApiClient.
+    }
   }
 
   void _goToProfile() {

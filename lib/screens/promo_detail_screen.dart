@@ -205,7 +205,7 @@ class _PromoDetailScreenState extends State<PromoDetailScreen> {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Color(0xFFE7ECE9))),
+      decoration: BoxDecoration(color: context.appColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.appColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         SizedBox(height: 10),

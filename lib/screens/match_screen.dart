@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -18,6 +18,8 @@ import '../widgets/skeleton_loading.dart';
 import '../widgets/scroll_fade_up.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arena_refresh_indicator.dart';
+import '../widgets/event_register_sheet.dart';
+import '../widgets/open_match_join_sheet.dart';
 import 'chat_screen.dart';
 import 'create_match_screen.dart';
 import 'match_detail_screen.dart';
@@ -709,166 +711,16 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   Future<void> _handleEventRegister(MatchModel match) async {
-    final teamCtrl = TextEditingController();
-    final captainCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final memberCtrl = TextEditingController(text: '5');
-    final notesCtrl = TextEditingController();
-    bool agree = false;
-
-    final submitted = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.appColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) {
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 16,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: context.appColors.border,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    'Daftar ${match.title}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Data tim disimpan, lalu kamu diarahkan ke WhatsApp penyelenggara.',
-                    style: TextStyle(
-                      color: context.appColors.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: teamCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Tim',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: captainCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Ketua Tim',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'WhatsApp Ketua',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: memberCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Jumlah Anggota',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: notesCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Catatan (opsional)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: agree,
-                    onChanged: (v) => setModal(() => agree = v ?? false),
-                    title: const Text(
-                      'Saya setuju data tim dibagikan ke penyelenggara dan lanjut konfirmasi via WhatsApp.',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (teamCtrl.text.trim().isEmpty ||
-                            captainCtrl.text.trim().isEmpty ||
-                            phoneCtrl.text.trim().isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Nama tim, ketua, dan WhatsApp wajib diisi.',
-                              ),
-                            ),
-                          );
-                          return;
-                        }
-                        if (!agree) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Setujui ketentuan pendaftaran terlebih dahulu.',
-                              ),
-                            ),
-                          );
-                          return;
-                        }
-                        Navigator.pop(ctx, true);
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF168653),
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('Simpan & Lanjut WhatsApp'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    if (submitted != true || !mounted) return;
+    final form = await showEventRegisterSheet(context, match: match);
+    if (form == null || !mounted) return;
     showAppLoadingDialog(context, message: 'Mendaftarkan tim...');
     final result = await MatchApi.registerEvent(
       eventId: match.id,
-      teamName: teamCtrl.text.trim(),
-      captainName: captainCtrl.text.trim(),
-      captainPhone: phoneCtrl.text.trim(),
-      memberCount: int.tryParse(memberCtrl.text.trim()) ?? 1,
-      notes: notesCtrl.text.trim(),
+      teamName: form.teamName,
+      captainName: form.captainName,
+      captainPhone: form.captainPhone,
+      memberCount: form.memberCount,
+      notes: form.notes,
     );
     if (mounted) Navigator.of(context, rootNavigator: true).pop();
     if (!mounted) return;
@@ -892,122 +744,10 @@ class _MatchScreenState extends State<MatchScreen> {
   Future<void> _handleJoin(MatchModel match) async {
     if (_joinedMatchIds.contains(match.id) || match.joined) return;
 
-    String? teamName;
-    int? memberCount;
-    if (match.isGroupMatch) {
-      final teamCtrl = TextEditingController();
-      final memberCtrl = TextEditingController(text: '1');
-      final submitted = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: context.appColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (ctx) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 16,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: context.appColors.border,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              Text(
-                'Gabung ${match.title}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Mode Cari Lawan: daftarkan tim/kelompok kamu.',
-                style: TextStyle(
-                  color: context.appColors.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: teamCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Tim/Kelompok',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: memberCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Jumlah Anggota',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () {
-                    final name = teamCtrl.text.trim();
-                    final count = int.tryParse(memberCtrl.text.trim()) ?? 0;
-                    if (name.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Nama tim/kelompok wajib diisi.'),
-                        ),
-                      );
-                      return;
-                    }
-                    if (count < 1) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Jumlah anggota tidak valid.'),
-                        ),
-                      );
-                      return;
-                    }
-                    Navigator.pop(ctx, true);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Gabung Tim'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (submitted != true || !mounted) return;
-      teamName = teamCtrl.text.trim();
-      memberCount = int.tryParse(memberCtrl.text.trim()) ?? 1;
-    } else {
-      final confirmed = await showAppConfirmDialog(
-        context,
-        title: 'Konfirmasi Join',
-        message: 'Yakin ingin bergabung ke open match "${match.title}"?',
-        icon: Icons.group_add_outlined,
-        confirmLabel: 'Ya, Gabung',
-      );
-      if (!confirmed || !mounted) return;
-    }
+    final joinInput = await showOpenMatchJoinSheet(context, match: match);
+    if (joinInput == null || !mounted) return;
+    final teamName = joinInput.teamName;
+    final memberCount = joinInput.memberCount;
 
     ScaffoldMessenger.of(context).clearSnackBars();
     showAppLoadingDialog(context, message: 'Mendaftarkan kamu...');

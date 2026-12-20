@@ -983,8 +983,16 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   }
 
   Widget _buildBookingCard() {
+    final isVenueOperational = _venue.isOperational;
+    final isCourtOperational = _court.operationalStatus.toLowerCase() == 'beroperasi';
     final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
         .contains(_court.operationalStatus.toLowerCase());
+    final isBookingBlocked = !isVenueOperational || !isCourtOperational || isMaintenance;
+    final blockedTitle = isMaintenance
+        ? 'Lapangan sedang dalam perbaikan. Jadwal tidak dapat dibooking untuk sementara.'
+        : (!isVenueOperational
+            ? 'Venue sedang tutup / tidak beroperasi sementara. Jadwal tidak dapat dibooking.'
+            : 'Lapangan sedang tidak beroperasi. Jadwal tidak dapat dibooking untuk sementara.');
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -999,25 +1007,45 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               color: context.appColors.textSecondary,
             ),
           ),
-          if (isMaintenance) ...[
+          if (isBookingBlocked) ...[
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
+                color: context.isDark
+                    ? const Color(0xFF33181B)
+                    : const Color(0xFFFEF2F2),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFECACA)),
+                border: Border.all(
+                  color: context.isDark
+                      ? const Color(0xFF6B282E)
+                      : const Color(0xFFFECACA),
+                ),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.build_circle_outlined, color: Color(0xFFDC2626), size: 18),
-                  SizedBox(width: 8),
+                  Icon(
+                    isMaintenance
+                        ? Icons.build_circle_outlined
+                        : Icons.pause_circle_outline,
+                    color: context.isDark
+                        ? const Color(0xFFF87171)
+                        : const Color(0xFFDC2626),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Lapangan sedang dalam perbaikan. Jadwal tidak dapat dibooking untuk sementara.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF991B1B), height: 1.4),
+                      blockedTitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.isDark
+                            ? const Color(0xFFFCA5A5)
+                            : const Color(0xFF991B1B),
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ],
@@ -1191,6 +1219,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           foreground = const Color(0xFF166534);
         }
 
+        final isBookingBlocked = !_venue.isOperational ||
+            _court.operationalStatus.toLowerCase() != 'beroperasi';
+
         return Material(
           color: background,
           shape: RoundedRectangleBorder(
@@ -1198,7 +1229,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             side: BorderSide(color: border, width: selected ? 2.2 : 1),
           ),
           child: InkWell(
-            onTap: booked || past ? null : () => _toggleSlot(index),
+            onTap: booked || past || isBookingBlocked ? null : () => _toggleSlot(index),
             borderRadius: BorderRadius.circular(9),
             child: Center(
               child: Text(
@@ -1519,10 +1550,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF9FAFB),
+                              color: context.appColors.surfaceMuted,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: selected ? AppColors.primary : const Color(0xFFE5E7EB),
+                                color: selected ? AppColors.primary : context.appColors.border,
                                 width: selected ? 1.6 : 1,
                               ),
                             ),
@@ -1532,19 +1563,19 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF3F4F6),
+                                    color: context.appColors.surface,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: const Icon(Icons.money_off_outlined, color: Color(0xFF6B7280)),
+                                  child: Icon(Icons.money_off_outlined, color: context.appColors.textSecondary),
                                 ),
                                 const SizedBox(width: 12),
-                                const Expanded(
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text('Tanpa voucher', style: TextStyle(fontWeight: FontWeight.w700)),
-                                      SizedBox(height: 2),
-                                      Text('Gunakan harga normal', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                                      Text('Tanpa voucher', style: TextStyle(fontWeight: FontWeight.w700, color: context.appColors.textPrimary)),
+                                      const SizedBox(height: 2),
+                                      Text('Gunakan harga normal', style: TextStyle(fontSize: 12, color: context.appColors.textSecondary)),
                                     ],
                                   ),
                                 ),
@@ -2133,9 +2164,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   }
 
   Widget _buildBottomBar() {
+    final isVenueOperational = _venue.isOperational;
+    final isCourtOperational = _court.operationalStatus.toLowerCase() == 'beroperasi';
     final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
         .contains(_court.operationalStatus.toLowerCase());
-    final ready = _selectedSlots.isNotEmpty && _court.canBeBooked && !isMaintenance;
+    final isBookingBlocked = !isVenueOperational || !isCourtOperational || isMaintenance;
+    final ready = _selectedSlots.isNotEmpty && _court.canBeBooked && !isBookingBlocked;
     final total = _displayTotalPrice;
     final original = _displayOriginalPrice;
     final hasDiscount = _promoQuote != null && _promoQuote!.discount > 0;
@@ -2207,7 +2241,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                   elevation: 0,
                 ),
                 child: Text(
-                  isMaintenance ? 'Sedang Perbaikan' : 'Lanjut Booking',
+                  isMaintenance
+                      ? 'Sedang Perbaikan'
+                      : (!isVenueOperational
+                          ? 'Venue Tutup'
+                          : (!isCourtOperational ? 'Tidak Beroperasi' : 'Lanjut Booking')),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
