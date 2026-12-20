@@ -15,6 +15,7 @@ import '../widgets/app_network_image.dart';
 import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/facility_badge.dart';
 import '../widgets/photo_gallery_screen.dart';
+import '../widgets/custom_date_picker_sheet.dart';
 import 'checkout_screen.dart';
 
 /// Detail satu lapangan sebelum booking, mengikuti halaman `court-detail`
@@ -450,11 +451,15 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final nowUtc = DateTime.now().toUtc();
+    final wib = nowUtc.add(const Duration(hours: 7));
+    final todayWib = DateTime(wib.year, wib.month, wib.day);
+
+    final picked = await CustomDatePickerSheet.show(
+      context,
       initialDate: _selectedDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
+      firstDate: todayWib,
+      lastDate: todayWib.add(const Duration(days: 30)),
     );
     if (picked == null) return;
     setState(() => _selectedDate = picked);

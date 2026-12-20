@@ -51,6 +51,11 @@ class VenueCard extends StatelessWidget {
     final reviewCount = field.reviewCount;
     final sport = field.sports.isNotEmpty ? field.sports.first : field.type;
     final isOperational = field.isOperational;
+    final isOpenNow = field.isOpenNow;
+    final showClosedBadge = !isOperational || !isOpenNow;
+    final closedLabel = !isOperational
+        ? (field.operationalStatus.trim().isNotEmpty ? field.operationalStatus.trim() : 'Tutup')
+        : 'Tutup (Di Luar Jam)';
 
     return ScrollFadeUp(
       child: Material(
@@ -104,54 +109,62 @@ class VenueCard extends StatelessWidget {
                       child: Row(
                         children: [
                           if (field.hasActivePromo)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                (field.promoLabel ?? '').trim().isNotEmpty
-                                    ? 'PROMO - ${field.promoLabel}'
-                                    : 'PROMO',
-                                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  (field.promoLabel ?? '').trim().isNotEmpty
+                                      ? 'PROMO - ${field.promoLabel}'
+                                      : 'PROMO',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
+                                ),
                               ),
                             ),
-                          Spacer(),
-                          if (!isOperational)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: field.operationalStatus.toLowerCase().contains('perbaikan')
-                                    ? Colors.orange.shade700
-                                    : const Color(0xFFDC2626),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    field.operationalStatus.toLowerCase().contains('perbaikan')
-                                        ? Icons.build_circle_outlined
-                                        : Icons.pause_circle_outline,
-                                    size: 11,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    field.operationalStatus.trim().isNotEmpty
-                                        ? field.operationalStatus.trim()
-                                        : 'Tutup',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
+                          const Spacer(),
+                          if (showClosedBadge)
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: field.operationalStatus.toLowerCase().contains('perbaikan')
+                                      ? Colors.orange.shade700
+                                      : (isOpenNow ? const Color(0xFFDC2626) : Colors.orange.shade700),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      field.operationalStatus.toLowerCase().contains('perbaikan')
+                                          ? Icons.build_circle_outlined
+                                          : Icons.pause_circle_outline,
+                                      size: 11,
                                       color: Colors.white,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        closedLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             )
                           else if (distance != null)
@@ -350,32 +363,26 @@ class VenueCard extends StatelessWidget {
                       width: double.infinity,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: isOperational
+                        color: !showClosedBadge
                             ? context.appColors.lightGreen
-                            : (context.isDark
-                                ? const Color(0xFF3A1D1D)
-                                : const Color(0xFFFEE2E2)),
+                            : (isOpenNow
+                                ? (context.isDark ? const Color(0xFF3A1D1D) : const Color(0xFFFEE2E2))
+                                : (context.isDark ? const Color(0xFF3A2A12) : const Color(0xFFFFF7ED))),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            isOperational
-                                ? 'Detail'
-                                : (field.operationalStatus.trim().isNotEmpty
-                                    ? field.operationalStatus.trim()
-                                    : 'Tutup'),
+                            !showClosedBadge ? 'Detail' : closedLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: isOperational
+                              color: !showClosedBadge
                                   ? AppColors.primary
-                                  : (context.isDark
-                                      ? const Color(0xFFFCA5A5)
-                                      : const Color(0xFFB91C1C)),
+                                  : (isOpenNow ? const Color(0xFFB91C1C) : const Color(0xFFB45309)),
                             ),
                           ),
                           if (isOperational) ...[

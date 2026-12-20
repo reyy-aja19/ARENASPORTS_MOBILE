@@ -46,31 +46,40 @@ class _DetailScreenState extends State<DetailScreen> {
     _loadDetail();
   }
 
-  String _todayWibDate() {
-    final nowUtc = DateTime.now().toUtc();
-    final wib = nowUtc.add(const Duration(hours: 7));
-    final y = wib.year.toString().padLeft(4, '0');
-    final m = wib.month.toString().padLeft(2, '0');
-    final d = wib.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
+
+
+  String _normalizeAvailabilityLabel(String raw) {
+    final s = raw.trim();
+    if (s.isEmpty) return 'Tersedia';
+    final low = s.toLowerCase();
+    if (low == 'tersedia' || low == 'beroperasi') return 'Tersedia';
+    if (low == 'penuh') return 'Penuh';
+    if (low == 'tutup' || low.contains('tutup')) return 'Tutup';
+    if (low == 'perbaikan') return 'Perbaikan';
+    if (low == 'perawatan') return 'Perawatan';
+    if (low == 'maintenance') return 'Maintenance';
+    return s;
   }
 
   Future<void> _loadCourtAvailability(List<CourtModel> courts) async {
-    if (courts.isEmpty) return;
-    final date = _todayWibDate();
+    final date = DateTime.now();
+    final dateStr =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+    // Seed dari payload backend (sudah mempertimbangkan WIB/jam operasional).
+    for (final court in courts) {
+      _courtAvailabilityStatus[court.id] = _normalizeAvailabilityLabel(court.availabilityStatus);
+    }
+    if (mounted) setState(() {});
+
     await Future.wait(courts.map((court) async {
-      if (!court.canBeBooked) {
-        if (!mounted) return;
-        setState(() {
-          _courtAvailabilityStatus[court.id] =
-              court.operationalStatus.toLowerCase() == 'beroperasi'
-                  ? 'Penuh'
-                  : court.operationalStatus;
-        });
+      final base = _normalizeAvailabilityLabel(court.availabilityStatus);
+      // Status final non-slot (tutup/perbaikan/perawatan) jangan dioverride jadi Penuh.
+      if (const {'Tutup', 'Perbaikan', 'Perawatan', 'Maintenance'}.contains(base)) {
         return;
       }
       try {
-        final availability = await ApiService.instance.availability(court.id, date);
+        final availability = await ApiService.instance.availability(court.id, dateStr);
         final hasAvailable = availability.slots.any((s) => s.available);
         final status = hasAvailable ? 'Tersedia' : 'Penuh';
         if (!mounted) return;
@@ -78,7 +87,7 @@ class _DetailScreenState extends State<DetailScreen> {
           _courtAvailabilityStatus[court.id] = status;
         });
       } catch (_) {
-        // Fallback ke status statis bila endpoint gagal.
+        // Fallback ke status dari API payload.
       }
     }));
   }
@@ -184,7 +193,10 @@ class _DetailScreenState extends State<DetailScreen> {
         ? courtNumbers.sublist(firstRowCount)
         : <int>[];
 
-    final isOperational = _field.isOperational;
+    final isOpenNow = _field.isOpenNow;
+    final venueStatusLabel = _field.liveOperationalLabel?.trim().isNotEmpty == true
+        ? _field.liveOperationalLabel!.trim()
+        : (isOpenNow ? 'Buka Sekarang' : 'Tutup (Di Luar Jam Operasional)');
 
     return Scaffold(
       backgroundColor: context.appColors.background,
@@ -238,14 +250,14 @@ class _DetailScreenState extends State<DetailScreen> {
                       child: BackButton(color: context.appColors.textPrimary),
                     ),
                   ),
-                  // Badge Status Operasional
+                  // Badge Status Operasional (real-time WIB)
                   Positioned(
                     top: 16,
                     right: 15,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: isOperational ? AppColors.primary : Colors.amber.shade800,
+                        color: isOpenNow ? AppColors.primary : Colors.orange.shade700,
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: const [
                           BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
@@ -255,13 +267,13 @@ class _DetailScreenState extends State<DetailScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            isOperational ? Icons.check_circle_outline : Icons.pause_circle_outline,
+                            isOpenNow ? Icons.check_circle_outline : Icons.pause_circle_outline,
                             size: 13,
                             color: context.appColors.surface,
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _field.operationalStatus,
+                            venueStatusLabel,
                             style: TextStyle(
                               color: context.appColors.surface,
                               fontSize: 11,
@@ -375,10 +387,10 @@ class _DetailScreenState extends State<DetailScreen> {
                           foreground: Color(0xFF334155),
                         ),
                         _infoPill(
-                          icon: _field.isOperational ? Icons.check_circle_outline : Icons.pause_circle_outline,
-                          label: _field.operationalStatus,
-                          background: _field.isOperational ? context.appColors.lightGreen : Color(0xFFFFF7ED),
-                          foreground: _field.isOperational ? const Color(0xFF166534) : const Color(0xFF9A3412),
+                          icon: isOpenNow ? Icons.check_circle_outline : Icons.pause_circle_outline,
+                          label: venueStatusLabel,
+                          background: isOpenNow ? context.appColors.lightGreen : const Color(0xFFFFF7ED),
+                          foreground: isOpenNow ? const Color(0xFF166534) : const Color(0xFF9A3412),
                         ),
                       ],
                     ),
@@ -818,7 +830,7 @@ class _DetailScreenState extends State<DetailScreen> {
           )
         else
           SizedBox(
-            height: 168,
+            height: 180,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: activePromos.length,
@@ -918,10 +930,15 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget _buildCourtCard(CourtModel court) {
     final imageUrl = court.imageUrl ?? _field.imageUrl;
     final venueIsOperate = _field.isOperational;
-    final isOperate = venueIsOperate && court.operationalStatus.toLowerCase() == 'beroperasi';
-    final canBook = venueIsOperate && court.canBeBooked;
+    final venueIsOpenNow = _field.isOpenNow;
+    final courtIsOperate = court.operationalStatus.toLowerCase() == 'beroperasi';
+    final isOperate = venueIsOperate && courtIsOperate;
     final isMaintenance = const {'perbaikan', 'perawatan', 'maintenance'}
         .contains(court.operationalStatus.toLowerCase());
+    final availabilityLabel = _normalizeAvailabilityLabel(
+      _courtAvailabilityStatus[court.id] ?? court.availabilityStatus,
+    );
+    final isClosedNow = availabilityLabel == 'Tutup' || (!venueIsOpenNow && !isMaintenance);
     final canOpenSchedule = isOperate && !isMaintenance;
 
     return SizedBox(
@@ -958,19 +975,23 @@ class _DetailScreenState extends State<DetailScreen> {
                     right: 10,
                     child: Builder(
                       builder: (context) {
-                        final availabilityStatus = _courtAvailabilityStatus[court.id];
                         final label = isMaintenance
-                            ? 'Perbaikan'
-                            : (!isOperate
-                                ? (!venueIsOperate && _field.operationalStatus.trim().isNotEmpty
+                            ? (court.operationalStatus.trim().isEmpty ? 'Perbaikan' : court.operationalStatus.trim())
+                            : (!venueIsOperate
+                                ? (_field.operationalStatus.trim().isNotEmpty
                                     ? _field.operationalStatus.trim()
                                     : 'Tidak Beroperasi')
-                                : (availabilityStatus ?? (canBook ? 'Tersedia' : 'Penuh')));
-                        final color = label == 'Tersedia'
+                                : (!courtIsOperate
+                                    ? (court.operationalStatus.trim().isNotEmpty
+                                        ? court.operationalStatus.trim()
+                                        : 'Tidak Beroperasi')
+                                    : availabilityLabel));
+                        final low = label.toLowerCase();
+                        final isTersedia = low == 'tersedia';
+                        final isWarn = low == 'penuh' || low == 'tutup' || low.contains('tutup');
+                        final color = isTersedia
                             ? AppColors.primary
-                            : (label == 'Penuh' || label == 'Perbaikan')
-                                ? Colors.orange.shade700
-                                : Colors.red.shade700;
+                            : (isWarn ? Colors.orange.shade700 : Colors.red.shade700);
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
@@ -1028,19 +1049,35 @@ class _DetailScreenState extends State<DetailScreen> {
                       Row(
                         children: [
                           Icon(
-                            isMaintenance ? Icons.build_circle_outlined : (isOperate ? Icons.check_circle : Icons.cancel),
+                            isMaintenance
+                                ? Icons.build_circle_outlined
+                                : (isClosedNow
+                                    ? Icons.cancel
+                                    : (isOperate ? Icons.check_circle : Icons.cancel)),
                             size: 14,
-                            color: isMaintenance ? Colors.orange.shade700 : (isOperate ? AppColors.primary : Colors.red.shade700),
+                            color: isMaintenance
+                                ? Colors.orange.shade700
+                                : (isClosedNow
+                                    ? Colors.orange.shade700
+                                    : (isOperate ? AppColors.primary : Colors.red.shade700)),
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              isMaintenance ? 'Sedang Perbaikan' : (isOperate ? 'Beroperasi' : 'Tidak Beroperasi'),
+                              isMaintenance
+                                  ? 'Sedang Perbaikan'
+                                  : (isClosedNow
+                                      ? 'Tutup (Di Luar Jam)'
+                                      : (isOperate ? 'Buka Sekarang' : 'Tidak Beroperasi')),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isMaintenance ? Colors.orange.shade700 : (isOperate ? AppColors.primary : Colors.red.shade700),
+                                color: isMaintenance
+                                    ? Colors.orange.shade700
+                                    : (isClosedNow
+                                        ? Colors.orange.shade700
+                                        : (isOperate ? AppColors.primary : Colors.red.shade700)),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

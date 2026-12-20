@@ -93,6 +93,8 @@ class FieldModel {
   final String? description;
   final String status;
   final String operationalStatus;
+  final bool isOpenNow;
+  final String? liveOperationalLabel;
   final String? managedBy;
   final String? companyName;
   final String? entityType;
@@ -130,6 +132,8 @@ class FieldModel {
     this.description,
     this.status = 'Aktif',
     this.operationalStatus = 'Beroperasi',
+    this.isOpenNow = true,
+    this.liveOperationalLabel,
     this.managedBy,
     this.companyName,
     this.entityType,
@@ -330,6 +334,12 @@ class FieldModel {
       description: _string(json['description']),
       status: _string(json['status']) ?? 'Aktif',
       operationalStatus: _string(json['operational_status']) ?? 'Beroperasi',
+      isOpenNow: json['is_open_now'] is bool
+          ? json['is_open_now'] as bool
+          : (json['is_open_now'] == null
+              ? ((_string(json['operational_status']) ?? 'Beroperasi').toLowerCase() == 'beroperasi')
+              : json['is_open_now'].toString() == '1' || json['is_open_now'].toString().toLowerCase() == 'true'),
+      liveOperationalLabel: _string(json['live_operational_label']),
       managedBy: _string(json['managed_by']),
       companyName: _string(json['company_name']),
       entityType: _string(json['entity_type']),
@@ -375,6 +385,8 @@ class FieldModel {
     'description': description,
     'status': status,
     'operational_status': operationalStatus,
+    'is_open_now': isOpenNow,
+    'live_operational_label': liveOperationalLabel,
     'managed_by': managedBy,
     'company_name': companyName,
     'entity_type': entityType,
@@ -412,6 +424,10 @@ class CourtModel {
   final String description;
   final String status;
   final String operationalStatus;
+  final String availabilityStatus;
+  final bool isAvailableNow;
+  final int availableSlotsToday;
+  final String? availabilityReason;
   final bool isBookable;
   final double rating;
   final int reviewCount;
@@ -437,6 +453,10 @@ class CourtModel {
     required this.description,
     this.status = 'Tersedia',
     this.operationalStatus = 'Beroperasi',
+    this.availabilityStatus = 'Tersedia',
+    this.isAvailableNow = true,
+    this.availableSlotsToday = 0,
+    this.availabilityReason,
     this.isBookable = true,
     this.rating = 0,
     this.reviewCount = 0,
@@ -490,6 +510,17 @@ class CourtModel {
         ? json['is_bookable'] as bool
         : (json['status']?.toString().toLowerCase() == 'tersedia');
 
+    final operationalStatus = _string(json['operational_status']) ?? 'Beroperasi';
+    final availabilityStatus = _string(json['availability_status']) ??
+        (operationalStatus.toLowerCase() == 'beroperasi'
+            ? (_string(json['status']) ?? 'Tersedia')
+            : operationalStatus);
+    final isAvailableNow = json['is_available'] is bool
+        ? json['is_available'] as bool
+        : (json['is_available'] == null
+            ? availabilityStatus.toLowerCase() == 'tersedia'
+            : json['is_available'].toString() == '1' || json['is_available'].toString().toLowerCase() == 'true');
+
     return CourtModel(
       id: _int(json['id']),
       number: fallbackNumber,
@@ -506,7 +537,11 @@ class CourtModel {
       description:
           _string(json['description']) ?? 'Detail lapangan belum tersedia.',
       status: _string(json['status']) ?? 'Tersedia',
-      operationalStatus: _string(json['operational_status']) ?? 'Beroperasi',
+      operationalStatus: operationalStatus,
+      availabilityStatus: availabilityStatus,
+      isAvailableNow: isAvailableNow,
+      availableSlotsToday: _int(json['available_slots_today']),
+      availabilityReason: _string(json['availability_reason']),
       isBookable: isBookableVal,
       rating: _double(json['rating_average'] ?? json['rating']) ?? 0,
       reviewCount: _int(json['review_count']),
@@ -528,6 +563,10 @@ class CourtModel {
     'review_count': reviewCount,
     'status': status,
     'operational_status': operationalStatus,
+    'availability_status': availabilityStatus,
+    'is_available': isAvailableNow,
+    'available_slots_today': availableSlotsToday,
+    'availability_reason': availabilityReason,
     'is_bookable': isBookable,
     'description': description,
     'image_url': imageUrl,
