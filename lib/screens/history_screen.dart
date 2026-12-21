@@ -189,8 +189,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ? int.tryParse(closingParts[1])
           : 0;
       if (closeHour != null && closeMinute != null) {
-        final endMinutes = endHour * 60 + endMinute;
-        final closeMinutes = closeHour * 60 + closeMinute;
+        final opening = availability.opening.trim();
+        final openParts = opening.split(':');
+        final openHour = openParts.isNotEmpty ? int.tryParse(openParts[0]) : null;
+        final openMinute = openParts.length > 1 ? (int.tryParse(openParts[1]) ?? 0) : 0;
+        final openMinutes = (openHour ?? 0) * 60 + openMinute;
+
+        var endMinutes = endHour * 60 + endMinute;
+        var closeMinutes = closeHour * 60 + closeMinute;
+
+        // 00:00 = tutup akhir hari (24:00). Jika tutup <= buka, anggap lintas hari.
+        if (closeMinutes == 0) {
+          closeMinutes = 24 * 60;
+        } else if (openHour != null && closeMinutes <= openMinutes) {
+          closeMinutes += 24 * 60;
+        }
+
+        // Normalisasi end time untuk venue lintas hari (00:00/01:00).
+        if (endMinutes == 0 && closeMinutes >= 24 * 60) {
+          endMinutes = 24 * 60;
+        } else if (openHour != null && closeMinutes > 24 * 60 && endMinutes < openMinutes) {
+          endMinutes += 24 * 60;
+        }
+
         if (endMinutes >= closeMinutes) {
           return 'Tidak bisa perpanjang: jam operasional venue sudah tutup (${availability.closing}).';
         }
@@ -2479,19 +2500,101 @@ class _HistoryScreenState extends State<HistoryScreen> {
               selectedStart.hour * 60 + selectedStart.minute + booking.hours * 60;
           final endLabel =
               '${two((endTotal ~/ 60) % 24)}:${two(endTotal % 60)}';
+          final colors = context.appColors;
+          final dateLabel = '${selectedDate.year}-${two(selectedDate.month)}-${two(selectedDate.day)}';
+
+          Widget pickerCard({
+            required IconData icon,
+            required String label,
+            required String value,
+            required VoidCallback? onTap,
+          }) {
+            return Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Ink(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(icon, color: AppColors.primary, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: TextStyle(fontSize: 11, color: colors.textSecondary, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 2),
+                            Text(value, style: TextStyle(fontSize: 14, color: colors.textPrimary, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: colors.textSecondary),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+
           return AlertDialog(
+            backgroundColor: colors.surface,
+            surfaceTintColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: colors.border),
             ),
+            titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
+            contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             title: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.calendar_month_rounded, color: AppColors.primary),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Reschedule Booking',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: const Icon(Icons.calendar_month_rounded, color: AppColors.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Reschedule Booking',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: colors.textPrimary),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Pilih tanggal dan jam baru dengan durasi yang sama (${booking.hours} jam).',
+                        style: TextStyle(fontSize: 12, color: colors.textSecondary, height: 1.35),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: submitting ? null : () => Navigator.pop(dialogContext, false),
+                  icon: Icon(Icons.close_rounded, color: colors.textSecondary),
+                  tooltip: 'Tutup',
                 ),
               ],
             ),
@@ -2504,46 +2607,45 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.06),
+                      color: colors.surfaceMuted,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
+                      border: Border.all(color: colors.border),
                     ),
-                    child: Column(
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Ketentuan Reschedule',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.appColors.textPrimary),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Jadwal Saat Ini', style: TextStyle(fontSize: 11, color: colors.textSecondary, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${booking.bookingDate} • ${booking.timeLabel}',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: colors.textPrimary),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '• Durasi wajib sama: ${booking.hours} jam (sesuai booking awal).\n'
-                          '• Jam tujuan wajib dalam jam operasional venue (WIB).\n'
-                          '• Hanya bisa diajukan sebelum jadwal bermain dimulai (WIB).\n'
-                          '• Slot tujuan harus masih tersedia dan belum dibooking pengguna lain.\n'
-                          '• Jadwal lama tetap berlaku sampai admin menyetujui.',
-                          style: TextStyle(fontSize: 11.5, height: 1.45, color: context.appColors.textSecondary),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${booking.hours} jam',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Jadwal saat ini: ${booking.bookingDate} • ${booking.timeLabel} (${booking.hours} jam)',
-                    style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.event_rounded,
-                      color: AppColors.primary,
-                    ),
-                    title: const Text('Tanggal Baru'),
-                    subtitle: Text(
-                      '${selectedDate.year}-${two(selectedDate.month)}-${two(selectedDate.day)}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                  const SizedBox(height: 14),
+                  pickerCard(
+                    icon: Icons.event_rounded,
+                    label: 'Tanggal Baru',
+                    value: dateLabel,
                     onTap: submitting
                         ? null
                         : () async {
@@ -2551,9 +2653,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               context: dialogContext,
                               initialDate: selectedDate,
                               firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(
-                                const Duration(days: 365),
-                              ),
+                              lastDate: DateTime.now().add(const Duration(days: 365)),
                             );
                             if (picked != null) {
                               setDialogState(() {
@@ -2563,15 +2663,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             }
                           },
                   ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.schedule_rounded,
-                      color: AppColors.primary,
-                    ),
-                    title: const Text('Jam Mulai'),
-                    subtitle: Text('$startLabel - $endLabel'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                  const SizedBox(height: 10),
+                  pickerCard(
+                    icon: Icons.schedule_rounded,
+                    label: 'Jam Mulai',
+                    value: '$startLabel - $endLabel',
                     onTap: submitting
                         ? null
                         : () async {
@@ -2587,136 +2683,138 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             }
                           },
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 12),
                   TextField(
                     enabled: !submitting,
                     maxLength: 1000,
-                    maxLines: 2,
+                    maxLines: 3,
                     onChanged: (value) => note = value,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Catatan (opsional)',
                       hintText: 'Contoh: ada keperluan mendadak',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  Text(
-                    'Durasi reschedule harus sama dengan booking awal (${booking.hours} jam). Jadwal berubah setelah disetujui admin venue.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.35,
-                      color: context.appColors.textSecondary,
+                      alignLabelWithHint: true,
+                      filled: true,
+                      fillColor: colors.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: colors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+                      ),
                     ),
                   ),
                   if (errorText != null) ...[
                     const SizedBox(height: 8),
                     Text(
                       errorText!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFDC2626),
-                      ),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626), fontWeight: FontWeight.w600),
                     ),
                   ],
                 ],
               ),
             ),
             actions: [
-              TextButton(
-                onPressed: submitting
-                    ? null
-                    : () => Navigator.pop(dialogContext, false),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: submitting
-                    ? null
-                    : () async {
-                        final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
-                        final todayWib = DateTime(nowWib.year, nowWib.month, nowWib.day);
-                        final dateOnly = DateTime(
-                          selectedDate.year,
-                          selectedDate.month,
-                          selectedDate.day,
-                        );
-                        final startMinutes =
-                            selectedStart.hour * 60 + selectedStart.minute;
-                        final nowWibMinutes = nowWib.hour * 60 + nowWib.minute;
-                        if (dateOnly.isBefore(todayWib)) {
-                          setDialogState(
-                            () => errorText =
-                                'Tanggal dan jam tujuan reschedule sudah lewat. Silakan pilih waktu yang akan datang.',
-                          );
-                          return;
-                        }
-                        if (dateOnly == todayWib && startMinutes <= nowWibMinutes) {
-                          setDialogState(
-                            () => errorText =
-                                'Tanggal dan jam tujuan reschedule sudah lewat. Silakan pilih waktu yang akan datang.',
-                          );
-                          return;
-                        }
-                        if (endTotal <= startMinutes ||
-                            endTotal > 24 * 60) {
-                          setDialogState(
-                            () => errorText =
-                                'Jam yang dipilih tidak sesuai dengan durasi booking awal Anda (${booking.hours} jam). Silakan pilih rentang waktu selama ${booking.hours} jam.',
-                          );
-                          return;
-                        }
-                        setDialogState(() {
-                          submitting = true;
-                          errorText = null;
-                        });
-                        try {
-                          final dateText =
-                              '${selectedDate.year}-${two(selectedDate.month)}-${two(selectedDate.day)}';
-                          await ApiService.instance.requestReschedule(
-                            booking.id,
-                            requestedDate: dateText,
-                            requestedStartTime: startLabel,
-                            requestedEndTime: endLabel,
-                            note: note,
-                          );
-                          if (dialogContext.mounted) {
-                            Navigator.pop(dialogContext, true);
-                          }
-                        } on ApiException catch (e) {
-                          if (dialogContext.mounted) {
-                            setDialogState(() {
-                              submitting = false;
-                              errorText = e.message;
-                            });
-                          }
-                        } catch (_) {
-                          if (dialogContext.mounted) {
-                            setDialogState(() {
-                              submitting = false;
-                              errorText =
-                                  'Gagal mengirim pengajuan reschedule. Coba lagi.';
-                            });
-                          }
-                        }
-                      },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: submitting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Ajukan Reschedule',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: submitting ? null : () => Navigator.pop(dialogContext, false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.textPrimary,
+                        side: BorderSide(color: colors.border),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
+                              final todayWib = DateTime(nowWib.year, nowWib.month, nowWib.day);
+                              final dateOnly = DateTime(
+                                selectedDate.year,
+                                selectedDate.month,
+                                selectedDate.day,
+                              );
+                              final startMinutes = selectedStart.hour * 60 + selectedStart.minute;
+                              final nowWibMinutes = nowWib.hour * 60 + nowWib.minute;
+                              if (dateOnly.isBefore(todayWib)) {
+                                setDialogState(
+                                  () => errorText = 'Tanggal dan jam tujuan reschedule sudah lewat. Silakan pilih waktu yang akan datang.',
+                                );
+                                return;
+                              }
+                              if (dateOnly == todayWib && startMinutes <= nowWibMinutes) {
+                                setDialogState(
+                                  () => errorText = 'Tanggal dan jam tujuan reschedule sudah lewat. Silakan pilih waktu yang akan datang.',
+                                );
+                                return;
+                              }
+                              if (endTotal <= startMinutes || endTotal > 24 * 60) {
+                                setDialogState(
+                                  () => errorText = 'Jam yang dipilih tidak sesuai dengan durasi booking awal Anda (${booking.hours} jam). Silakan pilih rentang waktu selama ${booking.hours} jam.',
+                                );
+                                return;
+                              }
+                              setDialogState(() {
+                                submitting = true;
+                                errorText = null;
+                              });
+                              try {
+                                final dateText = '${selectedDate.year}-${two(selectedDate.month)}-${two(selectedDate.day)}';
+                                await ApiService.instance.requestReschedule(
+                                  booking.id,
+                                  requestedDate: dateText,
+                                  requestedStartTime: startLabel,
+                                  requestedEndTime: endLabel,
+                                  note: note,
+                                );
+                                if (dialogContext.mounted) {
+                                  Navigator.pop(dialogContext, true);
+                                }
+                              } on ApiException catch (e) {
+                                if (dialogContext.mounted) {
+                                  setDialogState(() {
+                                    submitting = false;
+                                    errorText = e.message;
+                                  });
+                                }
+                              } catch (_) {
+                                if (dialogContext.mounted) {
+                                  setDialogState(() {
+                                    submitting = false;
+                                    errorText = 'Gagal mengirim pengajuan reschedule. Coba lagi.';
+                                  });
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.55),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      child: submitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Text('Ajukan Reschedule', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ],
               ),
             ],
           );
@@ -2770,8 +2868,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ? int.tryParse(closingParts[1]) ?? 0
         : 0;
     if (closeHour != null) {
+      final openingParts = availability.opening.trim().split(':');
+      final openHour = openingParts.isNotEmpty ? int.tryParse(openingParts[0]) : null;
+      final openMinute = openingParts.length > 1 ? (int.tryParse(openingParts[1]) ?? 0) : 0;
+      final openTotal = (openHour ?? 0) * 60 + openMinute;
+      final closeTotal = closeHour * 60 + closeMinute;
+
+      var closeDay = 1;
+      var closeH = closeHour;
+      var closeM = closeMinute;
+      // 00:00 = tutup akhir hari (24:00). Jika tutup <= buka, anggap lintas hari.
+      if (closeTotal == 0) {
+        closeDay = 2;
+        closeH = 0;
+        closeM = 0;
+      } else if (openHour != null && closeTotal <= openTotal) {
+        closeDay = 2;
+      }
+
       final requestedEnd = DateTime(2000, 1, 1, endHour + hours, endMinute);
-      final closingTime = DateTime(2000, 1, 1, closeHour, closeMinute);
+      final closingTime = DateTime(2000, 1, closeDay, closeH, closeM);
       if (requestedEnd.isAfter(closingTime)) {
         return 'Tidak bisa perpanjang $hours jam karena melebihi jam tutup venue (${availability.closing}).';
       }
