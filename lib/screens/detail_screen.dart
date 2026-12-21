@@ -60,11 +60,26 @@ class _DetailScreenState extends State<DetailScreen> {
     if (low == 'maintenance') return 'Maintenance';
     return s;
   }
+  DateTime _nowWib() => DateTime.now().toUtc().add(const Duration(hours: 7));
+
+  int _toMinutes(String time) {
+    final parts = time.split(':');
+    final hour = int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? 0;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    return hour * 60 + minute;
+  }
+
+  bool _isPastSlotWib(String startTime, DateTime nowWib) {
+    final slotMinutes = _toMinutes(startTime);
+    final nowMinutes = nowWib.hour * 60 + nowWib.minute;
+    // Jam sudah lewat / sedang berjalan dianggap lewat (WIB).
+    return slotMinutes <= nowMinutes;
+  }
 
   Future<void> _loadCourtAvailability(List<CourtModel> courts) async {
-    final date = DateTime.now();
+    final nowWib = _nowWib();
     final dateStr =
-        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+        '${nowWib.year}-${nowWib.month.toString().padLeft(2, '0')}-${nowWib.day.toString().padLeft(2, '0')}';
 
     // Seed dari payload backend (sudah mempertimbangkan WIB/jam operasional).
     for (final court in courts) {
@@ -80,8 +95,32 @@ class _DetailScreenState extends State<DetailScreen> {
       }
       try {
         final availability = await ApiService.instance.availability(court.id, dateStr);
-        final hasAvailable = availability.slots.any((s) => s.available);
-        final status = hasAvailable ? 'Tersedia' : 'Penuh';
+        final slots = availability.slots;
+        final nowMinutes = nowWib.hour * 60 + nowWib.minute;
+        final openMinutes = _toMinutes(availability.opening);
+        var closeMinutes = _toMinutes(availability.closing);
+        if (closeMinutes <= openMinutes) {
+          closeMinutes = closeMinutes == 0 ? 24 * 60 : closeMinutes + (24 * 60);
+        }
+        final isPastClose = nowMinutes >= closeMinutes;
+
+        final hasAvailable = slots.any((s) => s.available && !_isPastSlotWib(s.startTime, nowWib));
+        final hasBookedFuture = slots.any((s) => !s.available && !_isPastSlotWib(s.startTime, nowWib));
+        final hasPassed = slots.any((s) => _isPastSlotWib(s.startTime, nowWib));
+
+        final String status;
+        if (hasAvailable) {
+          status = 'Tersedia';
+        } else if (hasBookedFuture) {
+          // Slot masa depan memang terbooking semua.
+          status = 'Penuh';
+        } else if (hasPassed || isPastClose || slots.isEmpty) {
+          // Semua slot hari ini sudah lewat / jam operasional sudah selesai.
+          status = 'Tutup';
+        } else {
+          status = 'Penuh';
+        }
+
         if (!mounted) return;
         setState(() {
           _courtAvailabilityStatus[court.id] = status;
@@ -981,10 +1020,13 @@ class _DetailScreenState extends State<DetailScreen> {
                                     : availabilityLabel));
                         final low = label.toLowerCase();
                         final isTersedia = low == 'tersedia';
-                        final isWarn = low == 'penuh' || low == 'tutup' || low.contains('tutup');
+                        final isPenuh = low == 'penuh';
+                        final isTutup = low == 'tutup' || low.contains('tutup');
                         final color = isTersedia
                             ? AppColors.primary
-                            : (isWarn ? Colors.orange.shade700 : Colors.red.shade700);
+                            : (isPenuh
+                                ? Colors.orange.shade700
+                                : (isTutup ? Colors.grey.shade600 : Colors.red.shade700));
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
@@ -1044,33 +1086,41 @@ class _DetailScreenState extends State<DetailScreen> {
                           Icon(
                             isMaintenance
                                 ? Icons.build_circle_outlined
-                                : (isClosedNow
-                                    ? Icons.cancel
-                                    : (isOperate ? Icons.check_circle : Icons.cancel)),
+                                : (availabilityLabel == 'Tutup'
+                                    ? Icons.schedule_rounded
+                                    : (isClosedNow
+                                        ? Icons.cancel
+                                        : (isOperate ? Icons.check_circle : Icons.cancel))),
                             size: 14,
                             color: isMaintenance
                                 ? Colors.orange.shade700
-                                : (isClosedNow
-                                    ? Colors.orange.shade700
-                                    : (isOperate ? AppColors.primary : Colors.red.shade700)),
+                                : (availabilityLabel == 'Tutup'
+                                    ? Colors.grey.shade600
+                                    : (isClosedNow
+                                        ? Colors.orange.shade700
+                                        : (isOperate ? AppColors.primary : Colors.red.shade700))),
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               isMaintenance
                                   ? 'Sedang Perbaikan'
-                                  : (isClosedNow
-                                      ? 'Tutup (Di Luar Jam)'
-                                      : (isOperate ? 'Buka Sekarang' : 'Tidak Beroperasi')),
+                                  : (availabilityLabel == 'Tutup'
+                                      ? 'Jadwal Hari Ini Selesai'
+                                      : (isClosedNow
+                                          ? 'Tutup (Di Luar Jam)'
+                                          : (isOperate ? 'Buka Sekarang' : 'Tidak Beroperasi'))),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isMaintenance
                                     ? Colors.orange.shade700
-                                    : (isClosedNow
-                                        ? Colors.orange.shade700
-                                        : (isOperate ? AppColors.primary : Colors.red.shade700)),
+                                    : (availabilityLabel == 'Tutup'
+                                        ? Colors.grey.shade600
+                                        : (isClosedNow
+                                            ? Colors.orange.shade700
+                                            : (isOperate ? AppColors.primary : Colors.red.shade700))),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
