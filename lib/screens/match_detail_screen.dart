@@ -458,15 +458,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                               const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
                             ],
                           ),
-                          if (_mapsUrl(match) != null)
-                            Positioned.fill(
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () => _openExternal(_mapsUrl(match)),
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                     ),

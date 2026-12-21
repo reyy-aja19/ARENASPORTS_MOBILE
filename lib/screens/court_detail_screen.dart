@@ -451,6 +451,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   }
 
   Future<void> _pickDate() async {
+    if (_isMaintenanceStatus) return;
     final nowUtc = DateTime.now().toUtc();
     final wib = nowUtc.add(const Duration(hours: 7));
     final todayWib = DateTime(wib.year, wib.month, wib.day);
@@ -466,7 +467,13 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     await _fetchSlots();
   }
 
+  bool get _isMaintenanceStatus {
+    final op = _court.operationalStatus.toLowerCase();
+    return const {'perbaikan', 'perawatan', 'maintenance'}.contains(op);
+  }
+
   void _toggleSlot(int index) {
+    if (_isMaintenanceStatus) return;
     final slot = _slots[index];
     if (!slot.available || _isPastSlot(slot.startTime)) return;
     setState(() {
@@ -737,6 +744,41 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
   bool get _isBadminton =>
       '${_court.type} ${_venue.type}'.toLowerCase().contains('badminton');
 
+  String _normalizeAvailabilityLabel(String raw) {
+    final s = raw.trim();
+    if (s.isEmpty) return 'Tersedia';
+    final low = s.toLowerCase();
+    if (low == 'tersedia' || low == 'beroperasi') return 'Tersedia';
+    if (low == 'penuh') return 'Penuh';
+    if (low == 'tutup' || low.contains('tutup')) return 'Tutup';
+    if (low == 'perbaikan') return 'Perbaikan';
+    if (low == 'perawatan') return 'Perawatan';
+    if (low == 'maintenance') return 'Maintenance';
+    return s;
+  }
+
+  String _effectiveCourtStatusLabel() {
+    final op = _court.operationalStatus.toLowerCase();
+    if (const {'perbaikan', 'perawatan', 'maintenance'}.contains(op)) {
+      return _court.operationalStatus.trim().isEmpty ? 'Perbaikan' : _court.operationalStatus.trim();
+    }
+    if (!_venue.isOperational) {
+      return _venue.operationalStatus.trim().isNotEmpty ? _venue.operationalStatus.trim() : 'Tutup';
+    }
+    if (op != 'beroperasi') {
+      return _court.operationalStatus.trim().isNotEmpty ? _court.operationalStatus.trim() : 'Tidak Beroperasi';
+    }
+    if (!_venue.isOpenNow) {
+      return 'Tutup';
+    }
+    return _normalizeAvailabilityLabel(_court.availabilityStatus);
+  }
+
+  bool get _isCourtClosedNow {
+    final label = _effectiveCourtStatusLabel().toLowerCase();
+    return label == 'tutup' || label.contains('tutup') || label == 'perbaikan' || label == 'perawatan' || label == 'maintenance' || label == 'tidak beroperasi';
+  }
+
   Widget _buildInfoCard() {
     final rating = _court.rating > 0 ? _court.rating : _venue.rating;
     final reviewCount = _court.reviewCount > 0
@@ -754,15 +796,21 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             children: [
               _chip(_court.type, background: context.appColors.lightGreen),
               SizedBox(width: 8),
-              _chip(
-                _court.status,
-                background: _court.status.toLowerCase() == 'tersedia'
-                    ? context.appColors.lightGreen
-                    : const Color(0xFFFFF4E5),
-                foreground: _court.status.toLowerCase() == 'tersedia'
-                    ? AppColors.primary
-                    : const Color(0xFFB45309),
-              ),
+              Builder(builder: (context) {
+                final statusLabel = _effectiveCourtStatusLabel();
+                final low = statusLabel.toLowerCase();
+                final isOpen = low == 'tersedia';
+                final isWarn = low == 'penuh' || low == 'tutup' || low.contains('tutup');
+                return _chip(
+                  statusLabel,
+                  background: isOpen
+                      ? context.appColors.lightGreen
+                      : (isWarn ? const Color(0xFFFFF4E5) : const Color(0xFFFEE2E2)),
+                  foreground: isOpen
+                      ? AppColors.primary
+                      : (isWarn ? const Color(0xFFB45309) : const Color(0xFFB91C1C)),
+                );
+              }),
               const Spacer(),
               const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 18),
               const SizedBox(width: 4),
@@ -870,10 +918,25 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 _infoChip(Icons.wb_sunny_outlined, 'Area: ${_court.areaType}'),
               if ((_court.floorType ?? '').isNotEmpty)
                 _infoChip(Icons.layers_outlined, 'Lantai: ${_court.floorType}'),
-              _infoChip(
-                _court.canBeBooked ? Icons.check_circle_outline : Icons.info_outline,
-                _court.canBeBooked ? 'Bisa dibooking' : _court.operationalStatus,
-              ),
+              Builder(builder: (context) {
+                final statusLabel = _effectiveCourtStatusLabel();
+                final low = statusLabel.toLowerCase();
+                final isMaintenanceStatus = const {'perbaikan', 'perawatan', 'maintenance'}.contains(low);
+                final isOutsideHours = !_venue.isOpenNow && _venue.isOperational && _court.operationalStatus.toLowerCase() == 'beroperasi';
+                if (isMaintenanceStatus) {
+                  return _infoChip(Icons.build_circle_outlined, 'Sedang Perbaikan');
+                }
+                if (isOutsideHours) {
+                  return _infoChip(Icons.schedule_rounded, 'Tutup (Di Luar Jam)');
+                }
+                if (_isCourtClosedNow) {
+                  return _infoChip(Icons.info_outline, statusLabel);
+                }
+                return _infoChip(
+                  _court.canBeBooked ? Icons.check_circle_outline : Icons.info_outline,
+                  _court.canBeBooked ? 'Bisa dibooking' : _court.operationalStatus,
+                );
+              }),
               ...(_court.courtFacilities.isNotEmpty ? _court.courtFacilities : _court.facilities)
                   .map((f) => _infoChip(Icons.check_circle_outline_rounded, f)),
             ],
@@ -1059,31 +1122,47 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
           ],
           const SizedBox(height: 14),
           InkWell(
-            onTap: _loadingSlots ? null : _pickDate,
+            onTap: (_loadingSlots || _isMaintenanceStatus) ? null : _pickDate,
             borderRadius: BorderRadius.circular(12),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
               decoration: BoxDecoration(
-                color: context.appColors.isDark ? context.appColors.surfaceMuted : context.appColors.lightGreen,
+                color: _isMaintenanceStatus
+                    ? (context.isDark ? const Color(0xFF1E2A27) : const Color(0xFFF3F4F6))
+                    : (context.appColors.isDark ? context.appColors.surfaceMuted : context.appColors.lightGreen),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: context.appColors.isDark ? context.appColors.border : const Color(0xFFCCE8D5)),
+                border: Border.all(
+                  color: _isMaintenanceStatus
+                      ? (context.isDark ? const Color(0xFF3A4743) : const Color(0xFFD1D5DB))
+                      : (context.appColors.isDark ? context.appColors.border : const Color(0xFFCCE8D5)),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.calendar_today_rounded, size: 17, color: _green),
+                  Icon(
+                    Icons.calendar_today_rounded,
+                    size: 17,
+                    color: _isMaintenanceStatus
+                        ? (context.isDark ? const Color(0xFF7B8A86) : const Color(0xFF9CA3AF))
+                        : _green,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       DateFormat('EEE, d MMM yyyy').format(_selectedDate),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: context.appColors.textPrimary,
+                        color: _isMaintenanceStatus
+                            ? (context.isDark ? const Color(0xFF7B8A86) : const Color(0xFF9CA3AF))
+                            : context.appColors.textPrimary,
                       ),
                     ),
                   ),
                   Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: context.appColors.isDark ? context.appColors.textPrimary : const Color(0xFF14532D),
+                    color: _isMaintenanceStatus
+                        ? (context.isDark ? const Color(0xFF7B8A86) : const Color(0xFF9CA3AF))
+                        : (context.appColors.isDark ? context.appColors.textPrimary : const Color(0xFF14532D)),
                   ),
                 ],
               ),
@@ -1201,30 +1280,37 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         final booked = !slot.available;
         final past = _isPastSlot(slot.startTime);
         final selected = _selectedSlots.contains(slot.startTime);
+        final isMaintenance = _isMaintenanceStatus;
 
         Color border;
         Color background;
         Color foreground;
 
-        if (past) {
-          border = Color(0xFFD1D5DB);
+        if (isMaintenance) {
+          // Saat perbaikan: semua slot terlihat nonaktif/abu-abu.
+          border = context.isDark ? const Color(0xFF3A4743) : const Color(0xFFD1D5DB);
+          background = context.isDark ? const Color(0xFF1E2A27) : const Color(0xFFF3F4F6);
+          foreground = context.isDark ? const Color(0xFF7B8A86) : const Color(0xFF9CA3AF);
+        } else if (past) {
+          border = const Color(0xFFD1D5DB);
           background = context.appColors.surfaceMuted;
-          foreground = Color(0xFF9CA3AF);
+          foreground = const Color(0xFF9CA3AF);
         } else if (booked) {
-          border = Color(0xFFDC2626);
+          border = const Color(0xFFDC2626);
           background = const Color(0xFFEF4444).withValues(alpha: 0.12);
-          foreground = Color(0xFF991B1B);
+          foreground = const Color(0xFF991B1B);
         } else if (selected) {
           border = AppColors.primary;
           background = AppColors.primary;
           foreground = Colors.white;
         } else {
-          border = Color(0xFF16A34A);
+          border = const Color(0xFF16A34A);
           background = context.appColors.surface;
           foreground = const Color(0xFF166534);
         }
 
-        final isBookingBlocked = !_venue.isOperational ||
+        final isBookingBlocked = isMaintenance ||
+            !_venue.isOperational ||
             _court.operationalStatus.toLowerCase() != 'beroperasi';
 
         return Material(
@@ -1824,7 +1910,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                                           final isGlobal = selectedVoucher?['venue_id'] == null || (selectedVoucher?['venue_id'] as num?)?.toInt() == 0;
                                           final source = isGlobal ? 'Global ARENASPORTS' : 'Venue: $venue';
                                           final discountLabel = percent > 0 ? 'Diskon $percent%' : 'Voucher diskon';
-                                          return '$discountLabel â€¢ $source';
+                                          return '$discountLabel Ã¢â‚¬Â¢ $source';
                                         }(),
                                         style: const TextStyle(fontSize: 11, color: Color(0xFF166534)),
                                       ),

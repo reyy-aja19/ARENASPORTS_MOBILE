@@ -509,19 +509,10 @@ class _DetailScreenState extends State<DetailScreen> {
                                   ),
                                 ],
                               ),
-                              if (_mapsUrl() != null)
-                                Positioned.fill(
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: () => _openExternal(_mapsUrl()),
-                                    ),
-                                  ),
-                                ),
                             ],
                           ),
+                          ),
                         ),
-                      ),
                     ],
                     if (_mapsUrl() != null) ...[
                       const SizedBox(height: 8),
@@ -939,7 +930,9 @@ class _DetailScreenState extends State<DetailScreen> {
       _courtAvailabilityStatus[court.id] ?? court.availabilityStatus,
     );
     final isClosedNow = availabilityLabel == 'Tutup' || (!venueIsOpenNow && !isMaintenance);
-    final canOpenSchedule = isOperate && !isMaintenance;
+    // Perbaikan tetap bisa dibuka untuk lihat detail, tapi booking dikunci di halaman detail.
+    final canOpenDetail = isOperate || isMaintenance;
+    final canOpenSchedule = canOpenDetail;
 
     return SizedBox(
       width: 240,
@@ -1105,7 +1098,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           ),
                           child: Text(
                             isMaintenance
-                                ? 'Sedang Perbaikan'
+                                ? 'Lihat Detail'
                                 : (!venueIsOperate
                                     ? 'Venue Tutup'
                                     : (!isOperate ? 'Tidak Beroperasi' : 'Detail & Jadwal')),

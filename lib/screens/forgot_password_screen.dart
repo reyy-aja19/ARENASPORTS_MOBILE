@@ -55,15 +55,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.darkGreen,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: const Text('Lupa Password'),
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          'Lupa Password',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
       ),
       extendBodyBehindAppBar: true,
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -72,15 +79,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ),
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 20),
-                _buildCard(),
-              ],
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+                      _buildCard(),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -132,7 +146,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         SizedBox(height: 8),
         Text(
           'Masukkan email yang terdaftar. Kami akan mengirimkan tautan untuk mengatur ulang password Anda.',
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14, height: 1.5),
+          style: TextStyle(color: context.appColors.textSecondary, fontSize: 14, height: 1.5),
         ),
         SizedBox(height: 24),
         TextField(
@@ -188,7 +202,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             onPressed: () => Navigator.pop(context),
             child: Text(
               'Kembali ke Login',
-              style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+              style: TextStyle(color: context.appColors.textSecondary, fontWeight: FontWeight.w600),
             ),
           ),
         ),
@@ -220,9 +234,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Jika email terdaftar, kami telah mengirimkan tautan untuk mengatur ulang password. Buka email dan klik tautan tersebut, lalu Anda akan diarahkan untuk membuat password baru di aplikasi.',
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14, height: 1.6),
+          style: TextStyle(color: context.appColors.textSecondary, fontSize: 14, height: 1.6),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 28),

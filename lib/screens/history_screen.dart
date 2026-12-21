@@ -1205,6 +1205,44 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             ),
           ),
+        ] else if (booking.rescheduleRequests.cast<BookingRescheduleModel?>().firstWhere(
+              (r) {
+                final s = (r?.status ?? '').trim().toLowerCase();
+                return s == 'ditolak' || s == 'rejected';
+              },
+              orElse: () => null,
+            ) case final rejected?) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: context.isDark ? const Color(0xFF3A1A1D) : const Color(0xFFFFF1F2),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: context.isDark ? const Color(0xFF7F2A34) : const Color(0xFFFECACA)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Reschedule Ditolak',
+                  style: TextStyle(fontSize: 11.5, color: context.isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C), fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Jadwal yang diajukan:  • -',
+                  style: TextStyle(fontSize: 11, color: context.appColors.textSecondary, fontWeight: FontWeight.w600),
+                ),
+                if ((rejected.adminNote ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Alasan: ',
+                    style: TextStyle(fontSize: 11, color: context.isDark ? const Color(0xFFFECACA) : const Color(0xFF9F1239), height: 1.35),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ] else if (booking.canReschedule) ...[
           const SizedBox(height: 8),
           SizedBox(
@@ -2462,12 +2500,37 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Jadwal saat ini: ${booking.bookingDate} | ${booking.timeLabel} (${booking.hours} jam). Ketentuan: ajukan sebelum jadwal main dimulai, durasi harus sama, slot baru dicek dulu, dan tidak ada penambahan/pengembalian uang. Jadwal lama tetap berlaku sampai disetujui admin.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.appColors.textSecondary,
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
                     ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ketentuan Reschedule',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.appColors.textPrimary),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '• Durasi wajib sama: ${booking.hours} jam (sesuai booking awal).\n'
+                          '• Jam tujuan wajib dalam jam operasional venue (WIB).\n'
+                          '• Hanya bisa diajukan sebelum jadwal bermain dimulai (WIB).\n'
+                          '• Slot tujuan harus masih tersedia dan belum dibooking pengguna lain.\n'
+                          '• Jadwal lama tetap berlaku sampai admin menyetujui.',
+                          style: TextStyle(fontSize: 11.5, height: 1.45, color: context.appColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Jadwal saat ini: ${booking.bookingDate} • ${booking.timeLabel} (${booking.hours} jam)',
+                    style: TextStyle(fontSize: 12, color: context.appColors.textSecondary, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
                   ListTile(
@@ -2568,8 +2631,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 onPressed: submitting
                     ? null
                     : () async {
-                        final now = DateTime.now();
-                        final today = DateTime(now.year, now.month, now.day);
+                        final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
+                        final todayWib = DateTime(nowWib.year, nowWib.month, nowWib.day);
                         final dateOnly = DateTime(
                           selectedDate.year,
                           selectedDate.month,
@@ -2577,18 +2640,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         );
                         final startMinutes =
                             selectedStart.hour * 60 + selectedStart.minute;
-                        if (dateOnly.isBefore(today)) {
+                        final nowWibMinutes = nowWib.hour * 60 + nowWib.minute;
+                        if (dateOnly.isBefore(todayWib)) {
                           setDialogState(
                             () => errorText =
-                                'Tanggal reschedule tidak boleh tanggal yang sudah lewat.',
+                                'Tanggal dan jam tujuan reschedule sudah lewat. Silakan pilih waktu yang akan datang.',
                           );
                           return;
                         }
-                        if (dateOnly == today &&
-                            startMinutes <= now.hour * 60 + now.minute) {
+                        if (dateOnly == todayWib && startMinutes <= nowWibMinutes) {
                           setDialogState(
                             () => errorText =
-                                'Untuk tanggal hari ini, jam mulai harus masih akan datang.',
+                                'Tanggal dan jam tujuan reschedule sudah lewat. Silakan pilih waktu yang akan datang.',
                           );
                           return;
                         }
@@ -2596,7 +2659,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             endTotal > 24 * 60) {
                           setDialogState(
                             () => errorText =
-                                'Jam selesai tidak valid / melewati tengah malam.',
+                                'Jam yang dipilih tidak sesuai dengan durasi booking awal Anda (${booking.hours} jam). Silakan pilih rentang waktu selama ${booking.hours} jam.',
                           );
                           return;
                         }

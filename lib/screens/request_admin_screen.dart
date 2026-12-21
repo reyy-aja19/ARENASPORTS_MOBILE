@@ -7,6 +7,7 @@ import '../widgets/arena_refresh_indicator.dart';
 import '../widgets/venue_location_picker_dialog.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/indonesia_regions.dart';
 import '../services/api_client.dart';
@@ -2201,6 +2202,29 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
                     ),
                   ),
                 ],
+                if (isApproved) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _openWebDashboard,
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: const Text(
+                        'Masuk ke Dashboard',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 0,
+                      ),
+                    ),
+                  ),
+                ],
                 if (note != null && note.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Container(
@@ -2428,6 +2452,23 @@ class _RequestAdminScreenState extends State<RequestAdminScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _openWebDashboard() async {
+    final uri = Uri.parse('https://arenasports.up.railway.app/login');
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal membuka browser. Coba lagi.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal membuka halaman login dashboard.')),
+      );
+    }
   }
 
   String _statusTitle(String status) => switch (status.toLowerCase()) {

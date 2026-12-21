@@ -710,6 +710,44 @@ class _MatchScreenState extends State<MatchScreen> {
     }
   }
 
+  Future<void> _handleCancelTournamentRegistration(MatchModel match) async {
+    if (!await requireAuthenticatedUser(
+      context,
+      message: 'Login untuk membatalkan pendaftaran turnamen.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan Pendaftaran'),
+        content: Text('Yakin ingin membatalkan pendaftaran turnamen "${match.title}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    showAppLoadingDialog(context, message: 'Membatalkan pendaftaran...');
+    final result = await MatchApi.cancelEventRegistration(match.id);
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    if (!mounted) return;
+    final ok = result['success'] == true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result['message']?.toString() ?? (ok ? 'Pendaftaran dibatalkan.' : 'Gagal membatalkan pendaftaran.')),
+        backgroundColor: ok ? Colors.green : Colors.red,
+      ),
+    );
+    if (ok) _refreshData();
+  }
+
   Future<void> _handleEventRegister(MatchModel match) async {
     final form = await showEventRegisterSheet(context, match: match);
     if (form == null || !mounted) return;
@@ -1340,15 +1378,16 @@ class _MatchScreenState extends State<MatchScreen> {
                         width: double.infinity,
                         height: 44,
                         child: ElevatedButton.icon(
-                          onPressed:
-                              (isFull || isJoined || isCreator || isStarted)
+                          onPressed: (isCreator || isStarted || isEnded || (isJoined && !match.isTournament) || (!isJoined && isFull))
                               ? null
-                              : () => _handleJoinOrRegister(match),
+                              : (isJoined && match.isTournament)
+                                  ? () => _handleCancelTournamentRegistration(match)
+                                  : () => _handleJoinOrRegister(match),
                           icon: Icon(
                             isCreator
                                 ? Icons.workspace_premium_rounded
                                 : (isJoined
-                                      ? Icons.check_circle_outline
+                                      ? (match.isTournament ? Icons.cancel_outlined : Icons.check_circle_outline)
                                       : (isStarted
                                             ? Icons.block_rounded
                                             : Icons.group_add_outlined)),
@@ -1359,7 +1398,7 @@ class _MatchScreenState extends State<MatchScreen> {
                                 ? 'ANDA PEMBUAT MATCH'
                                 : (isJoined
                                       ? (match.isTournament
-                                            ? 'SUDAH TERDAFTAR'
+                                            ? 'BATALKAN PENDAFTARAN'
                                             : 'SUDAH BERGABUNG')
                                       : (isStarted
                                             ? (match.isTournament
@@ -1374,12 +1413,14 @@ class _MatchScreenState extends State<MatchScreen> {
                                                         : 'BERGABUNG DI MATCH')))),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: (isJoined && match.isTournament && !isStarted)
+                                ? Colors.red.shade600
+                                : AppColors.primary,
                             foregroundColor: Colors.white,
-                            disabledBackgroundColor: (isJoined || isCreator)
+                            disabledBackgroundColor: (isCreator || (isJoined && !match.isTournament))
                                 ? const Color(0xFF9E9E9E)
                                 : context.appColors.border,
-                            disabledForegroundColor: (isJoined || isCreator)
+                            disabledForegroundColor: (isCreator || (isJoined && !match.isTournament))
                                 ? Colors.white
                                 : context.appColors.textSecondary,
                             shape: RoundedRectangleBorder(
