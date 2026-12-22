@@ -11,7 +11,6 @@ import '../services/session_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/currency_format.dart';
 import '../widgets/app_network_image.dart';
-import '../widgets/app_ui.dart';
 import '../widgets/areno_logo.dart';
 import '../widgets/points_category_card.dart';
 import 'detail_screen.dart';
@@ -33,88 +32,75 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   bool _isTyping = false;
   bool _isLocating = false;
   bool _isOffline = false;
+  bool _locationAttempted = false;
   double? _latitude;
   double? _longitude;
-  String? _firstName;
+  String _greetingName = 'Sobat Arena';
 
-  static const List<({String label, IconData icon, String prompt})>
-  _quickActions = [
-    (
-      label: 'Cari Lapangan',
-      icon: Icons.search_rounded,
-      prompt: 'Rekomendasi lapangan terdekat',
-    ),
-    (
-      label: 'Cek Harga',
-      icon: Icons.sell_outlined,
-      prompt: 'Harga sewa lapangan',
-    ),
-    (
-      label: 'Info Promo',
-      icon: Icons.local_offer_outlined,
-      prompt: 'Info promo terbaru',
-    ),
-    (
-      label: 'Bantuan Booking',
-      icon: Icons.event_available_outlined,
-      prompt: 'Cara booking lapangan',
-    ),
-    (
-      label: 'Poin & Reward',
-      icon: Icons.star_outline_rounded,
-      prompt: 'Poin dan reward',
-    ),
-    (
-      label: 'Pertanyaan Lainnya',
-      icon: Icons.help_outline_rounded,
-      prompt: '__other__',
-    ),
-  ];
-
-  static const List<({String label, IconData icon, String prompt})>
-  _suggestionChips = [
-    (
-      label: 'Promo terbaru',
-      icon: Icons.local_offer_outlined,
-      prompt: 'Info promo terbaru',
-    ),
-    (
-      label: 'Booking sekarang',
-      icon: Icons.calendar_today_rounded,
-      prompt: 'Cara booking lapangan',
-    ),
-    (
-      label: 'Poin saya',
-      icon: Icons.stars_rounded,
-      prompt: 'Cara mendapatkan dan menukar poin reward',
-    ),
-    (
-      label: 'Open match',
-      icon: Icons.groups_rounded,
-      prompt: 'Apa itu open match dan cara ikutnya?',
-    ),
-  ];
+  /// Pertanyaan cepat yang sama dengan chatbot web (Arena Assistant).
+  static const List<({String label, IconData icon, String prompt})> _faqChips =
+      [
+        (
+          label: 'Promo',
+          icon: Icons.local_offer_outlined,
+          prompt: 'Promo apa aja yang aktif sekarang?',
+        ),
+        (
+          label: 'Lapangan termurah',
+          icon: Icons.trending_down_rounded,
+          prompt: 'Lapangan apa yang termurah?',
+        ),
+        (
+          label: 'Buka sekarang',
+          icon: Icons.door_front_door_outlined,
+          prompt: 'Venue apa saja yang buka sekarang?',
+        ),
+        (
+          label: 'Venue terdekat',
+          icon: Icons.location_on_outlined,
+          prompt: 'Venue apa yang terdekat dari lokasiku?',
+        ),
+        (
+          label: 'Cara booking',
+          icon: Icons.event_available_outlined,
+          prompt: 'Bagaimana cara booking lapangan?',
+        ),
+        (
+          label: 'Pembayaran',
+          icon: Icons.account_balance_wallet_outlined,
+          prompt: 'Bagaimana cara melakukan pembayaran?',
+        ),
+        (
+          label: 'Tukar poin',
+          icon: Icons.stars_rounded,
+          prompt: 'Bagaimana cara menukar poin?',
+        ),
+        (
+          label: 'Open match',
+          icon: Icons.groups_rounded,
+          prompt: 'Apa itu open match dan cara ikutnya?',
+        ),
+      ];
 
   @override
   void initState() {
     super.initState();
     _initGreeting();
-    _detectLocation(silent: true);
   }
 
   Future<void> _initGreeting() async {
-    String? firstName;
+    String name = 'Sobat Arena';
     try {
       final user = await SessionService.currentUser();
       final rawName = (user?['name'] ?? '').toString().trim();
       if (rawName.isNotEmpty) {
-        firstName = rawName.split(RegExp(r'\s+')).first;
+        name = rawName;
       }
     } catch (_) {}
 
     if (!mounted) return;
     setState(() {
-      _firstName = firstName;
+      _greetingName = name;
       if (_messages.isEmpty) {
         _addInitialGreeting();
       }
@@ -122,13 +108,14 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   void _addInitialGreeting() {
-    final namePart = _firstName != null && _firstName!.isNotEmpty
-        ? ', $_firstName'
-        : '';
     _messages.add(
       ChatMessage(
         text:
-            'Halo$namePart! Saya ArenaSports AI. Saya siap membantu kamu mencari lapangan, melakukan booking, dan menjawab pertanyaan seputar ArenaSports.',
+            'Hai $_greetingName! Selamat datang di ArenaSports.\n\n'
+            'Saya Arena Assistant. Saya siap membantu menjawab pertanyaan '
+            'seputar booking lapangan, pembayaran, promo, venue, poin, dan '
+            'open match.\n\n'
+            'Ada yang bisa saya bantu?',
         isUser: false,
         time: DateTime.now(),
         showQuickActions: true,
@@ -183,6 +170,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   Future<void> _detectLocation({bool silent = false}) async {
     if (_isLocating) return;
+    _locationAttempted = true;
     setState(() => _isLocating = true);
 
     try {
@@ -241,6 +229,41 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     }
   }
 
+  /// Sama seperti web: koordinat diminta sekali saat pesan pertama dikirim.
+  /// Jika izin ditolak atau GPS gagal, pesan tetap dikirim tanpa koordinat.
+  Future<void> _ensureLocationForChat() async {
+    if (_latitude != null && _longitude != null) return;
+    if (_locationAttempted) return;
+    _locationAttempted = true;
+
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+        ),
+      ).timeout(const Duration(seconds: 5));
+
+      if (!mounted) return;
+      setState(() {
+        _latitude = position.latitude;
+        _longitude = position.longitude;
+      });
+    } catch (_) {
+      // Abaikan: chatbot tetap bisa menjawab tanpa koordinat.
+    }
+  }
+
   bool _looksLikeOfflineError(Object error) {
     final msg = error.toString().toLowerCase();
     return msg.contains('socketexception') ||
@@ -270,6 +293,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     await _scrollToBottom();
 
     try {
+      await _ensureLocationForChat();
+
       final data = await ApiService.instance.chatbot(
         message,
         latitude: _latitude,
@@ -283,30 +308,35 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                   data['response'])
               ?.toString()
               .trim();
-      final cardsRaw = data['courts'] ?? data['cards'] ?? data['venues'] ?? data['data'];
-      final cards = (cardsRaw is List ? cardsRaw : const [])
+      // API web mengirim semua kartu pada `cards` (atau `courts` untuk mobile).
+      // Batasi maksimal 4 kartu seperti web, lalu pisahkan promo dari venue/lapangan.
+      final cardsRaw = data['cards'] ?? data['courts'];
+      final allCards = (cardsRaw is List ? cardsRaw : const [])
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
+          .take(4)
           .toList();
-      final promosRaw = data['promos'] ?? data['promo_list'] ?? data['promo'];
-      final promos = (promosRaw is List ? promosRaw : const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
+      final promos = allCards
+          .where(
+            (card) => (card['type'] ?? '').toString().toLowerCase() == 'promo',
+          )
           .toList();
-
-      // Hanya tampilkan kartu yang memang dikirim API untuk intent yang relevan.
-      // Jangan pakai fallback lokal yang memunculkan lapangan/promo di setiap chat.
+      final courts = allCards
+          .where(
+            (card) => (card['type'] ?? '').toString().toLowerCase() != 'promo',
+          )
+          .toList();
 
       if (!mounted) return;
       final resolvedReply = (reply == null || reply.isEmpty)
           ? (promos.isNotEmpty
                 ? 'Ini promo yang sedang tersedia untuk kamu:'
-                : cards.isNotEmpty
-                    ? 'Berikut rekomendasi yang bisa kamu cek:'
-                    : 'Maaf, saya belum memahami pertanyaan itu. Coba tanyakan dengan kata kunci lain ya.')
+                : courts.isNotEmpty
+                ? 'Berikut rekomendasi yang bisa kamu cek:'
+                : 'Maaf, saya belum bisa menjawab itu.')
           : reply;
       setState(() {
-        _addBotMessage(resolvedReply, courts: cards, promos: promos);
+        _addBotMessage(resolvedReply, courts: courts, promos: promos);
         _isTyping = false;
         _isOffline = false;
       });
@@ -316,8 +346,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       final errorText = e is ApiException
           ? e.message
           : (offline
-                ? 'Tidak ada koneksi internet. Periksa jaringan kamu lalu coba lagi.'
-                : 'Maaf, asisten sedang mengalami kendala. Coba lagi beberapa saat.');
+                ? 'Maaf, koneksi ke asisten AI gagal. Periksa jaringan lalu coba lagi.'
+                : 'Maaf, asisten AI sedang tidak bisa merespons. Coba lagi.');
       setState(() {
         _isOffline = offline;
         _addBotMessage(
@@ -333,166 +363,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   void _handleQuickAction(String prompt) {
-    if (prompt == '__other__') {
-      _openMoreTopicsSheet();
-      return;
-    }
     _sendMessage(prompt);
-  }
-
-  void _openMoreTopicsSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: context.appColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        const topics = [
-          (
-            'Metode Pembayaran',
-            'Apa saja metode pembayaran yang tersedia?',
-            Icons.payments_outlined,
-          ),
-          (
-            'Gabung Open Match',
-            'Bagaimana cara gabung atau buat Open Match?',
-            Icons.groups_outlined,
-          ),
-          (
-            'Daftarkan Venue',
-            'Bagaimana cara mendaftarkan venue olahraga saya?',
-            Icons.storefront_outlined,
-          ),
-          (
-            'Perpanjang Jam Main',
-            'Bagaimana cara perpanjang durasi booking?',
-            Icons.more_time_rounded,
-          ),
-        ];
-
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: context.appColors.border,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                SizedBox(height: 16),
-                Text(
-                  'Topik Bantuan Lainnya',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: context.appColors.textPrimary,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Pilih pertanyaan cepat atau tulis pertanyaanmu sendiri.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: context.appColors.textSecondary,
-                  ),
-                ),
-                SizedBox(height: 14),
-                ...topics.map((item) {
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(sheetCtx);
-                        _sendMessage(item.$2);
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.appColors.background,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: context.appColors.border),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: context.appColors.lightGreen,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                item.$3,
-                                size: 18,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.$1,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: context.appColors.textPrimary,
-                                    ),
-                                  ),
-                                  Text(
-                                    item.$2,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: context.appColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 14,
-                              color: context.appColors.textSecondary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 4),
-                AppSecondaryButton(
-                  label: 'Tulis Pertanyaan Sendiri',
-                  icon: Icons.edit_outlined,
-                  softFill: true,
-                  height: 44,
-                  onPressed: () {
-                    Navigator.pop(sheetCtx);
-                    _inputFocus.requestFocus();
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   void _resetConversation() {
@@ -550,15 +421,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     }
 
     final venueName = (court['venue_name'] ?? court['title'] ?? court['name'])
-            ?.toString()
-            .trim();
+        ?.toString()
+        .trim();
     final type = (court['type_label'] ?? court['court_type'] ?? court['type'])
-            ?.toString()
-            .trim();
+        ?.toString()
+        .trim();
     final image = (court['image_url'] ?? court['image'] ?? court['banner_url'])
         ?.toString();
-    final address = (court['venue_address'] ?? court['address'] ?? court['meta'])
-        ?.toString();
+    final address =
+        (court['venue_address'] ?? court['address'] ?? court['meta'])
+            ?.toString();
 
     final field = FieldModel(
       id: venueId,
@@ -643,12 +515,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 : ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                    itemCount: _messages.length + (_isTyping ? 1 : 0),
+                    itemCount: _messages.length + 1 + (_isTyping ? 1 : 0),
                     itemBuilder: (context, index) {
-                      if (_isTyping && index == _messages.length) {
+                      if (index == 0) {
+                        return _buildDateDivider();
+                      }
+                      final msgIndex = index - 1;
+                      if (_isTyping && msgIndex == _messages.length) {
                         return _buildTypingBubble();
                       }
-                      final msg = _messages[index];
+                      final msg = _messages[msgIndex];
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -662,9 +538,31 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     },
                   ),
           ),
-          _buildQuickSuggestionsBar(),
           _buildInputArea(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDateDivider() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: context.appColors.border.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            'Hari ini',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: context.appColors.textSecondary,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -740,7 +638,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            'ArenaSports AI',
+                            'Arena Assistant',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -790,7 +688,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                     ),
                     const SizedBox(height: 2),
                     const Text(
-                      'Asisten Booking Lapangan',
+                      'Siap membantu kamu',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -938,7 +836,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           ),
           SizedBox(height: 14),
           Text(
-            'Mulai Chat dengan ArenaSports AI',
+            'Mulai Chat dengan Arena Assistant',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 17,
@@ -983,7 +881,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               ),
               SizedBox(width: 6),
               Text(
-                'Apa yang ingin kamu lakukan?',
+                'Pertanyaan cepat',
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
@@ -996,7 +894,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           GridView.builder(
             shrinkWrap: true,
             physics: NeverScrollableScrollPhysics(),
-            itemCount: _quickActions.length,
+            itemCount: _faqChips.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 8,
@@ -1004,7 +902,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               mainAxisExtent: 64,
             ),
             itemBuilder: (context, index) {
-              final action = _quickActions[index];
+              final action = _faqChips[index];
               return Material(
                 color: context.appColors.surface,
                 borderRadius: BorderRadius.circular(14),
@@ -1290,19 +1188,27 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     final rawName = (court['name'] ?? court['title'])?.toString().trim() ?? '';
     final venueName = (court['venue_name'] ?? court['meta'])?.toString().trim();
     final type = (court['type_label'] ?? court['court_type'] ?? court['type'])
-            ?.toString()
-            .trim();
-    final price = (court['price'] as num?)?.toInt() ?? 0;
-    final distance = (court['distance_km'] as num?)?.toDouble();
-    final rating = (court['rating'] as num?)?.toDouble() ?? 0;
-    final address = (court['venue_address'] ?? court['address'] ?? court['subtitle'])
         ?.toString()
         .trim();
+    final price =
+        (court['price'] as num?)?.toInt() ??
+        (court['min_price'] as num?)?.toInt() ??
+        0;
+    final distance = (court['distance_km'] as num?)?.toDouble();
+    final rating = (court['rating'] as num?)?.toDouble() ?? 0;
+    final address =
+        (court['venue_address'] ??
+                court['address'] ??
+                court['subtitle'] ??
+                court['meta'])
+            ?.toString()
+            .trim();
     final image = (court['image_url'] ?? court['image'] ?? court['banner_url'])
         ?.toString();
 
     final safeName = rawName.isNotEmpty ? rawName : 'Lapangan';
-    final displayTitle = (venueName != null &&
+    final displayTitle =
+        (venueName != null &&
             venueName.isNotEmpty &&
             venueName.toLowerCase() != safeName.toLowerCase())
         ? '$venueName - $safeName'
@@ -1482,9 +1388,20 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     );
   }
 
+  Map<String, dynamic> _normalizePromoCard(Map<String, dynamic> promo) {
+    final normalized = Map<String, dynamic>.from(promo);
+    // Kartu promo dari chatbot web memakai `promo_id`/`title`/`image`.
+    normalized['id'] = normalized['promo_id'] ?? normalized['id'];
+    if ((normalized['name'] ?? '').toString().trim().isEmpty) {
+      normalized['name'] = normalized['title'];
+    }
+    normalized['banner_url'] ??= normalized['image_url'] ?? normalized['image'];
+    return normalized;
+  }
+
   void _openPromo(Map<String, dynamic> promo) {
     try {
-      final model = PromoModel.fromJson(promo);
+      final model = PromoModel.fromJson(_normalizePromoCard(promo));
       if (model.id <= 0) {
         _showSnackBar('Detail promo tidak tersedia.', AppColors.error);
         return;
@@ -1502,15 +1419,19 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   Widget _buildPromoCard(Map<String, dynamic> promo) {
-    final model = PromoModel.fromJson(promo);
+    final normalized = _normalizePromoCard(promo);
+    final model = PromoModel.fromJson(normalized);
     final title = model.name;
-    final subtitle = (model.venueName != null && model.venueName!.isNotEmpty)
-        ? model.venueName!
-        : (model.description ?? 'Promo ArenaSports');
+    final rawSubtitle = (promo['subtitle'] ?? '').toString().trim();
+    final subtitle = rawSubtitle.isNotEmpty
+        ? rawSubtitle
+        : (model.venueName != null && model.venueName!.isNotEmpty
+              ? model.venueName!
+              : (model.description ?? 'Promo ArenaSports'));
     final badge = (model.valueLabel != null && model.valueLabel!.isNotEmpty)
         ? model.valueLabel!
         : (model.typeLabel ?? 'Promo');
-    final period = model.periodLabel ?? '';
+    final period = (promo['meta'] ?? model.periodLabel ?? '').toString().trim();
 
     return Material(
       color: context.appColors.surface,
@@ -1667,54 +1588,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     );
   }
 
-  Widget _buildQuickSuggestionsBar() {
-    return Container(
-      height: 44,
-      color: context.appColors.background,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-        itemCount: _suggestionChips.length,
-        separatorBuilder: (_, _) => SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final chip = _suggestionChips[index];
-          return Material(
-            color: context.appColors.lightGreen,
-            borderRadius: BorderRadius.circular(999),
-            child: InkWell(
-              onTap: _isTyping ? null : () => _sendMessage(chip.prompt),
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.16),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(chip.icon, size: 14, color: AppColors.primary),
-                    SizedBox(width: 6),
-                    Text(
-                      chip.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.darkGreen,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Widget _buildInputArea() {
     return Container(
       decoration: BoxDecoration(
@@ -1724,94 +1597,95 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          padding: EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: context.appColors.background,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: context.appColors.border),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        tooltip: 'Topik bantuan',
-                        onPressed: _isTyping ? null : _openMoreTopicsSheet,
-                        icon: Icon(
-                          Icons.add_circle_outline_rounded,
-                          color: context.appColors.textSecondary,
-                          size: 22,
-                        ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: context.appColors.background,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: context.appColors.border),
                       ),
-                      Expanded(
-                        child: TextField(
-                          controller: _inputController,
-                          focusNode: _inputFocus,
-                          minLines: 1,
-                          maxLines: 4,
-                          onSubmitted: _sendMessage,
-                          onTap: _scrollToBottom,
-                          textInputAction: TextInputAction.send,
-                          style: TextStyle(
+                      child: TextField(
+                        controller: _inputController,
+                        focusNode: _inputFocus,
+                        enabled: !_isTyping,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 500,
+                        onSubmitted: _sendMessage,
+                        onTap: _scrollToBottom,
+                        textInputAction: TextInputAction.send,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: context.appColors.textPrimary,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Tulis pesan kamu...',
+                          hintStyle: TextStyle(
+                            color: context.appColors.textSecondary,
                             fontSize: 14,
-                            color: context.appColors.textPrimary,
                           ),
-                          decoration: InputDecoration(
-                            hintText: 'Tulis pesan...',
-                            hintStyle: TextStyle(
-                              color: context.appColors.textSecondary,
-                              fontSize: 14,
-                            ),
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            contentPadding: EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 4,
-                            ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                          counterText: '',
+                          contentPadding: EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 14,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: _isTyping
+                          ? AppColors.primary.withValues(alpha: 0.45)
+                          : AppColors.primary,
+                      shape: BoxShape.circle,
+                      boxShadow: _isTyping
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.28,
+                                ),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                    ),
+                    child: IconButton(
+                      tooltip: 'Kirim pesan',
+                      icon: Icon(
+                        Icons.send_rounded,
+                        color: context.appColors.surface,
+                        size: 20,
+                      ),
+                      onPressed: _isTyping
+                          ? null
+                          : () => _sendMessage(_inputController.text),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: _isTyping
-                      ? AppColors.primary.withValues(alpha: 0.45)
-                      : AppColors.primary,
-                  shape: BoxShape.circle,
-                  boxShadow: _isTyping
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.28),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                ),
-                child: IconButton(
-                  tooltip: 'Kirim pesan',
-                  icon: Icon(
-                    Icons.send_rounded,
-                    color: context.appColors.surface,
-                    size: 20,
-                  ),
-                  onPressed: _isTyping
-                      ? null
-                      : () => _sendMessage(_inputController.text),
+              const SizedBox(height: 6),
+              Text(
+                'ArenaSports Assistant - Bantuan otomatis',
+                style: TextStyle(
+                  fontSize: 9,
+                  color: context.appColors.textSecondary,
                 ),
               ),
             ],
